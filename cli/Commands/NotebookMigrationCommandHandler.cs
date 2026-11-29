@@ -2,7 +2,6 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.NotebookMigration;
@@ -116,7 +115,7 @@ internal sealed class NotebookMigrationCommandHandler
             if (issue.Limit.HasValue)
                 detail += " limit=" + issue.Limit.Value.ToString(CultureInfo.InvariantCulture);
             if (issue.MetadataKeys is not null)
-                detail += " keys=" + JsonSerializer.Serialize(issue.MetadataKeys);
+                detail += " keys=" + CliJsonSerializer.SerializeStrings(issue.MetadataKeys);
             _output.WriteLine($"{issue.Severity.ToString().ToUpperInvariant()} {issue.Code}{detail}");
         }
 
