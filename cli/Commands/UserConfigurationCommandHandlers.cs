@@ -1,7 +1,6 @@
 using System;
 using System.Globalization;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Cli.Editors;
@@ -488,7 +487,7 @@ namespace MemoriaNote.Cli
 
         static string FormatArguments(System.Collections.Generic.IEnumerable<string> arguments)
         {
-            return JsonSerializer.Serialize(arguments?.ToArray() ?? Array.Empty<string>());
+            return CliJsonSerializer.SerializeStrings(arguments);
         }
     }
 }

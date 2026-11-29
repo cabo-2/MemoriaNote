@@ -132,6 +132,20 @@ public sealed class CliArchitectureTests
             () => string.Join(Environment.NewLine, violations));
     }
 
+    /// <summary>Verifies the production CLI cannot fall back to reflection-based JSON metadata.</summary>
+    [Test]
+    public void CliProject_DisablesJsonSerializerReflectionFallback()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var project = XDocument.Load(Path.Combine(repositoryRoot, "cli", "mn.csproj"));
+        var property = project
+            .Descendants()
+            .SingleOrDefault(element =>
+                element.Name.LocalName == "JsonSerializerIsReflectionEnabledByDefault");
+
+        Assert.That(property?.Value.Trim(), Is.EqualTo("false"));
+    }
+
     /// <summary>Verifies that restored transitive dependency graphs omit removed packages.</summary>
     [Test]
     public void RestoredDependencies_DoNotContainRemovedPackages()
