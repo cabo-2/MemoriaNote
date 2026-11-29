@@ -20,7 +20,9 @@ namespace MemoriaNote.Cli.UserConfig
             TomlTable root;
             try
             {
-                root = TomlSerializer.Deserialize<TomlTable>(content) ??
+                root = TomlSerializer.Deserialize(
+                    content,
+                    UserConfigurationTomlSerializerContext.Default.TomlTable) ??
                     throw new UserConfigurationFormatException(
                         "The user configuration did not contain a TOML document.");
             }
@@ -98,7 +100,9 @@ namespace MemoriaNote.Cli.UserConfig
                 [FormatVersionKey] = configuration.FormatVersion,
                 [EditorKey] = editor
             };
-            var serialized = TomlSerializer.Serialize(root)
+            var serialized = TomlSerializer.Serialize(
+                    root,
+                    UserConfigurationTomlSerializerContext.Default.TomlTable)
                 .Replace("\r\n", "\n", StringComparison.Ordinal)
                 .Replace("\n[editor]\n", "\n\n[editor]\n", StringComparison.Ordinal)
                 .TrimEnd('\n');

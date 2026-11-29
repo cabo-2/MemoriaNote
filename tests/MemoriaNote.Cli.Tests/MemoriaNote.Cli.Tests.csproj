@@ -6,6 +6,7 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <TomlynIsReflectionEnabledByDefault>false</TomlynIsReflectionEnabledByDefault>
     <CliAssemblyPath>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../cli/bin/$(Configuration)/$(TargetFramework)/mn.dll'))</CliAssemblyPath>
     <TestEditorExecutableName>MemoriaNote.TestEditor</TestEditorExecutableName>
     <TestEditorExecutableName Condition="$([MSBuild]::IsOSPlatform('Windows'))">MemoriaNote.TestEditor.exe</TestEditorExecutableName>

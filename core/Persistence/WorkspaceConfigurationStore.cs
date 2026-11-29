@@ -197,7 +197,9 @@ namespace MemoriaNote.Persistence
             TomlTable table;
             try
             {
-                table = TomlSerializer.Deserialize<TomlTable>(content) ??
+                table = TomlSerializer.Deserialize(
+                    content,
+                    WorkspaceTomlSerializerContext.Default.TomlTable) ??
                     throw new WorkspaceConfigurationFormatException(
                         "The workspace configuration did not contain a TOML document.");
             }
@@ -253,7 +255,9 @@ namespace MemoriaNote.Persistence
             if (configuration.CurrentNotebook != null)
                 table[CurrentNotebookKey] = configuration.CurrentNotebook.Value;
 
-            var serialized = TomlSerializer.Serialize(table)
+            var serialized = TomlSerializer.Serialize(
+                    table,
+                    WorkspaceTomlSerializerContext.Default.TomlTable)
                 .Replace("\r\n", "\n", StringComparison.Ordinal)
                 .TrimEnd('\n');
             return serialized + "\n";

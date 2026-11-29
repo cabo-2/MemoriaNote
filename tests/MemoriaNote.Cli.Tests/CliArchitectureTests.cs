@@ -146,6 +146,20 @@ public sealed class CliArchitectureTests
         Assert.That(property?.Value.Trim(), Is.EqualTo("false"));
     }
 
+    /// <summary>Verifies the production CLI cannot fall back to reflection-based TOML metadata.</summary>
+    [Test]
+    public void CliProject_DisablesTomlynReflectionFallback()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var project = XDocument.Load(Path.Combine(repositoryRoot, "cli", "mn.csproj"));
+        var property = project
+            .Descendants()
+            .SingleOrDefault(element =>
+                element.Name.LocalName == "TomlynIsReflectionEnabledByDefault");
+
+        Assert.That(property?.Value.Trim(), Is.EqualTo("false"));
+    }
+
     /// <summary>Verifies that restored transitive dependency graphs omit removed packages.</summary>
     [Test]
     public void RestoredDependencies_DoNotContainRemovedPackages()
