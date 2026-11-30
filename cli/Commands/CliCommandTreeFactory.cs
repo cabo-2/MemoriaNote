@@ -3,7 +3,6 @@ using System.CommandLine;
 using System.CommandLine.Help;
 using System.CommandLine.Parsing;
 using System.Linq;
-using System.Threading.Tasks;
 using MemoriaNote.Application;
 
 namespace MemoriaNote.Cli
@@ -147,9 +146,9 @@ namespace MemoriaNote.Cli
             var root = BoolOption(
                 "--root",
                 "Select the virtual workspace root");
-            var workspace = AddWorkspace(command, metadata);
             command.Arguments.Add(notebook);
             command.Options.Add(root);
+            var workspace = AddWorkspace(command, metadata);
             metadata.SetUsage(
                 command,
                 "Usage: mn use [options] (<notebook> | --root)");
@@ -730,12 +729,12 @@ namespace MemoriaNote.Cli
                 "--editor-arg",
                 "argument",
                 "Pass an argument to --editor; may be repeated");
-            var workspace = AddWorkspace(command, metadata);
             command.Arguments.Add(pageName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
             command.Options.Add(editor);
             command.Options.Add(editorArguments);
+            var workspace = AddWorkspace(command, metadata);
             metadata.SetUsage(
                 command,
                 "Usage: mn edit [options] (<page-name> | --id <uuid-or-prefix>)");
@@ -774,11 +773,11 @@ namespace MemoriaNote.Cli
                 "--editor-arg",
                 "argument",
                 "Pass an argument to --editor; may be repeated");
-            var workspace = AddWorkspace(command, metadata);
             command.Arguments.Add(name);
             command.Options.Add(notebook);
             command.Options.Add(editor);
             command.Options.Add(editorArguments);
+            var workspace = AddWorkspace(command, metadata);
             command.Validators.Add(result =>
             {
                 if (result.GetValue(name) == null)
@@ -935,13 +934,13 @@ namespace MemoriaNote.Cli
                 "--long",
                 "Show all page metadata columns",
                 "-l");
-            var workspace = AddWorkspace(command, metadata);
             command.Arguments.Add(pattern);
             command.Options.Add(notebook);
             command.Options.Add(sort);
             command.Options.Add(reverse);
             command.Options.Add(limit);
             command.Options.Add(@long);
+            var workspace = AddWorkspace(command, metadata);
             command.Validators.Add(result =>
             {
                 if (result.GetValue(limit) <= 0)
@@ -1009,13 +1008,13 @@ namespace MemoriaNote.Cli
             var noSnippet = BoolOption(
                 "--no-snippet",
                 "Omit the matched body snippet from each result");
-            var workspace = AddWorkspace(command, metadata);
             command.Arguments.Add(keywords);
             command.Options.Add(notebook);
             command.Options.Add(sort);
             command.Options.Add(limit);
             command.Options.Add(caseSensitive);
             command.Options.Add(noSnippet);
+            var workspace = AddWorkspace(command, metadata);
             command.Validators.Add(result =>
             {
                 var values = result.GetValue(keywords);
@@ -1064,10 +1063,10 @@ namespace MemoriaNote.Cli
             var pageName = PageNameArgument();
             var pageId = PageIdOption();
             var notebook = NotebookOption();
-            var workspace = AddWorkspace(command, metadata);
             command.Arguments.Add(pageName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
+            var workspace = AddWorkspace(command, metadata);
             metadata.SetUsage(
                 command,
                 "Usage: mn cat [options] (<page-name> | --id <uuid-or-prefix>)");
@@ -1101,11 +1100,11 @@ namespace MemoriaNote.Cli
                 ArgumentArity.ZeroOrOne);
             var pageId = PageIdOption();
             var notebook = NotebookOption();
-            var workspace = AddWorkspace(command, metadata);
             command.Arguments.Add(pageName);
             command.Arguments.Add(newName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
+            var workspace = AddWorkspace(command, metadata);
             metadata.SetUsage(
                 command,
                 "Usage: mn rename [options] <page-name> <new-name>" +
@@ -1158,12 +1157,12 @@ namespace MemoriaNote.Cli
             var dryRun = BoolOption(
                 "--dry-run",
                 "Validate and show the target without deleting");
-            var workspace = AddWorkspace(command, metadata);
             command.Arguments.Add(pageName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
             command.Options.Add(force);
             command.Options.Add(dryRun);
+            var workspace = AddWorkspace(command, metadata);
             metadata.SetUsage(
                 command,
                 "Usage: mn delete [options] (<page-name> | --id <uuid-or-prefix>)");

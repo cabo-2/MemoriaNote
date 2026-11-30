@@ -85,7 +85,7 @@ namespace MemoriaNote.Cli
                             "Unrecognized command or argument",
                             "Unrecognized option",
                             StringComparison.Ordinal)));
-                WriteHelpGuidance(parseResult, error);
+                WriteHelpGuidance(error);
                 return;
             }
 
@@ -98,16 +98,14 @@ namespace MemoriaNote.Cli
             if (parseResult.Errors.Any(parseError =>
                 RequiresHelpGuidance(parseError.Message)))
             {
-                WriteHelpGuidance(parseResult, error);
+                WriteHelpGuidance(error);
             }
         }
 
-        static void WriteHelpGuidance(ParseResult parseResult, TextWriter error)
+        static void WriteHelpGuidance(TextWriter error)
         {
-            var path = CliHelpTextGenerator.CommandPath(
-                parseResult.CommandResult.Command);
             error.WriteLine(
-                $"Run '{path} --help' for more information.");
+                "Specify --help for a list of available options and commands.");
         }
 
         static bool IsUnrecognized(string message)
