@@ -54,6 +54,9 @@ public sealed class ProcessInvocationTests
                 result.StandardOutput,
                 Does.Contain(
                     "A lightweight, cross-platform CLI for workspace notebooks"));
+            Assert.That(
+                result.StandardOutput,
+                Does.StartWith(CliProductVersion.Display + Environment.NewLine));
             Assert.That(result.StandardOutput, Does.Not.Contain("Terminal.Gui"));
             Assert.That(
                 result.StandardOutput,

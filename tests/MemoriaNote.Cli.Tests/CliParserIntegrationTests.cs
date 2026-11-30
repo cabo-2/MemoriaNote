@@ -9,6 +9,60 @@ namespace MemoriaNote.Cli.Tests;
 [NonParallelizable]
 public sealed class CliParserIntegrationTests
 {
+    /// <summary>Verifies undocumented System.CommandLine help aliases stay unavailable.</summary>
+    [TestCase("-h")]
+    [TestCase("-?")]
+    [TestCase("/h")]
+    [TestCase("/?")]
+    public async Task AdditionalHelpAlias_IsUnrecognized(string alias)
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync(alias);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.Validation));
+            Assert.That(result.StandardOutput, Is.Empty);
+            Assert.That(result.StandardError, Does.Contain(alias));
+            Assert.That(File.Exists(harness.ConfigurationPath), Is.False);
+        }
+    }
+
+    /// <summary>Verifies response-file expansion is not added by the parser migration.</summary>
+    [Test]
+    public async Task ResponseFileToken_IsAnUnrecognizedCommand()
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync("@arguments.txt");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.Validation));
+            Assert.That(result.StandardOutput, Is.Empty);
+            Assert.That(result.StandardError, Does.Contain("@arguments.txt"));
+            Assert.That(File.Exists(harness.ConfigurationPath), Is.False);
+        }
+    }
+
+    /// <summary>Verifies POSIX short-option bundling is not added by the migration.</summary>
+    [Test]
+    public async Task PosixOptionBundle_IsUnrecognized()
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync("notebooks", "list", "-ll");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.Validation));
+            Assert.That(result.StandardOutput, Is.Empty);
+            Assert.That(result.StandardError, Does.Contain("-ll"));
+            Assert.That(File.Exists(harness.ConfigurationPath), Is.False);
+        }
+    }
+
     /// <summary>Verifies required and mutually exclusive inputs fail before execution.</summary>
     [TestCase("create", "notebook is required")]
     [TestCase("use", "exactly one of <notebook> or --root")]

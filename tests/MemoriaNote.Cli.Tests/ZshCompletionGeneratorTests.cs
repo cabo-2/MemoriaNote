@@ -1,5 +1,4 @@
 using System.Text;
-using McMaster.Extensions.CommandLineUtils;
 using NUnit.Framework;
 
 namespace MemoriaNote.Cli.Tests;
@@ -113,6 +112,35 @@ public sealed class ZshCompletionGeneratorTests
         }
     }
 
+    /// <summary>Verifies inherited workspace metadata keeps the published option order.</summary>
+    [Test]
+    public void Generate_ForProductionTree_PreservesInheritedOptionOrder()
+    {
+        var script = GenerateProductionScript();
+        var useFunction = GetFunction(script, "_mn_use");
+        var editFunction = GetFunction(script, "_mn_edit");
+        var listFunction = GetFunction(script, "_mn_ls");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                useFunction.IndexOf("--root[", StringComparison.Ordinal),
+                Is.LessThan(useFunction.IndexOf(
+                    "--workspace[",
+                    StringComparison.Ordinal)));
+            Assert.That(
+                editFunction.IndexOf("--editor-arg[", StringComparison.Ordinal),
+                Is.LessThan(editFunction.IndexOf(
+                    "--workspace[",
+                    StringComparison.Ordinal)));
+            Assert.That(
+                listFunction.IndexOf("--long[", StringComparison.Ordinal),
+                Is.LessThan(listFunction.IndexOf(
+                    "--workspace[",
+                    StringComparison.Ordinal)));
+        }
+    }
+
     /// <summary>Verifies descriptions are normalized and safely single-quoted.</summary>
     [Test]
     public void Escaping_WithWhitespaceQuotesAndMetacharacters_IsSafe()
@@ -135,11 +163,20 @@ public sealed class ZshCompletionGeneratorTests
 
     static string GenerateProductionScript()
     {
-        using var output = new StringWriter();
-        using var application = CliCommandApplicationFactory.Create(
-            PhysicalConsole.Singleton,
-            Directory.GetCurrentDirectory(),
-            output);
-        return ZshCompletionGenerator.Generate(application);
+        var tree = CliCommandTreeFactory.Create(
+            () => throw new InvalidOperationException(
+                "Completion generation must not create command handlers."));
+        return ZshCompletionGenerator.Generate(
+            tree.RootCommand,
+            tree.Metadata);
+    }
+
+    static string GetFunction(string script, string name)
+    {
+        var start = script.IndexOf(name + "() {", StringComparison.Ordinal);
+        Assert.That(start, Is.GreaterThanOrEqualTo(0));
+        var end = script.IndexOf("}\n\n", start, StringComparison.Ordinal);
+        Assert.That(end, Is.GreaterThan(start));
+        return script[start..end];
     }
 }
