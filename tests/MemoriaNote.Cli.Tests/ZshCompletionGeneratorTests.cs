@@ -1,5 +1,4 @@
 using System.Text;
-using McMaster.Extensions.CommandLineUtils;
 using NUnit.Framework;
 
 namespace MemoriaNote.Cli.Tests;
@@ -135,11 +134,11 @@ public sealed class ZshCompletionGeneratorTests
 
     static string GenerateProductionScript()
     {
-        using var output = new StringWriter();
-        using var application = CliCommandApplicationFactory.Create(
-            PhysicalConsole.Singleton,
-            Directory.GetCurrentDirectory(),
-            output);
-        return ZshCompletionGenerator.Generate(application);
+        var tree = CliCommandTreeFactory.Create(
+            () => throw new InvalidOperationException(
+                "Completion generation must not create command handlers."));
+        return ZshCompletionGenerator.Generate(
+            tree.RootCommand,
+            tree.Metadata);
     }
 }
