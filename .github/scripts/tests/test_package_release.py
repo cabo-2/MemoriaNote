@@ -55,6 +55,7 @@ class PublishCommandTests(unittest.TestCase):
             dotnet="dotnet",
             project=Path("cli/mn.csproj"),
             rid="linux-x64",
+            deployment_kind="self-contained",
             version="0.2.0",
             output_directory=Path("out"),
         )
@@ -65,6 +66,19 @@ class PublishCommandTests(unittest.TestCase):
         self.assertIn("-p:MemoriaNoteProductVersion=0.2.0", command)
         self.assertIn("-p:MemoriaNoteReleaseBuild=true", command)
         self.assertIn("-p:ContinuousIntegrationBuild=true", command)
+        self.assertIn("-p:PublishAot=false", command)
+
+    def test_native_aot_publish_is_explicit(self) -> None:
+        command = PACKAGE.build_publish_command(
+            dotnet="dotnet",
+            project=Path("cli/mn.csproj"),
+            rid="win-x64",
+            deployment_kind="native-aot",
+            version="0.2.0",
+            output_directory=Path("out"),
+        )
+
+        self.assertIn("-p:PublishAot=true", command)
 
     def test_names_are_derived_from_tag_and_rid(self) -> None:
         self.assertEqual(
@@ -175,10 +189,28 @@ class ArchiveTests(unittest.TestCase):
         second.write_bytes(b"linux")
         artifacts = [
             PACKAGE.ReleaseArtifact(
-                "win-x64", "", "", str(first), "", PACKAGE.sha256(first), "executed"
+                rid="win-x64",
+                deployment_kind="self-contained",
+                publish_directory="",
+                executable="",
+                publish_log="",
+                warnings=(),
+                archive=str(first),
+                archive_root="",
+                sha256=PACKAGE.sha256(first),
+                version_check="executed",
             ),
             PACKAGE.ReleaseArtifact(
-                "linux-x64", "", "", str(second), "", PACKAGE.sha256(second), "executed"
+                rid="linux-x64",
+                deployment_kind="self-contained",
+                publish_directory="",
+                executable="",
+                publish_log="",
+                warnings=(),
+                archive=str(second),
+                archive_root="",
+                sha256=PACKAGE.sha256(second),
+                version_check="executed",
             ),
         ]
         checksum_file = self.root / "SHA256SUMS"
@@ -220,6 +252,45 @@ class OutputSafetyTests(unittest.TestCase):
                 PACKAGE.clean_directory(link)
 
 
+class PublishOutputTests(unittest.TestCase):
+    def test_native_aot_layout_requires_native_files_and_rejects_managed_host(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            publish = Path(directory)
+            for name in ("mn", "mn.dbg", "libe_sqlite3.so"):
+                (publish / name).write_bytes(name.encode("ascii"))
+
+            executable = PACKAGE.validate_publish_output(
+                publish,
+                "linux-x64",
+                "native-aot",
+            )
+            self.assertEqual(executable.name, "mn")
+
+            (publish / "mn.runtimeconfig.json").write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "managed runtime files"):
+                PACKAGE.validate_publish_output(
+                    publish,
+                    "linux-x64",
+                    "native-aot",
+                )
+
+    def test_publish_warning_inventory_extracts_warning_lines(self) -> None:
+        completed = subprocess.CompletedProcess(
+            ("dotnet", "publish"),
+            0,
+            "project.csproj : warning IL3050: dynamic code\n0 Warning(s)\n",
+            "warning CS0618: obsolete\n",
+        )
+
+        self.assertEqual(
+            PACKAGE.collect_warnings(completed),
+            (
+                "project.csproj : warning IL3050: dynamic code",
+                "warning CS0618: obsolete",
+            ),
+        )
+
+
 class PackagingWorkflowTests(unittest.TestCase):
     def test_package_release_returns_stable_paths_and_cleans_output(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -258,6 +329,7 @@ class PackagingWorkflowTests(unittest.TestCase):
                 result = PACKAGE.package_release(
                     tag="v0.2.0",
                     rids=("linux-x64",),
+                    deployment_kind="self-contained",
                     output_directory=output,
                     repository_root=repository,
                     dotnet="dotnet",
@@ -267,18 +339,106 @@ class PackagingWorkflowTests(unittest.TestCase):
             release_directory = output / "v0.2.0"
             result_file = release_directory / "package-results.json"
             self.assertFalse((release_directory / "stale.txt").exists())
-            self.assertEqual(result["schema_version"], 1)
+            self.assertEqual(result["schema_version"], 2)
             self.assertEqual(result["version"], "0.2.0")
+            self.assertEqual(result["deployment_kind"], "self-contained")
             self.assertEqual(result["result_file"], str(result_file.resolve()))
             self.assertEqual(
                 json.loads(result_file.read_text(encoding="utf-8")), result
             )
             artifact = result["artifacts"][0]
+            self.assertEqual(artifact["deployment_kind"], "self-contained")
             self.assertEqual(artifact["version_check"], "executed")
+            self.assertEqual(artifact["warnings"], [])
+            self.assertTrue(Path(artifact["publish_log"]).is_file())
             self.assertTrue(Path(artifact["publish_directory"]).is_absolute())
             self.assertTrue(Path(artifact["executable"]).is_file())
             self.assertTrue(Path(artifact["archive"]).is_file())
             self.assertTrue(Path(result["checksum_file"]).is_file())
+
+    def test_native_aot_package_records_clean_warning_inventory(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repository = root / "repository"
+            (repository / "cli").mkdir(parents=True)
+            (repository / "cli" / "mn.csproj").write_text(
+                "<Project />\n", encoding="utf-8"
+            )
+            (repository / "LICENSE").write_text("license\n", encoding="utf-8")
+
+            def fake_runner(command, _working_directory):
+                if command[1] == "publish":
+                    publish = Path(command[command.index("--output") + 1])
+                    publish.mkdir(parents=True, exist_ok=True)
+                    executable = bytearray(64)
+                    executable[:6] = b"\x7fELF\x02\x01"
+                    executable[18:20] = (0x3E).to_bytes(2, "little")
+                    (publish / "mn").write_bytes(executable)
+                    (publish / "mn.dbg").write_bytes(b"symbols")
+                    (publish / "libe_sqlite3.so").write_bytes(b"sqlite")
+                    return subprocess.CompletedProcess(command, 0, "publish ok\n", "")
+                return subprocess.CompletedProcess(command, 0, "mn 0.2.0\n", "")
+
+            with (
+                mock.patch.object(PACKAGE, "host_can_execute", return_value=True),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()),
+            ):
+                result = PACKAGE.package_release(
+                    tag="v0.2.0",
+                    rids=("linux-x64",),
+                    deployment_kind="native-aot",
+                    output_directory=root / "output",
+                    repository_root=repository,
+                    dotnet="dotnet",
+                    runner=fake_runner,
+                )
+
+            artifact = result["artifacts"][0]
+            self.assertEqual(result["deployment_kind"], "native-aot")
+            self.assertEqual(artifact["deployment_kind"], "native-aot")
+            self.assertEqual(artifact["warnings"], [])
+            publish = Path(artifact["publish_directory"])
+            self.assertFalse((publish / "mn.dll").exists())
+            self.assertTrue((publish / "mn.dbg").is_file())
+
+    def test_native_aot_publish_warning_fails_and_preserves_log(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repository = root / "repository"
+            (repository / "cli").mkdir(parents=True)
+            (repository / "cli" / "mn.csproj").write_text(
+                "<Project />\n", encoding="utf-8"
+            )
+            (repository / "LICENSE").write_text("license\n", encoding="utf-8")
+            output = root / "output"
+
+            def fake_runner(command, _working_directory):
+                return subprocess.CompletedProcess(
+                    command,
+                    0,
+                    "mn.csproj : warning IL3050: dynamic code\n",
+                    "",
+                )
+
+            with (
+                mock.patch.object(PACKAGE, "host_can_execute", return_value=True),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()),
+                self.assertRaisesRegex(RuntimeError, "produced 1 warning"),
+            ):
+                PACKAGE.package_release(
+                    tag="v0.2.0",
+                    rids=("linux-x64",),
+                    deployment_kind="native-aot",
+                    output_directory=output,
+                    repository_root=repository,
+                    dotnet="dotnet",
+                    runner=fake_runner,
+                )
+
+            log = output / "v0.2.0" / "publish-linux-x64.log"
+            self.assertIn("warning IL3050", log.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

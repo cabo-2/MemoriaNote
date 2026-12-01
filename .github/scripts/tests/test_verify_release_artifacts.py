@@ -31,10 +31,29 @@ VERIFY = load_script("verify_release_artifacts", "verify-release-artifacts.py")
 PACKAGE = load_script("package_release_for_verification", "package-release.py")
 
 
+def native_executable_header(rid: str) -> bytes:
+    header = bytearray(512)
+    if rid == "linux-x64":
+        header[:6] = b"\x7fELF\x02\x01"
+        header[18:20] = (0x3E).to_bytes(2, "little")
+    else:
+        header[:2] = b"MZ"
+        header[0x3C:0x40] = (0x80).to_bytes(4, "little")
+        header[0x80:0x84] = b"PE\0\0"
+        header[0x84:0x86] = (0x8664).to_bytes(2, "little")
+    return bytes(header)
+
+
 class PackageFixture:
-    def __init__(self, root: Path, rid: str = "linux-x64") -> None:
+    def __init__(
+        self,
+        root: Path,
+        rid: str = "linux-x64",
+        deployment_kind: str = "self-contained",
+    ) -> None:
         self.root = root
         self.rid = rid
+        self.deployment_kind = deployment_kind
         self.tag = "v0.0.0"
         self.version = "0.0.0"
         self.release = root / self.tag
@@ -42,9 +61,11 @@ class PackageFixture:
         self.publish.mkdir(parents=True)
         executable_name = "mn" if rid == "linux-x64" else "mn.exe"
         self.executable = self.publish / executable_name
-        for name in VERIFY.required_publish_files(rid):
+        for name in VERIFY.required_publish_files(rid, deployment_kind):
             path = self.publish / name
             path.write_bytes(f"fixture:{name}\n".encode("utf-8"))
+        if deployment_kind == "native-aot":
+            self.executable.write_bytes(native_executable_header(rid))
         if rid == "linux-x64":
             self.executable.chmod(0o755)
         self.license = root / "LICENSE"
@@ -69,13 +90,18 @@ class PackageFixture:
             newline="\n",
         )
         self.result_file = self.release / "package-results.json"
+        self.publish_log = self.release / f"publish-{rid}.log"
+        self.publish_log.write_text("exit_code: 0\n", encoding="utf-8")
         self.write_results()
 
     def write_results(self, **artifact_overrides) -> None:
         artifact = {
             "rid": self.rid,
+            "deployment_kind": self.deployment_kind,
             "publish_directory": str(self.publish.resolve()),
             "executable": str(self.executable.resolve()),
+            "publish_log": str(self.publish_log.resolve()),
+            "warnings": [],
             "archive": str(self.archive.resolve()),
             "archive_root": self.archive_root,
             "sha256": self.digest,
@@ -83,9 +109,10 @@ class PackageFixture:
         }
         artifact.update(artifact_overrides)
         result = {
-            "schema_version": 1,
+            "schema_version": 2,
             "tag": self.tag,
             "version": self.version,
+            "deployment_kind": self.deployment_kind,
             "output_directory": str(self.release.resolve()),
             "checksum_file": str(self.checksum_file.resolve()),
             "result_file": str(self.result_file.resolve()),
@@ -201,16 +228,25 @@ class TemporaryStateTests(unittest.TestCase):
 
 
 class PackageContractTests(unittest.TestCase):
-    def test_native_package_is_checked_extracted_and_smoked_twice(self) -> None:
+    def test_package_is_checked_extracted_and_smoked_twice(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             native_rid = "win-x64" if os.name == "nt" else "linux-x64"
             fixture = PackageFixture(root, rid=native_rid)
             smoke_calls = []
 
-            def fake_smoke(executable, rid, version, smoke_root, timeout):
-                smoke_calls.append((executable, rid, version, smoke_root, timeout))
-                VERIFY.validate_published_layout(executable, rid)
+            def fake_smoke(
+                executable,
+                rid,
+                deployment_kind,
+                version,
+                smoke_root,
+                timeout,
+            ):
+                smoke_calls.append(
+                    (executable, rid, deployment_kind, version, smoke_root, timeout)
+                )
+                VERIFY.validate_published_layout(executable, rid, deployment_kind)
 
             verification_root = root / "verification"
             verification_root.mkdir()
@@ -218,6 +254,7 @@ class PackageContractTests(unittest.TestCase):
                 package_results=fixture.result_file,
                 publish_executable=fixture.executable,
                 rid=fixture.rid,
+                deployment_kind=fixture.deployment_kind,
                 expected_version=fixture.version,
                 root=verification_root,
                 timeout_seconds=7,
@@ -229,7 +266,10 @@ class PackageContractTests(unittest.TestCase):
             extracted = smoke_calls[1][0]
             self.assertTrue(extracted.is_file())
             self.assertIn("archive extraction", str(extracted))
-            self.assertEqual(smoke_calls[1][1:3], (native_rid, "0.0.0"))
+            self.assertEqual(
+                smoke_calls[1][1:4],
+                (native_rid, "self-contained", "0.0.0"),
+            )
             if native_rid == "linux-x64":
                 self.assertNotEqual(extracted.stat().st_mode & 0o111, 0)
             else:
@@ -242,6 +282,7 @@ class PackageContractTests(unittest.TestCase):
             artifact = VERIFY.read_package_artifact(
                 package_results=fixture.result_file,
                 rid=fixture.rid,
+                deployment_kind=fixture.deployment_kind,
                 expected_version=fixture.version,
                 publish_executable=fixture.executable,
             )
@@ -272,6 +313,7 @@ class PackageContractTests(unittest.TestCase):
                 VERIFY.read_package_artifact(
                     package_results=fixture.result_file,
                     rid=fixture.rid,
+                    deployment_kind=fixture.deployment_kind,
                     expected_version=fixture.version,
                     publish_executable=other,
                 )
@@ -282,6 +324,7 @@ class PackageContractTests(unittest.TestCase):
             artifact = VERIFY.read_package_artifact(
                 package_results=fixture.result_file,
                 rid=fixture.rid,
+                deployment_kind=fixture.deployment_kind,
                 expected_version=fixture.version,
                 publish_executable=fixture.executable,
             )
@@ -298,7 +341,59 @@ class PackageContractTests(unittest.TestCase):
                 VERIFY.read_package_artifact(
                     package_results=fixture.result_file,
                     rid=fixture.rid,
+                    deployment_kind=fixture.deployment_kind,
                     expected_version="1.2.3",
+                    publish_executable=fixture.executable,
+                )
+
+    def test_native_aot_packages_use_native_layouts_for_both_rids(self) -> None:
+        for rid in ("linux-x64", "win-x64"):
+            with self.subTest(rid=rid), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                fixture = PackageFixture(
+                    root,
+                    rid=rid,
+                    deployment_kind="native-aot",
+                )
+                artifact = VERIFY.read_package_artifact(
+                    package_results=fixture.result_file,
+                    rid=rid,
+                    deployment_kind="native-aot",
+                    expected_version=fixture.version,
+                    publish_executable=fixture.executable,
+                )
+
+                VERIFY.validate_published_layout(
+                    fixture.executable,
+                    rid,
+                    "native-aot",
+                )
+                members = VERIFY.inspect_archive(artifact)
+                extracted = VERIFY.extract_archive(
+                    artifact,
+                    members,
+                    root / "native extracted",
+                )
+                executable = extracted / ("mn" if rid == "linux-x64" else "mn.exe")
+                VERIFY.validate_published_layout(executable, rid, "native-aot")
+
+    def test_native_aot_package_with_publish_warnings_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = PackageFixture(
+                Path(directory),
+                deployment_kind="native-aot",
+            )
+            fixture.write_results(warnings=["warning IL3050: dynamic code"])
+
+            with self.assertRaisesRegex(
+                VERIFY.VerificationError,
+                "contains publish warnings",
+            ):
+                VERIFY.read_package_artifact(
+                    package_results=fixture.result_file,
+                    rid=fixture.rid,
+                    deployment_kind=fixture.deployment_kind,
+                    expected_version=fixture.version,
                     publish_executable=fixture.executable,
                 )
 

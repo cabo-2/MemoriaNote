@@ -132,7 +132,7 @@ jobs:
       - validate
       - prepare_release
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: write
 
@@ -140,11 +140,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             rid: linux-x64
             executable: mn
             archive: mn-${{ needs.validate.outputs.tag }}-linux-x64.tar.gz
-          - os: windows-latest
+          - os: windows-2025
             rid: win-x64
             executable: mn.exe
             archive: mn-${{ needs.validate.outputs.tag }}-win-x64.zip
@@ -160,11 +160,12 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Package self-contained release archive
+      - name: Package Native AOT release archive
         run: >-
           python .github/scripts/package-release.py
           --tag "${{ needs.validate.outputs.tag }}"
           --rid "${{ matrix.rid }}"
+          --deployment-kind native-aot
 
       - name: Verify publish directory and clean archive extraction
         run: >-
@@ -172,6 +173,7 @@ jobs:
           --package-results "artifacts/release/${{ needs.validate.outputs.tag }}/package-results.json"
           --publish-executable "artifacts/release/${{ needs.validate.outputs.tag }}/publish/${{ matrix.rid }}/${{ matrix.executable }}"
           --rid "${{ matrix.rid }}"
+          --deployment-kind native-aot
           --expected-version "${{ needs.validate.outputs.version }}"
           --cleanup-on-failure
 
