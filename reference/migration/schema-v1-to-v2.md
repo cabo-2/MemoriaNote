@@ -1,10 +1,10 @@
 # Migrate notebook format 1 to format 2
 
-This guide applies to Memoria Note `v0.4.0`. Migration creates a new notebook.
+This guide applies to Memoria Note `v0.5.0`. Migration creates a new notebook.
 It never changes authoritative source content or main-database bytes and never renames, deletes,
 or selects the source notebook or archive. A live SQLite source can acquire runtime sidecars as
 described below.
-Format `1` is not opened by ordinary `v0.4.0` commands.
+Format `1` is not opened by ordinary `v0.5.0` commands.
 
 ## 1. Before migrating
 

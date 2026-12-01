@@ -39,6 +39,8 @@ internal sealed class ProcessExecutor
         using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
             timeoutCancellation.Token,
             cancellationToken);
+        var exitTask = process.WaitForExitAsync(linkedCancellation.Token);
+        var secondaryMetricsTask = MonitorSecondaryMetricsAsync(process, exitTask);
         var status = ProcessExecutionStatus.Valid;
         try
         {
@@ -50,7 +52,7 @@ internal sealed class ProcessExecutor
                     linkedCancellation.Token);
             }
             process.StandardInput.Close();
-            await process.WaitForExitAsync(linkedCancellation.Token);
+            await exitTask;
         }
         catch (OperationCanceledException)
         {
@@ -68,7 +70,7 @@ internal sealed class ProcessExecutor
         var elapsed = checked((long)Math.Round(
             Stopwatch.GetElapsedTime(started, stopped).TotalNanoseconds,
             MidpointRounding.AwayFromZero));
-        var secondaryMetrics = ReadSecondaryMetrics(process);
+        var secondaryMetrics = await secondaryMetricsTask;
 
         return new ProcessExecutionResult(
             status,
@@ -133,24 +135,45 @@ internal sealed class ProcessExecutor
         }
     }
 
-    static SecondaryMetrics ReadSecondaryMetrics(Process process)
+    static async Task<SecondaryMetrics> MonitorSecondaryMetricsAsync(
+        Process process,
+        Task exitTask)
     {
-        try
+        long? peakWorkingSetBytes = null;
+        long? totalProcessorTimeNanoseconds = null;
+        string? unavailableReason = null;
+
+        while (true)
         {
-            process.Refresh();
-            return new SecondaryMetrics(
-                process.PeakWorkingSet64,
-                checked(process.TotalProcessorTime.Ticks * 100),
-                null);
+            try
+            {
+                process.Refresh();
+                peakWorkingSetBytes = Math.Max(
+                    peakWorkingSetBytes ?? 0,
+                    process.PeakWorkingSet64);
+                totalProcessorTimeNanoseconds = Math.Max(
+                    totalProcessorTimeNanoseconds ?? 0,
+                    checked(process.TotalProcessorTime.Ticks * 100));
+            }
+            catch (Exception exception) when (
+                exception is InvalidOperationException or NotSupportedException or Win32Exception)
+            {
+                unavailableReason ??=
+                    $"Process metrics unavailable ({exception.GetType().Name}).";
+            }
+
+            if (exitTask.IsCompleted)
+                break;
+
+            await Task.WhenAny(exitTask, Task.Delay(1));
         }
-        catch (Exception exception) when (
-            exception is InvalidOperationException or NotSupportedException or Win32Exception)
-        {
-            return new SecondaryMetrics(
-                null,
-                null,
-                $"Process metrics unavailable ({exception.GetType().Name}).");
-        }
+
+        return peakWorkingSetBytes.HasValue
+            ? new SecondaryMetrics(
+                peakWorkingSetBytes,
+                totalProcessorTimeNanoseconds,
+                null)
+            : new SecondaryMetrics(null, null, unavailableReason);
     }
 
     readonly record struct SecondaryMetrics(

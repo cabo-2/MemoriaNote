@@ -1,6 +1,6 @@
 # Memoria Note user guide
 
-This guide documents the public command-line interface for Memoria Note `v0.4.0`. Use
+This guide documents the public command-line interface for Memoria Note `v0.5.0`. Use
 `mn --help` and `mn <command> --help` for concise syntax at the terminal. This guide is the
 maintained reference for installation, workflows, operations, recovery, and process behavior.
 
@@ -39,20 +39,21 @@ implicitly.
 
 ### Supported release artifacts
 
-The release provides two self-contained archives:
+The release provides two Native AOT archives:
 
-| Platform | Asset |
-| --- | --- |
-| 64-bit Linux | `mn-v<version>-linux-x64.tar.gz` |
-| 64-bit Windows | `mn-v<version>-win-x64.zip` |
+| Platform | Verified support target | Asset |
+| --- | --- | --- |
+| 64-bit Linux | Ubuntu 24.04 or later on x64 | `mn-v<version>-linux-x64.tar.gz` |
+| 64-bit Windows | x64 Windows supported by .NET 10 | `mn-v<version>-win-x64.zip` |
 
 Download the appropriate archive and `SHA256SUMS` from
 [GitHub Releases](https://github.com/cabo-2/MemoriaNote/releases). A separate .NET runtime is not
-required. The archive root contains the executable, managed assemblies, native runtime libraries,
-and `LICENSE`; keep the directory intact.
+required. The archive root contains the native executable, its platform-native SQLite library, and
+`LICENSE`; keep the directory intact.
 
-macOS, Arm, framework-dependent, single-file, Native AOT, trimmed, ReadyToRun, installer, and
-package-manager distributions are not provided.
+macOS, Arm, framework-dependent, managed self-contained, ReadyToRun, installer, and package-manager
+distributions are not provided. The Linux Native AOT binary is built on Ubuntu 24.04; compatibility
+with older Linux versions or other distributions is not part of the release support contract.
 
 ### Verify a download
 
@@ -68,33 +69,34 @@ the expected tag and RID.
 On Windows, calculate the archive digest and compare it with the matching line in `SHA256SUMS`:
 
 ```powershell
-Get-FileHash .\mn-v0.4.0-win-x64.zip -Algorithm SHA256
-Select-String "mn-v0.4.0-win-x64.zip" .\SHA256SUMS
+Get-FileHash .\mn-v0.5.0-win-x64.zip -Algorithm SHA256
+Select-String "mn-v0.5.0-win-x64.zip" .\SHA256SUMS
 ```
 
 The hexadecimal values must be equal, ignoring letter case.
 
 ### Linux installation
 
-Install each release beside earlier versions and expose it through a symbolic link. For `v0.4.0`:
+Install each release beside earlier versions and expose it through a symbolic link. For `v0.5.0`:
 
 ```bash
-tar -xzf mn-v0.4.0-linux-x64.tar.gz
+tar -xzf mn-v0.5.0-linux-x64.tar.gz
 mkdir -p "$HOME/.local/lib/memoria-note" "$HOME/.local/bin"
-mv mn-v0.4.0-linux-x64 "$HOME/.local/lib/memoria-note/0.4.0"
-ln -s "$HOME/.local/lib/memoria-note/0.4.0/mn" "$HOME/.local/bin/mn"
+mv mn-v0.5.0-linux-x64 "$HOME/.local/lib/memoria-note/0.5.0"
+ln -s "$HOME/.local/lib/memoria-note/0.5.0/mn" "$HOME/.local/bin/mn"
 mn --version
 ```
 
 Add `$HOME/.local/bin` to `PATH` if the login environment does not already include it. Do not copy
-only the `mn` executable out of its installed directory.
+only the `mn` executable out of its installed directory because the SQLite library must remain
+beside it.
 
 ### Windows installation
 
 Extract the ZIP, then move or rename its complete root directory to a versioned location such as:
 
 ```text
-%LOCALAPPDATA%\Programs\MemoriaNote\0.4.0
+%LOCALAPPDATA%\Programs\MemoriaNote\0.5.0
 ```
 
 Add that version directory—not just `mn.exe`—to the user `PATH`. Open a new terminal and verify the
@@ -117,6 +119,10 @@ Verify and install a new version beside the old version before switching to it.
 For an application rollback, point the Linux link or Windows `PATH` entry back to the previous
 intact version. Installing, updating, rolling back, or removing the application does not alter
 workspaces, notebook files, workspace selection, or user configuration.
+
+`v0.5.0` changes the supported application package from managed self-contained to Native AOT but
+does not change the notebook, archive, workspace configuration, or user configuration formats. A
+retained `v0.4.0` self-contained installation is therefore the supported immediate rollback target.
 
 Before moving from a format `1` release to a format `2` release, keep the original notebook or a
 CM1 archive; migration creates a separate format `2` notebook. For later updates, create a native CM2
@@ -639,8 +645,8 @@ Archive v1 is a logical backup of every authoritative value in one notebook; it 
 SQLite file bytes. It is validated before publication and fully validated before a restore target
 is created. Checksums detect corruption but do not authenticate the archive's source.
 
-The native `v0.3.0` and `v0.4.0` tuple is archive format `1`, content model `2`, and source notebook
-format `2`.
+The native `v0.3.0` through `v0.5.0` tuple is archive format `1`, content model `2`, and source
+notebook format `2`.
 The legacy tuple `(1, 1, "1")` is read only by explicit migration. Mixed and unknown tuples are
 rejected rather than interpreted as a nearby version. The normative layout and compatibility
 matrix are in the [archive v1 specification](archive/v1/README.md).
@@ -854,7 +860,7 @@ directory changes which `config.toml` the process uses; it does not change the w
 
 ## Limitations
 
-- Release support is limited to the `linux-x64` and `win-x64` self-contained archives.
+- Release support is limited to the `linux-x64` and `win-x64` Native AOT archives.
 - Notebooks should be kept on a local filesystem; network and synchronized filesystem behavior is
   outside the initial support contract.
 - Workspaces are flat. Notebook discovery does not recurse into subdirectories.

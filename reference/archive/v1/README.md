@@ -105,7 +105,7 @@ checksum. ZIP CRC and strict manifest parsing detect ordinary manifest damage.
 
 The supported release tuples are:
 
-| Archive | Content model | Source notebook | `v0.3.0` and `v0.4.0` operation |
+| Archive | Content model | Source notebook | `v0.3.0` through `v0.5.0` operation |
 | ---: | ---: | --- | --- |
 | `1` | `1` | `1` | Read only by `notebooks migrate` |
 | `1` | `2` | `2` | Native `notebooks backup` and `notebooks restore` |
@@ -163,7 +163,7 @@ modify the source or replace an existing destination.
 
 ## 8. Compatibility and navigation
 
-Memoria Note `v0.3.0` and `v0.4.0` create format `2` notebooks and CM2 archives. A format `1`
+Memoria Note `v0.3.0` through `v0.5.0` create format `2` notebooks and CM2 archives. A format `1`
 notebook or CM1 archive is a supported migration source, not a normal notebook or native restore
 input. See the
 [schema v1 to v2 migration guide](../../migration/schema-v1-to-v2.md).

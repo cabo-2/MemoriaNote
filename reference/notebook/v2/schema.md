@@ -7,7 +7,7 @@
 - maintenance release baseline: Memoria Note `v0.4.0`
 - release source commit: `5f0f92a3a30acb8e44483e759ae6c3b5af7acb49`
 - canonical DDL SHA-256: `070a59ea2ce61f4cf128124014bc7cac9871bcf881833bce401bdb8ae120d97e`
-- last updated: 2026-11-28
+- last updated: 2026-12-01
 
 ## 1. Purpose and compatibility promise
 
@@ -22,7 +22,7 @@ persisted meaning may update this document without changing the notebook format.
 identity, DDL, required values, or their meaning requires an explicit format-version decision.
 
 Format `1` remains defined by the
-[schema v1 specification](../v1/schema.md). Memoria Note `v0.3.0` and `v0.4.0` do not open format
+[schema v1 specification](../v1/schema.md). Memoria Note `v0.3.0` through `v0.5.0` do not open format
 `1` for ordinary commands; they accept it only as an explicit
 [migration source](../../migration/schema-v1-to-v2.md).
 
@@ -45,7 +45,7 @@ implementation must use the numeric value above rather than recomputing it.
 
 The schema requires SQLite support for foreign keys, triggers, `WITHOUT
 ROWID`, JSON functions including `json_valid`, `json_type`, and `json_each`,
-and the identity pragmas above. The official self-contained release bundles
+and the identity pragmas above. The official Native AOT release bundles
 its SQLite runtime. Foreign-key enforcement is enabled by the application for
 every write connection. The format does not require FTS5 and contains no FTS
 table, shadow table, synchronization trigger, or persisted body-search index.
@@ -68,13 +68,13 @@ authoritative value, or derived-data mismatch prevents an ordinary open.
 
 Only `Metadata` and the logical values in `Pages` are portable notebook data.
 `PageTags` is required for a valid normal-open database but can be recreated
-from `Pages.Tags`. Body search in `v0.3.0` and `v0.4.0` scans authoritative `Pages.Text`; it
+from `Pages.Tags`. Body search in `v0.3.0` through `v0.5.0` scans authoritative `Pages.Text`; it
 does not introduce a derived FTS object.
 
 ## 4. Canonical DDL
 
 The following UTF-8 text, including its final LF, is the fixed DDL embedded in the `v0.3.0`
-release source and retained unchanged by `v0.4.0`. Its SHA-256 is recorded in the header.
+release source and retained unchanged through `v0.5.0`. Its SHA-256 is recorded in the header.
 
 ```sql
 PRAGMA application_id = 1782832723;
