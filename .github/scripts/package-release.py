@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create reproducible Memoria Note self-contained release packages."""
+"""Create reproducible Memoria Note release packages."""
 
 from __future__ import annotations
 
@@ -21,8 +21,9 @@ from pathlib import Path
 from typing import Callable, Iterable, Sequence
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SUPPORTED_RIDS = ("linux-x64", "win-x64")
+SUPPORTED_DEPLOYMENT_KINDS = ("self-contained", "native-aot")
 RELEASE_TAG_PATTERN = re.compile(
     r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$"
 )
@@ -35,8 +36,11 @@ EXECUTABLE_MODE = 0o755
 @dataclass(frozen=True)
 class ReleaseArtifact:
     rid: str
+    deployment_kind: str
     publish_directory: str
     executable: str
+    publish_log: str
+    warnings: tuple[str, ...]
     archive: str
     archive_root: str
     sha256: str
@@ -57,7 +61,7 @@ CommandRunner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]
 def parse_arguments(arguments: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Publish and package reproducible Memoria Note self-contained "
+            "Publish and package reproducible Memoria Note "
             "release archives without contacting the GitHub Release API."
         )
     )
@@ -74,6 +78,15 @@ def parse_arguments(arguments: Sequence[str]) -> argparse.Namespace:
         help=(
             "Runtime identifier to package. Repeat to package both supported "
             "RIDs (default: both)."
+        ),
+    )
+    parser.add_argument(
+        "--deployment-kind",
+        choices=SUPPORTED_DEPLOYMENT_KINDS,
+        default="self-contained",
+        help=(
+            "Deployment layout to publish and package "
+            "(default: self-contained)."
         ),
     )
     parser.add_argument(
@@ -131,6 +144,7 @@ def build_publish_command(
     dotnet: str,
     project: Path,
     rid: str,
+    deployment_kind: str,
     version: str,
     output_directory: Path,
 ) -> list[str]:
@@ -147,6 +161,7 @@ def build_publish_command(
         "--output",
         str(output_directory),
         "--nologo",
+        f"-p:PublishAot={'true' if deployment_kind == 'native-aot' else 'false'}",
         f"-p:MemoriaNoteProductVersion={version}",
         "-p:MemoriaNoteReleaseBuild=true",
         "-p:ContinuousIntegrationBuild=true",
@@ -201,14 +216,52 @@ def validate_repository(repository_root: Path) -> tuple[Path, Path]:
     return project, license_path
 
 
-def validate_publish_output(publish_directory: Path, rid: str) -> Path:
+def native_symbol_name(rid: str) -> str:
+    return "mn.pdb" if rid == "win-x64" else "mn.dbg"
+
+
+def sqlite_library_name(rid: str) -> str:
+    return "e_sqlite3.dll" if rid == "win-x64" else "libe_sqlite3.so"
+
+
+def validate_publish_output(
+    publish_directory: Path,
+    rid: str,
+    deployment_kind: str,
+) -> Path:
     executable = publish_directory / executable_name(rid)
-    required = (
-        executable,
-        publish_directory / "mn.dll",
-        publish_directory / "mn.deps.json",
-        publish_directory / "mn.runtimeconfig.json",
-    )
+    if deployment_kind == "native-aot":
+        required = (
+            executable,
+            publish_directory / sqlite_library_name(rid),
+            publish_directory / native_symbol_name(rid),
+        )
+        forbidden = (
+            "mn.dll",
+            "mn.deps.json",
+            "mn.runtimeconfig.json",
+            "hostfxr.dll",
+            "hostpolicy.dll",
+            "coreclr.dll",
+            "libhostfxr.so",
+            "libhostpolicy.so",
+            "libcoreclr.so",
+        )
+        unexpected = [
+            name for name in forbidden if (publish_directory / name).exists()
+        ]
+        if unexpected:
+            raise RuntimeError(
+                f"Native AOT publish output for {rid} contains managed runtime "
+                "files: " + ", ".join(unexpected)
+            )
+    else:
+        required = (
+            executable,
+            publish_directory / "mn.dll",
+            publish_directory / "mn.deps.json",
+            publish_directory / "mn.runtimeconfig.json",
+        )
     missing = [path.name for path in required if not path.is_file()]
     if missing:
         raise RuntimeError(
@@ -227,14 +280,13 @@ def validate_publish_output(publish_directory: Path, rid: str) -> Path:
 
 def validate_published_version(
     *,
-    dotnet: str,
-    publish_directory: Path,
+    executable: Path,
     version: str,
     repository_root: Path,
     runner: CommandRunner,
 ) -> None:
     completed = run_checked_command(
-        (dotnet, str(publish_directory / "mn.dll"), "--version"),
+        (str(executable), "--version"),
         repository_root,
         runner,
     )
@@ -261,6 +313,36 @@ def host_can_execute(
         (rid == "linux-x64" and host_system == "linux")
         or (rid == "win-x64" and host_system == "windows")
     )
+
+
+WARNING_PATTERN = re.compile(r"\bwarning\s+([A-Za-z]+[0-9]+)\b", re.IGNORECASE)
+
+
+def collect_warnings(completed: subprocess.CompletedProcess[str]) -> tuple[str, ...]:
+    warnings: list[str] = []
+    for line in (*completed.stdout.splitlines(), *completed.stderr.splitlines()):
+        if WARNING_PATTERN.search(line):
+            warnings.append(line.strip())
+    return tuple(warnings)
+
+
+def write_publish_log(
+    path: Path,
+    command: Sequence[str],
+    completed: subprocess.CompletedProcess[str],
+) -> None:
+    command_text = subprocess.list2cmdline(list(command))
+    content = (
+        f"command: {command_text}\n"
+        f"exit_code: {completed.returncode}\n"
+        "stdout:\n"
+        f"{completed.stdout}"
+        + ("\n" if completed.stdout and not completed.stdout.endswith("\n") else "")
+        + "stderr:\n"
+        + completed.stderr
+        + ("\n" if completed.stderr and not completed.stderr.endswith("\n") else "")
+    )
+    path.write_text(content, encoding="utf-8", newline="\n")
 
 
 def collect_archive_entries(
@@ -371,10 +453,17 @@ def write_checksum_file(path: Path, artifacts: Sequence[ReleaseArtifact]) -> Non
     path.write_text("".join(lines), encoding="utf-8", newline="\n")
 
 
+def serialize_release_artifact(artifact: ReleaseArtifact) -> dict[str, object]:
+    serialized = asdict(artifact)
+    serialized["warnings"] = list(artifact.warnings)
+    return serialized
+
+
 def package_release(
     *,
     tag: str,
     rids: Sequence[str],
+    deployment_kind: str,
     output_directory: Path,
     repository_root: Path,
     dotnet: str,
@@ -388,6 +477,15 @@ def package_release(
     unsupported = sorted(set(rids) - set(SUPPORTED_RIDS))
     if unsupported:
         raise ValueError(f"unsupported runtime identifier: {', '.join(unsupported)}")
+    if deployment_kind not in SUPPORTED_DEPLOYMENT_KINDS:
+        raise ValueError(f"unsupported deployment kind: {deployment_kind}")
+    if deployment_kind == "native-aot":
+        incompatible = [rid for rid in rids if not host_can_execute(rid)]
+        if incompatible:
+            raise ValueError(
+                "Native AOT publish requires a matching native x64 host: "
+                + ", ".join(incompatible)
+            )
 
     repository_root = repository_root.resolve()
     project, license_path = validate_repository(repository_root)
@@ -402,16 +500,30 @@ def package_release(
             dotnet=dotnet,
             project=project,
             rid=rid,
+            deployment_kind=deployment_kind,
             version=version,
             output_directory=publish_directory,
         )
         print(f"Publishing {rid} for {tag}...", file=sys.stderr)
-        run_checked_command(command, repository_root, runner)
-        executable = validate_publish_output(publish_directory, rid)
+        completed = runner(command, repository_root)
+        publish_log = release_directory / f"publish-{rid}.log"
+        write_publish_log(publish_log, command, completed)
+        if completed.returncode != 0:
+            run_checked_command(command, repository_root, lambda *_: completed)
+        warnings = collect_warnings(completed)
+        if deployment_kind == "native-aot" and warnings:
+            raise RuntimeError(
+                f"Native AOT publish for {rid} produced {len(warnings)} warning(s); "
+                f"see {publish_log}"
+            )
+        executable = validate_publish_output(
+            publish_directory,
+            rid,
+            deployment_kind,
+        )
         if host_can_execute(rid):
             validate_published_version(
-                dotnet=dotnet,
-                publish_directory=publish_directory,
+                executable=executable,
                 version=version,
                 repository_root=repository_root,
                 runner=runner,
@@ -440,8 +552,11 @@ def package_release(
         artifacts.append(
             ReleaseArtifact(
                 rid=rid,
+                deployment_kind=deployment_kind,
                 publish_directory=str(publish_directory.resolve()),
                 executable=str(executable.resolve()),
+                publish_log=str(publish_log.resolve()),
+                warnings=warnings,
                 archive=str(archive_path.resolve()),
                 archive_root=root_name,
                 sha256=sha256(archive_path),
@@ -456,10 +571,11 @@ def package_release(
         "schema_version": SCHEMA_VERSION,
         "tag": tag,
         "version": version,
+        "deployment_kind": deployment_kind,
         "output_directory": str(release_directory.resolve()),
         "checksum_file": str(checksum_file.resolve()),
         "result_file": str(result_file.resolve()),
-        "artifacts": [asdict(artifact) for artifact in artifacts],
+        "artifacts": [serialize_release_artifact(artifact) for artifact in artifacts],
     }
     serialized = json.dumps(result, indent=2, sort_keys=True) + "\n"
     result_file.write_text(serialized, encoding="utf-8", newline="\n")
@@ -481,6 +597,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         package_release(
             tag=parsed.tag,
             rids=parsed.rids or SUPPORTED_RIDS,
+            deployment_kind=parsed.deployment_kind,
             output_directory=output_directory,
             repository_root=repository_root,
             dotnet=parsed.dotnet,

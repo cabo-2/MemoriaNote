@@ -212,14 +212,18 @@ esac
         self,
         tag: str = TAG,
         scenario_support_level: str = SCENARIO_SUPPORT_LEVEL,
+        deployment_kind: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
+        arguments = [
+            str(BASH_COMMAND),
+            self.script.as_posix(),
+            tag,
+            scenario_support_level,
+        ]
+        if deployment_kind is not None:
+            arguments.append(deployment_kind)
         return subprocess.run(
-            [
-                str(BASH_COMMAND),
-                self.script.as_posix(),
-                tag,
-                scenario_support_level,
-            ],
+            arguments,
             cwd=self.root,
             env=self.environment,
             check=False,
@@ -238,6 +242,11 @@ esac
         self.assertEqual(linux["sourceCommit"], SOURCE_COMMIT)
         self.assertEqual(linux["hostOs"], "linux")
         self.assertEqual(linux["rid"], "linux-x64")
+        self.assertEqual(linux["deploymentKind"], "self-contained")
+        self.assertEqual(
+            linux["artifactId"],
+            f"{TAG}-linux-x64-self-contained",
+        )
         self.assertEqual(linux["scenarioSupportLevel"], SCENARIO_SUPPORT_LEVEL)
         self.assertEqual(linux["archive"]["sha256"], sha256(self.assets / LINUX_ARCHIVE))
         self.assertEqual(windows["hostOs"], "windows")
@@ -259,6 +268,18 @@ esac
         self.assertEqual(download_log.count(LINUX_ARCHIVE), 1)
         self.assertEqual(download_log.count(WINDOWS_ARCHIVE), 1)
         self.assertEqual(download_log.count("SHA256SUMS"), 2)
+
+    def test_generates_native_aot_profiles_when_explicitly_requested(self) -> None:
+        result = self.run_script(deployment_kind="native-aot")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        profile_root = self.root / "performance" / "artifacts"
+        linux = json.loads((profile_root / f"{TAG}-linux-x64.json").read_text())
+        windows = json.loads((profile_root / f"{TAG}-win-x64.json").read_text())
+        self.assertEqual(linux["deploymentKind"], "native-aot")
+        self.assertEqual(linux["artifactId"], f"{TAG}-linux-x64-native-aot")
+        self.assertEqual(windows["deploymentKind"], "native-aot")
+        self.assertEqual(windows["artifactId"], f"{TAG}-win-x64-native-aot")
 
     def test_rejects_draft_and_prerelease(self) -> None:
         for field in ("draft", "prerelease"):
@@ -339,6 +360,12 @@ esac
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("scenario support level", result.stderr)
+
+    def test_rejects_invalid_deployment_kind(self) -> None:
+        result = self.run_script(deployment_kind="framework-dependent")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("deployment kind", result.stderr)
 
     def profile_path(self, host: str) -> Path:
         return self.root / "performance" / "artifacts" / f"{TAG}-{host}-x64.json"

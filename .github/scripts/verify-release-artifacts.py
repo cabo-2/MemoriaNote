@@ -19,8 +19,9 @@ from pathlib import Path, PurePosixPath
 from typing import Callable, Sequence
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SUPPORTED_RIDS = ("linux-x64", "win-x64")
+SUPPORTED_DEPLOYMENT_KINDS = ("self-contained", "native-aot")
 DEFAULT_TIMEOUT_SECONDS = 20.0
 EDITOR_TEXT_ENVIRONMENT_VARIABLE = "MEMORIA_NOTE_ARTIFACT_EDITOR_TEXT"
 
@@ -42,8 +43,11 @@ class PackageArtifact:
     tag: str
     version: str
     rid: str
+    deployment_kind: str
     publish_directory: Path
     executable: Path
+    publish_log: Path
+    warnings: tuple[str, ...]
     archive: Path
     archive_root: str
     checksum_file: Path
@@ -57,7 +61,7 @@ class ArchiveMember:
     mode: int
 
 
-SmokeRunner = Callable[[Path, str, str, Path, float], None]
+SmokeRunner = Callable[[Path, str, str, str, Path, float], None]
 
 
 def parse_arguments(arguments: Sequence[str]) -> argparse.Namespace:
@@ -110,6 +114,15 @@ def add_common_options(parser: argparse.ArgumentParser) -> None:
         required=True,
         choices=SUPPORTED_RIDS,
         help="Runtime identifier of the executable under test.",
+    )
+    parser.add_argument(
+        "--deployment-kind",
+        choices=SUPPORTED_DEPLOYMENT_KINDS,
+        default="self-contained",
+        help=(
+            "Deployment layout of the executable under test "
+            "(default: self-contained)."
+        ),
     )
     parser.add_argument(
         "--expected-version",
@@ -205,11 +218,13 @@ def isolated_environment(root: Path) -> dict[str, str]:
     application_data_directory = application_data_root / "MemoriaNote"
     temporary_directory = root / "temporary files"
     dotnet_home = root / "dotnet home"
+    dotnet_root = root / "unavailable dotnet runtime"
     user_home = root / "user home"
     for directory in (
         application_data_root,
         temporary_directory,
         dotnet_home,
+        dotnet_root,
         user_home,
     ):
         directory.mkdir(parents=True)
@@ -223,6 +238,9 @@ def isolated_environment(root: Path) -> dict[str, str]:
                 application_data_directory
             ),
             "DOTNET_CLI_HOME": str(dotnet_home),
+            "DOTNET_ROOT": str(dotnet_root),
+            "DOTNET_ROOT_X64": str(dotnet_root),
+            "DOTNET_MULTILEVEL_LOOKUP": "0",
             "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
             "DOTNET_NOLOGO": "1",
             "TMPDIR": str(temporary_directory),
@@ -244,6 +262,7 @@ def run_command(
     working_directory: Path,
     environment: dict[str, str],
     timeout_seconds: float,
+    standard_input: bytes | None = None,
 ) -> CommandResult:
     command = (str(executable), *arguments)
     try:
@@ -253,6 +272,7 @@ def run_command(
             env=environment,
             check=False,
             capture_output=True,
+            input=standard_input,
             timeout=timeout_seconds,
         )
     except subprocess.TimeoutExpired as error:
@@ -354,24 +374,32 @@ def require_contains(result: CommandResult, value: str, stream: str = "stdout") 
 def run_artifact_smoke(
     executable: Path,
     rid: str,
+    deployment_kind: str,
     expected_version: str,
     root: Path,
     timeout_seconds: float,
 ) -> None:
-    validate_published_layout(executable, rid)
+    validate_published_layout(executable, rid, deployment_kind)
     workspace = root / "workspace 日本語 space"
     restore_workspace = root / "restored workspace 日本語"
+    stream_restore_workspace = root / "stream restored workspace 日本語"
     workspace.mkdir(parents=True)
     restore_workspace.mkdir(parents=True)
+    stream_restore_workspace.mkdir(parents=True)
     environment = isolated_environment(root)
 
-    def invoke(*arguments: str, cwd: Path = workspace) -> CommandResult:
+    def invoke(
+        *arguments: str,
+        cwd: Path = workspace,
+        standard_input: bytes | None = None,
+    ) -> CommandResult:
         return run_command(
             executable=executable,
             arguments=arguments,
             working_directory=cwd,
             environment=environment,
             timeout_seconds=timeout_seconds,
+            standard_input=standard_input,
         )
 
     version = invoke("--version")
@@ -435,6 +463,19 @@ def run_artifact_smoke(
             f"{application_data}"
         )
 
+    unset_editor = invoke("config", "editor", "unset")
+    require_exit_code(unset_editor, 0)
+    require_empty_stderr(unset_editor)
+    config_validate = invoke("config", "validate")
+    require_exit_code(config_validate, 0)
+    require_empty_stderr(config_validate)
+    require_contains(config_validate, "Status: valid")
+    config_show = invoke("config", "show")
+    require_exit_code(config_show, 0)
+    require_empty_stderr(config_show)
+    require_contains(config_show, "Status: valid")
+    require_contains(config_show, "Editor selection: unset")
+
     notebook_name = "artifact notebook 日本語.mnote"
     create = invoke("create", notebook_name)
     require_exit_code(create, 0)
@@ -494,6 +535,11 @@ Path(sys.argv[-1]).write_text(
                 displayed.standard_error,
             )
         )
+
+    found = invoke("find", "Published", "--no-snippet")
+    require_exit_code(found, 0)
+    require_empty_stderr(found)
+    require_contains(found, page_name)
 
     checked = invoke("notebooks", "check", str(notebook_path))
     require_exit_code(checked, 0)
@@ -619,6 +665,51 @@ Path(sys.argv[-1]).write_text(
             )
         )
 
+    stream_backup = invoke("notebooks", "backup")
+    require_exit_code(stream_backup, 0)
+    require_empty_stderr(stream_backup)
+    if not stream_backup.standard_output.startswith(b"PK"):
+        raise VerificationError(
+            format_command_failure(
+                stream_backup.arguments,
+                "did not write archive bytes to standard output",
+                stream_backup.standard_output,
+                stream_backup.standard_error,
+            )
+        )
+    stream_restore = invoke(
+        "--workspace",
+        str(stream_restore_workspace),
+        "notebooks",
+        "restore",
+        "-",
+        "--target",
+        "stream-restored",
+        standard_input=stream_backup.standard_output,
+    )
+    require_exit_code(stream_restore, 0)
+    require_empty_stderr(stream_restore)
+    require_contains(stream_restore, "Restore completed")
+    stream_restored_page = invoke(
+        "--workspace",
+        str(stream_restore_workspace),
+        "cat",
+        page_name,
+        "--notebook",
+        "stream-restored",
+    )
+    require_exit_code(stream_restored_page, 0)
+    require_empty_stderr(stream_restored_page)
+    if stream_restored_page.standard_output.decode("utf-8", errors="strict") != page_body:
+        raise VerificationError(
+            format_command_failure(
+                stream_restored_page.arguments,
+                "did not preserve the stream-restored page body",
+                stream_restored_page.standard_output,
+                stream_restored_page.standard_error,
+            )
+        )
+
 
 def verify_backup_version(path: Path, expected_version: str) -> None:
     try:
@@ -634,7 +725,13 @@ def verify_backup_version(path: Path, expected_version: str) -> None:
         )
 
 
-def required_publish_files(rid: str) -> tuple[str, ...]:
+def required_publish_files(rid: str, deployment_kind: str) -> tuple[str, ...]:
+    executable = "mn" if rid == "linux-x64" else "mn.exe"
+    if deployment_kind == "native-aot":
+        if rid == "linux-x64":
+            return (executable, "mn.dbg", "libe_sqlite3.so")
+        return (executable, "mn.pdb", "e_sqlite3.dll")
+
     common = ("mn.dll", "mn.deps.json", "mn.runtimeconfig.json")
     if rid == "linux-x64":
         return (
@@ -653,7 +750,47 @@ def required_publish_files(rid: str) -> tuple[str, ...]:
     )
 
 
-def validate_published_layout(executable: Path, rid: str) -> None:
+def validate_native_executable_format(executable: Path, rid: str) -> None:
+    try:
+        with executable.open("rb") as stream:
+            header = stream.read(4096)
+    except OSError as error:
+        raise VerificationError(
+            f"unable to inspect native executable {executable}: {error}"
+        ) from error
+    if rid == "linux-x64":
+        if (
+            len(header) < 20
+            or header[:4] != b"\x7fELF"
+            or header[4] != 2
+            or header[5] != 1
+            or int.from_bytes(header[18:20], "little") != 0x3E
+        ):
+            raise VerificationError(
+                f"Native AOT linux-x64 executable is not ELF x86-64: {executable}"
+            )
+        return
+
+    if len(header) < 64 or header[:2] != b"MZ":
+        raise VerificationError(
+            f"Native AOT win-x64 executable is not a PE image: {executable}"
+        )
+    pe_offset = int.from_bytes(header[0x3C:0x40], "little")
+    if (
+        pe_offset + 6 > len(header)
+        or header[pe_offset : pe_offset + 4] != b"PE\0\0"
+        or int.from_bytes(header[pe_offset + 4 : pe_offset + 6], "little") != 0x8664
+    ):
+        raise VerificationError(
+            f"Native AOT win-x64 executable is not PE x64: {executable}"
+        )
+
+
+def validate_published_layout(
+    executable: Path,
+    rid: str,
+    deployment_kind: str,
+) -> None:
     expected_name = "mn" if rid == "linux-x64" else "mn.exe"
     if executable.name != expected_name:
         raise VerificationError(
@@ -663,7 +800,7 @@ def validate_published_layout(executable: Path, rid: str) -> None:
         raise VerificationError(f"published executable does not exist: {executable}")
     missing = [
         name
-        for name in required_publish_files(rid)
+        for name in required_publish_files(rid, deployment_kind)
         if not (executable.parent / name).is_file()
     ]
     if missing:
@@ -672,12 +809,34 @@ def validate_published_layout(executable: Path, rid: str) -> None:
         )
     if rid == "linux-x64" and executable.stat().st_mode & 0o111 == 0:
         raise VerificationError(f"Linux executable bit is not set: {executable}")
+    if deployment_kind == "native-aot":
+        forbidden = (
+            "mn.dll",
+            "mn.deps.json",
+            "mn.runtimeconfig.json",
+            "hostfxr.dll",
+            "hostpolicy.dll",
+            "coreclr.dll",
+            "libhostfxr.so",
+            "libhostpolicy.so",
+            "libcoreclr.so",
+        )
+        unexpected = [
+            name for name in forbidden if (executable.parent / name).exists()
+        ]
+        if unexpected:
+            raise VerificationError(
+                "Native AOT layout contains managed runtime files: "
+                + ", ".join(unexpected)
+            )
+        validate_native_executable_format(executable, rid)
 
 
 def read_package_artifact(
     *,
     package_results: Path,
     rid: str,
+    deployment_kind: str,
     expected_version: str,
     publish_executable: Path,
 ) -> PackageArtifact:
@@ -698,6 +857,11 @@ def read_package_artifact(
             f"package version/tag was {version!r}/{tag!r}; expected "
             f"{expected_version!r}/'v{expected_version}'"
         )
+    if data.get("deployment_kind") != deployment_kind:
+        raise VerificationError(
+            f"package deployment kind was {data.get('deployment_kind')!r}; "
+            f"expected {deployment_kind!r}"
+        )
     records = [
         item for item in data.get("artifacts", []) if item.get("rid") == rid
     ]
@@ -712,8 +876,11 @@ def read_package_artifact(
             tag=tag,
             version=version,
             rid=rid,
+            deployment_kind=deployment_kind,
             publish_directory=Path(record["publish_directory"]).resolve(),
             executable=recorded_executable,
+            publish_log=Path(record["publish_log"]).resolve(),
+            warnings=tuple(record["warnings"]),
             archive=Path(record["archive"]).resolve(),
             archive_root=record["archive_root"],
             checksum_file=Path(data["checksum_file"]).resolve(),
@@ -733,6 +900,15 @@ def read_package_artifact(
     if artifact.publish_directory != recorded_executable.parent:
         raise VerificationError(
             "package publish directory does not contain its recorded executable"
+        )
+    if record.get("deployment_kind") != deployment_kind:
+        raise VerificationError("package artifact deployment kind does not match")
+    if not artifact.publish_log.is_file():
+        raise VerificationError(f"publish log is missing: {artifact.publish_log}")
+    if deployment_kind == "native-aot" and artifact.warnings:
+        raise VerificationError(
+            "Native AOT package contains publish warnings: "
+            + " | ".join(artifact.warnings)
         )
     return artifact
 
@@ -866,7 +1042,13 @@ def inspect_archive(artifact: PackageArtifact) -> list[ArchiveMember]:
         raise VerificationError("archive does not contain its single root directory")
     required = {
         f"{expected_root}/LICENSE",
-        *(f"{expected_root}/{name}" for name in required_publish_files(artifact.rid)),
+        *(
+            f"{expected_root}/{name}"
+            for name in required_publish_files(
+                artifact.rid,
+                artifact.deployment_kind,
+            )
+        ),
     }
     missing = sorted(required - set(names))
     if missing:
@@ -956,6 +1138,7 @@ def verify_package(
     package_results: Path,
     publish_executable: Path,
     rid: str,
+    deployment_kind: str,
     expected_version: str,
     root: Path,
     timeout_seconds: float,
@@ -964,6 +1147,7 @@ def verify_package(
     artifact = read_package_artifact(
         package_results=package_results,
         rid=rid,
+        deployment_kind=deployment_kind,
         expected_version=expected_version,
         publish_executable=publish_executable,
     )
@@ -972,6 +1156,7 @@ def verify_package(
     smoke_runner(
         publish_executable,
         rid,
+        deployment_kind,
         expected_version,
         root / "publish smoke",
         timeout_seconds,
@@ -987,6 +1172,7 @@ def verify_package(
     smoke_runner(
         extracted_executable,
         rid,
+        deployment_kind,
         expected_version,
         root / "archive smoke",
         timeout_seconds,
@@ -1009,6 +1195,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
                 action=lambda root: run_artifact_smoke(
                     executable,
                     parsed.rid,
+                    parsed.deployment_kind,
                     parsed.expected_version,
                     root,
                     parsed.timeout_seconds,
@@ -1030,6 +1217,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
                     package_results=package_results,
                     publish_executable=publish_executable,
                     rid=parsed.rid,
+                    deployment_kind=parsed.deployment_kind,
                     expected_version=parsed.expected_version,
                     root=root,
                     timeout_seconds=parsed.timeout_seconds,
@@ -1040,7 +1228,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         return 1
     print(
         f"Release artifact verification passed: {parsed.mode} "
-        f"{parsed.rid} {parsed.expected_version}"
+        f"{parsed.deployment_kind} {parsed.rid} {parsed.expected_version}"
     )
     return 0
 

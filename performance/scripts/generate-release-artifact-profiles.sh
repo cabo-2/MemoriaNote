@@ -15,11 +15,13 @@ fail() {
 
 usage() {
     cat <<'EOF'
-Usage: generate-release-artifact-profiles.sh <tag> <scenario-support-level>
+Usage: generate-release-artifact-profiles.sh <tag> <scenario-support-level> [deployment-kind]
 
 Download a published Memoria Note release and generate its Linux and Windows
 performance artifact profiles. The tag must use v<major>.<minor>.<patch>. The
 scenario support level must match scenario manifest availability values.
+The deployment kind must be self-contained or native-aot and defaults to
+self-contained.
 EOF
 }
 
@@ -167,12 +169,13 @@ write_profile() {
     local archive_url="${10}"
     local archive_sha256="${11}"
     local scenario_support_level="${12}"
+    local deployment_kind="${13}"
 
     "${PYTHON_COMMAND}" - \
         "${output_path}" "${tag}" "${version}" "${source_commit}" \
         "${host_os}" "${rid}" "${executable}" "${archive_format}" \
         "${archive_name}" "${archive_url}" "${archive_sha256}" \
-        "${scenario_support_level}" <<'PY'
+        "${scenario_support_level}" "${deployment_kind}" <<'PY'
 import json
 import pathlib
 import sys
@@ -190,17 +193,18 @@ import sys
     archive_url,
     archive_sha256,
     scenario_support_level,
+    deployment_kind,
 ) = sys.argv[1:]
 
 profile = {
     "schemaVersion": "1",
-    "artifactId": f"{tag}-{rid}-self-contained",
+    "artifactId": f"{tag}-{rid}-{deployment_kind}",
     "productVersion": version,
     "sourceCommit": source_commit,
     "hostOs": host_os,
     "rid": rid,
     "configuration": "Release",
-    "deploymentKind": "self-contained",
+    "deploymentKind": deployment_kind,
     "artifactInputKind": "extracted-archive",
     "scenarioSupportLevel": scenario_support_level,
     "executableRelativePath": executable,
@@ -247,9 +251,12 @@ install_if_missing() {
     echo "Created: ${destination#"${REPOSITORY_ROOT}/"}"
 }
 
-if [[ $# -ne 2 || "$1" == "-h" || "$1" == "--help" ]]; then
+if [[ $# -eq 1 && ("$1" == "-h" || "$1" == "--help") ]]; then
     usage
-    [[ $# -eq 1 ]] && exit 0
+    exit 0
+fi
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+    usage
     exit 2
 fi
 
@@ -260,6 +267,9 @@ readonly VERSION="${TAG#v}"
 readonly SCENARIO_SUPPORT_LEVEL="$2"
 [[ "${SCENARIO_SUPPORT_LEVEL}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || \
     fail "scenario support level contains unsupported characters."
+readonly DEPLOYMENT_KIND="${3:-self-contained}"
+[[ "${DEPLOYMENT_KIND}" == "self-contained" || "${DEPLOYMENT_KIND}" == "native-aot" ]] || \
+    fail "deployment kind must be self-contained or native-aot."
 
 command -v "${GH_COMMAND}" >/dev/null 2>&1 || fail "GitHub CLI is required: ${GH_COMMAND}"
 PYTHON_COMMAND="$(find_python)"
@@ -390,11 +400,11 @@ readonly GENERATED_WINDOWS_PROFILE="${TEMPORARY_DIRECTORY}/${TAG}-win-x64.json"
 write_profile \
     "${GENERATED_LINUX_PROFILE}" "${TAG}" "${VERSION}" "${SOURCE_COMMIT}" \
     linux linux-x64 mn tar.gz "${LINUX_ARCHIVE}" "${LINUX_URL}" "${LINUX_SHA256}" \
-    "${SCENARIO_SUPPORT_LEVEL}"
+    "${SCENARIO_SUPPORT_LEVEL}" "${DEPLOYMENT_KIND}"
 write_profile \
     "${GENERATED_WINDOWS_PROFILE}" "${TAG}" "${VERSION}" "${SOURCE_COMMIT}" \
     windows win-x64 mn.exe zip "${WINDOWS_ARCHIVE}" "${WINDOWS_URL}" "${WINDOWS_SHA256}" \
-    "${SCENARIO_SUPPORT_LEVEL}"
+    "${SCENARIO_SUPPORT_LEVEL}" "${DEPLOYMENT_KIND}"
 
 readonly LINUX_PROFILE="${PROFILE_DIRECTORY}/${TAG}-linux-x64.json"
 readonly WINDOWS_PROFILE="${PROFILE_DIRECTORY}/${TAG}-win-x64.json"

@@ -16,16 +16,16 @@ jobs:
   build-and-test:
     name: Build and test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             rid: linux-x64
             executable: mn
-          - os: windows-latest
+          - os: windows-2025
             rid: win-x64
             executable: mn.exe
 
@@ -59,12 +59,13 @@ jobs:
       - name: Run full test suite
         run: dotnet test MemoriaNote.sln --configuration Release --no-build
 
-      # Keep synthetic package verification in ordinary CI as a release regression gate.
-      - name: Package self-contained release artifact
+      # Keep synthetic Native AOT package verification in ordinary CI as a release regression gate.
+      - name: Package Native AOT release artifact
         run: >-
           python .github/scripts/package-release.py
           --tag "${{ env.ARTIFACT_TEST_TAG }}"
           --rid "${{ matrix.rid }}"
+          --deployment-kind native-aot
 
       - name: Verify publish directory and release archive
         run: >-
@@ -72,5 +73,6 @@ jobs:
           --package-results "artifacts/release/${{ env.ARTIFACT_TEST_TAG }}/package-results.json"
           --publish-executable "artifacts/release/${{ env.ARTIFACT_TEST_TAG }}/publish/${{ matrix.rid }}/${{ matrix.executable }}"
           --rid "${{ matrix.rid }}"
+          --deployment-kind native-aot
           --expected-version "${{ env.ARTIFACT_TEST_VERSION }}"
           --cleanup-on-failure
