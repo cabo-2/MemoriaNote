@@ -807,7 +807,11 @@ def validate_published_layout(
         raise VerificationError(
             f"published {rid} layout is missing: {', '.join(missing)}"
         )
-    if rid == "linux-x64" and executable.stat().st_mode & 0o111 == 0:
+    if (
+        rid == "linux-x64"
+        and os.name != "nt"
+        and executable.stat().st_mode & 0o111 == 0
+    ):
         raise VerificationError(f"Linux executable bit is not set: {executable}")
     if deployment_kind == "native-aot":
         forbidden = (
