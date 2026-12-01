@@ -59,6 +59,23 @@ public sealed class ProcessExecutorTests
         Assert.That(result.Status, Is.EqualTo(ProcessExecutionStatus.Timeout));
     }
 
+    /// <summary>Verifies metrics are sampled while the child process is still available.</summary>
+    [Test]
+    public async Task ExecuteAsync_RunningProcess_CapturesSecondaryMetrics()
+    {
+        using var temporary = new TemporaryDirectory();
+        var result = await new ProcessExecutor().ExecuteAsync(
+            Request(temporary.Path, ["sleep", "100"]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(ProcessExecutionStatus.Valid));
+            Assert.That(result.PeakWorkingSetBytes, Is.GreaterThan(0));
+            Assert.That(result.TotalProcessorTimeNanoseconds, Is.GreaterThanOrEqualTo(0));
+            Assert.That(result.SecondaryMetricUnavailableReason, Is.Null);
+        }
+    }
+
     /// <summary>Verifies a missing executable is returned as a start failure.</summary>
     [Test]
     public async Task ExecuteAsync_MissingExecutable_IsClassified()

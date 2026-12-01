@@ -4,8 +4,8 @@ Memoria Note is a lightweight, database-backed command-line notepad. It stores p
 notebook files inside a workspace and uses your preferred external editor to create and edit page
 content.
 
-The release provides self-contained archives for 64-bit Linux and Windows. A separate .NET
-runtime is not required.
+The release provides Native AOT archives for 64-bit Linux and Windows. A separate .NET runtime is
+not required.
 
 ## Install
 
@@ -16,18 +16,18 @@ Download the archive for your platform and `SHA256SUMS` from the
 - Windows x64: `mn-v<version>-win-x64.zip`
 
 Verify the archive against `SHA256SUMS` before extracting it. Keep the complete extracted directory
-together; `mn` depends on the managed and native libraries beside it.
+together; `mn` depends on the platform-native SQLite library beside it.
 
 ### Linux
 
 Extract the archive into a versioned application directory and link the executable from a directory
-on `PATH`. For release `v0.4.0`:
+on `PATH`. For release `v0.5.0`:
 
 ```bash
-tar -xzf mn-v0.4.0-linux-x64.tar.gz
+tar -xzf mn-v0.5.0-linux-x64.tar.gz
 mkdir -p "$HOME/.local/lib/memoria-note" "$HOME/.local/bin"
-mv mn-v0.4.0-linux-x64 "$HOME/.local/lib/memoria-note/0.4.0"
-ln -s "$HOME/.local/lib/memoria-note/0.4.0/mn" "$HOME/.local/bin/mn"
+mv mn-v0.5.0-linux-x64 "$HOME/.local/lib/memoria-note/0.5.0"
+ln -s "$HOME/.local/lib/memoria-note/0.5.0/mn" "$HOME/.local/bin/mn"
 mn --version
 ```
 
@@ -35,8 +35,8 @@ Ensure `$HOME/.local/bin` is on `PATH` before running `mn`.
 
 ### Windows
 
-Extract `mn-v0.4.0-win-x64.zip` into a versioned directory such as
-`%LOCALAPPDATA%\Programs\MemoriaNote\0.4.0`, add that complete directory to the user `PATH`, open a
+Extract `mn-v0.5.0-win-x64.zip` into a versioned directory such as
+`%LOCALAPPDATA%\Programs\MemoriaNote\0.5.0`, add that complete directory to the user `PATH`, open a
 new terminal, and run:
 
 ```powershell
@@ -48,13 +48,13 @@ update, rollback, and uninstall instructions.
 
 ## Migrating format 1 notebooks
 
-Memoria Note `v0.3.0` introduced notebook format `2`, which remains the current format in `v0.4.0`.
+Memoria Note `v0.3.0` introduced notebook format `2`, which remains the current format in `v0.5.0`.
 Existing format `1` notebooks must be migrated to format `2` before use. See
 [Schema v1 to v2 migration](reference/migration/schema-v1-to-v2.md) for details.
 
 ## Check and repair notebooks
 
-Memoria Note `v0.4.0` can check a format `2` notebook without changing it and can rebuild safely
+Memoria Note `v0.5.0` can check a format `2` notebook without changing it and can rebuild safely
 readable authoritative data into a separate, fully validated notebook:
 
 ```bash
@@ -138,14 +138,16 @@ dotnet test MemoriaNote.sln --no-build
 ```
 
 Repository builds are development builds and display a version such as
-`0.4.0-dev+1a2b3c4`. Release archives display the corresponding release version without the
+`0.5.0-dev+1a2b3c4`. Release archives display the corresponding release version without the
 development suffix.
 
 ## Release limits
 
-- Supported release artifacts are `linux-x64` and `win-x64` self-contained archives.
-- macOS, Arm, framework-dependent, single-file, Native AOT, trimmed, and ReadyToRun distributions
-  are not provided.
+- Supported release artifacts are `linux-x64` and `win-x64` Native AOT archives.
+- The Linux archive is built and verified on Ubuntu 24.04 and supports Ubuntu 24.04 or later on
+  x64. The Windows archive supports x64 Windows versions supported by .NET 10.
+- macOS, Arm, framework-dependent, managed self-contained, and ReadyToRun distributions are not
+  provided.
 - Installers and package-manager packages are not provided.
 - Static completion is provided for zsh only; bash, fish, PowerShell, and dynamic data completion
   are not supported.
