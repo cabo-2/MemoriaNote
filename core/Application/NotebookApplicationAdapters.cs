@@ -102,6 +102,36 @@ internal sealed class NotebookPageApplicationAdapter : INotebookPageApplication
         _lifetime = lifetime;
     }
 
+    public async Task<NotebookOperationResult<NotebookPage>> ResolveAsync(
+        PageSelector selector,
+        NotebookPageTagFilter? tagFilter = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        _lifetime.ThrowIfDisposed();
+        var tagFailure = NotebookPageFilterValidation.ValidateTagFilter(
+            tagFilter,
+            out var validatedTagFilter);
+        if (tagFailure is not null)
+            return NotebookOperationResult<NotebookPage>.Failed(tagFailure);
+
+        var resolved = selector.IsName
+            ? await GetByNameAsync(selector.Name, cancellationToken).ConfigureAwait(false)
+            : await ResolveByIdPrefixAsync(
+                    selector.PageIdPrefix,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        if (!resolved.IsSuccess || validatedTagFilter is null)
+            return resolved;
+        if (validatedTagFilter.Matches(resolved.Value!.Tags))
+            return resolved;
+
+        return NotebookOperationResult<NotebookPage>.Failed(
+            NotebookFailureFactory.Conflict(
+                "page.tag_mismatch",
+                "The page does not satisfy the requested tag conditions."));
+    }
+
     public async Task<NotebookOperationResult<NotebookPage>> GetByIdAsync(
         PageId pageId,
         CancellationToken cancellationToken = default)
@@ -269,25 +299,35 @@ internal sealed class NotebookPageApplicationAdapter : INotebookPageApplication
                 "A page query limit must be greater than zero.");
         }
 
-        MemoriaNoteGlob pattern;
-        if (request.Pattern is null)
+        if (!Enum.IsDefined(request.Projection))
         {
-            pattern = MemoriaNoteGlob.MatchAll;
+            return NotebookFailureFactory.Validation(
+                "page.query.invalid_projection",
+                "The page query projection is not supported.");
         }
-        else if (!MemoriaNoteGlobParser.TryParse(
-                     request.Pattern,
-                     out var parsed,
-                     out var parseError))
-        {
-            return GlobFailure(parseError);
-        }
-        else
-        {
-            pattern = parsed!;
-        }
+        var patternFailure = NotebookPageFilterValidation.ValidateNamePattern(
+            request.Filter?.NamePattern,
+            "page.query",
+            out var pattern);
+        if (patternFailure is not null)
+            return patternFailure;
+        var tagFailure = NotebookPageFilterValidation.ValidateTagFilter(
+            request.Filter?.Tags,
+            out var tagFilter);
+        if (tagFailure is not null)
+            return tagFailure;
 
         query = new RepositoryPageQuery(
             pattern,
+            tagFilter,
+            request.Projection switch
+            {
+                NotebookPageQueryProjection.Summary =>
+                    RepositoryPageQueryProjection.Summary,
+                NotebookPageQueryProjection.SummaryWithTags =>
+                    RepositoryPageQueryProjection.SummaryWithTags,
+                _ => throw new ArgumentOutOfRangeException(nameof(request))
+            },
             request.Sort switch
             {
                 NotebookPageQuerySort.Name => RepositoryPageQuerySort.Name,
@@ -320,10 +360,28 @@ internal sealed class NotebookPageApplicationAdapter : INotebookPageApplication
                     "page.search.invalid_case_sensitivity",
                     "The body-search case sensitivity is not supported."));
         }
+        var patternFailure = NotebookPageFilterValidation.ValidateNamePattern(
+            request.Filter?.NamePattern,
+            "page.search.name",
+            out var namePattern);
+        if (patternFailure is not null)
+        {
+            return NotebookOperationResult<NotebookBodySearchSession>.Failed(
+                patternFailure);
+        }
+        var tagFailure = NotebookPageFilterValidation.ValidateTagFilter(
+            request.Filter?.Tags,
+            out var tagFilter);
+        if (tagFailure is not null)
+        {
+            return NotebookOperationResult<NotebookBodySearchSession>.Failed(tagFailure);
+        }
         return await NotebookBodySearchOperation.StartAsync(
                 _notebookId,
                 _bodySearchReader,
                 request.Query,
+                namePattern,
+                tagFilter,
                 request.Sort switch
                 {
                     NotebookBodySearchSort.Name => RepositoryBodySearchSort.Name,
@@ -352,13 +410,19 @@ internal sealed class NotebookPageApplicationAdapter : INotebookPageApplication
     {
         ArgumentNullException.ThrowIfNull(request);
         _lifetime.ThrowIfDisposed();
+        var validatedTags = NotebookPageTagValidator.ValidateLabels(request.Tags);
+        if (!validatedTags.IsSuccess)
+            return NotebookOperationResult<NotebookPage>.Failed(validatedTags.Failure!);
         var writeFailure = await CheckWritableAsync(cancellationToken).ConfigureAwait(false);
         if (writeFailure is not null)
             return NotebookOperationResult<NotebookPage>.Failed(writeFailure);
         var result = await NotebookOperationExecutor.ExecuteAsync(
                 () => _writer.CreateAsync(
                     _notebookId,
-                    new RepositoryPageCreateRequest(request.Name, request.Text, request.Tags),
+                    new RepositoryPageCreateRequest(
+                        request.Name,
+                        request.Text,
+                        validatedTags.Value!),
                     cancellationToken),
                 "page.create",
                 cancellationToken)
@@ -375,6 +439,9 @@ internal sealed class NotebookPageApplicationAdapter : INotebookPageApplication
         ArgumentNullException.ThrowIfNull(pageId);
         ArgumentNullException.ThrowIfNull(request);
         _lifetime.ThrowIfDisposed();
+        var validatedTags = NotebookPageTagValidator.ValidateLabels(request.Tags);
+        if (!validatedTags.IsSuccess)
+            return NotebookOperationResult<NotebookPage>.Failed(validatedTags.Failure!);
         var writeFailure = await CheckWritableAsync(cancellationToken).ConfigureAwait(false);
         if (writeFailure is not null)
             return NotebookOperationResult<NotebookPage>.Failed(writeFailure);
@@ -383,7 +450,10 @@ internal sealed class NotebookPageApplicationAdapter : INotebookPageApplication
                     _notebookId,
                     pageId,
                     expectedRevision,
-                    new RepositoryPageUpdateRequest(request.Name, request.Text, request.Tags),
+                    new RepositoryPageUpdateRequest(
+                        request.Name,
+                        request.Text,
+                        validatedTags.Value!),
                     cancellationToken),
                 "page.replace",
                 cancellationToken)
@@ -511,20 +581,6 @@ internal sealed class NotebookPageApplicationAdapter : INotebookPageApplication
         page.UpdateTimeUtc,
         page.Revision);
 
-    private static NotebookFailure GlobFailure(MemoriaNoteGlobParseError error) =>
-        error switch
-        {
-            MemoriaNoteGlobParseError.Empty => NotebookFailureFactory.Validation(
-                "page.query.empty_pattern",
-                "A page-name pattern must not be empty."),
-            MemoriaNoteGlobParseError.SourceTooLong => NotebookFailureFactory.Validation(
-                "page.query.pattern_too_long",
-                $"A page-name pattern must contain at most " +
-                $"{MemoriaNoteGlob.MaximumSourceScalarCount} Unicode scalars."),
-            _ => NotebookFailureFactory.Validation(
-                "page.query.invalid_pattern",
-                "The page-name pattern is not valid MemoriaNote glob syntax.")
-        };
 }
 
 internal static class NotebookOperationExecutor

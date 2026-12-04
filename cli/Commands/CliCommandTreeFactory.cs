@@ -729,16 +729,21 @@ namespace MemoriaNote.Cli
                 "--editor-arg",
                 "argument",
                 "Pass an argument to --editor; may be repeated");
+            var tags = TagPatternOption();
+            var untagged = UntaggedOption();
             command.Arguments.Add(pageName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
             command.Options.Add(editor);
             command.Options.Add(editorArguments);
+            command.Options.Add(tags);
+            command.Options.Add(untagged);
             var workspace = AddWorkspace(command, metadata);
             metadata.SetUsage(
                 command,
                 "Usage: mn edit [options] (<page-name> | --id <uuid-or-prefix>)");
             AddPageTargetValidator(command, pageName, pageId);
+            AddTagFilterValidator(command, tags, untagged);
             command.SetAction((result, cancellationToken) =>
                 getHandlers().Edit.ExecuteAsync(
                     Workspace(result, workspace, rootWorkspace),
@@ -747,6 +752,8 @@ namespace MemoriaNote.Cli
                     result.GetValue(pageId),
                     result.GetValue(editor),
                     result.GetValue(editorArguments),
+                    result.GetValue(tags),
+                    result.GetValue(untagged),
                     cancellationToken));
             return command;
         }
@@ -773,10 +780,12 @@ namespace MemoriaNote.Cli
                 "--editor-arg",
                 "argument",
                 "Pass an argument to --editor; may be repeated");
+            var tags = TagLabelOption();
             command.Arguments.Add(name);
             command.Options.Add(notebook);
             command.Options.Add(editor);
             command.Options.Add(editorArguments);
+            command.Options.Add(tags);
             var workspace = AddWorkspace(command, metadata);
             command.Validators.Add(result =>
             {
@@ -790,6 +799,7 @@ namespace MemoriaNote.Cli
                     result.GetValue(name),
                     result.GetValue(editor),
                     result.GetValue(editorArguments),
+                    result.GetValue(tags),
                     cancellationToken));
             return command;
         }
@@ -912,7 +922,7 @@ namespace MemoriaNote.Cli
                 "expansion, for example: mn ls 'project-*'.");
             metadata.SetUsage(
                 command,
-                "Usage: mn ls [<page-name-pattern>] [options]");
+                "Usage: mn ls [options] [<page-name-pattern>]");
             var pattern = StringArgument(
                 "page-name-pattern",
                 "Optional MemoriaNote glob matched against the complete page name",
@@ -934,12 +944,20 @@ namespace MemoriaNote.Cli
                 "--long",
                 "Show all page metadata columns",
                 "-l");
+            var tags = TagPatternOption();
+            var untagged = UntaggedOption();
+            var showTags = BoolOption(
+                "--show-tags",
+                "Append the canonical authoritative page tag set");
             command.Arguments.Add(pattern);
             command.Options.Add(notebook);
             command.Options.Add(sort);
             command.Options.Add(reverse);
             command.Options.Add(limit);
             command.Options.Add(@long);
+            command.Options.Add(tags);
+            command.Options.Add(untagged);
+            command.Options.Add(showTags);
             var workspace = AddWorkspace(command, metadata);
             command.Validators.Add(result =>
             {
@@ -952,6 +970,7 @@ namespace MemoriaNote.Cli
                     result.AddError("Sort must be name, updated, or created.");
                 }
             });
+            AddTagFilterValidator(command, tags, untagged);
             command.SetAction((result, cancellationToken) =>
                 getHandlers().List.ExecuteAsync(
                     Workspace(result, workspace, rootWorkspace),
@@ -961,6 +980,9 @@ namespace MemoriaNote.Cli
                     result.GetValue(reverse),
                     result.GetValue(limit),
                     result.GetValue(@long),
+                    result.GetValue(tags),
+                    result.GetValue(untagged),
+                    result.GetValue(showTags),
                     cancellationToken));
             return command;
         }
@@ -987,7 +1009,7 @@ namespace MemoriaNote.Cli
                 "[[ and ]]. Each result includes a complete Page ID that can be passed " +
                 "to commands such as 'mn cat --id <page-id>' or " +
                 "'mn edit --id <page-id>'.");
-            metadata.SetUsage(command, "Usage: mn find [options] <keyword>");
+            metadata.SetUsage(command, "Usage: mn find <keyword>... [options]");
             var keywords = new Argument<string[]>("keyword")
             {
                 Description = "One or more literal body-search keywords",
@@ -1008,12 +1030,21 @@ namespace MemoriaNote.Cli
             var noSnippet = BoolOption(
                 "--no-snippet",
                 "Omit the matched body snippet from each result");
+            var name = StringOption(
+                "--name",
+                "page-name-pattern",
+                "Match the complete page name with a MemoriaNote glob");
+            var tags = TagPatternOption();
+            var untagged = UntaggedOption();
             command.Arguments.Add(keywords);
             command.Options.Add(notebook);
             command.Options.Add(sort);
             command.Options.Add(limit);
             command.Options.Add(caseSensitive);
             command.Options.Add(noSnippet);
+            command.Options.Add(name);
+            command.Options.Add(tags);
+            command.Options.Add(untagged);
             var workspace = AddWorkspace(command, metadata);
             command.Validators.Add(result =>
             {
@@ -1038,6 +1069,7 @@ namespace MemoriaNote.Cli
                     result.AddError("Sort must be name or updated.");
                 }
             });
+            AddTagFilterValidator(command, tags, untagged);
             command.SetAction((result, cancellationToken) =>
                 getHandlers().Find.ExecuteAsync(
                     Workspace(result, workspace, rootWorkspace),
@@ -1047,6 +1079,9 @@ namespace MemoriaNote.Cli
                     result.GetValue(limit),
                     result.GetValue(caseSensitive),
                     result.GetValue(noSnippet),
+                    result.GetValue(name),
+                    result.GetValue(tags),
+                    result.GetValue(untagged),
                     cancellationToken));
             return command;
         }
@@ -1063,20 +1098,27 @@ namespace MemoriaNote.Cli
             var pageName = PageNameArgument();
             var pageId = PageIdOption();
             var notebook = NotebookOption();
+            var tags = TagPatternOption();
+            var untagged = UntaggedOption();
             command.Arguments.Add(pageName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
+            command.Options.Add(tags);
+            command.Options.Add(untagged);
             var workspace = AddWorkspace(command, metadata);
             metadata.SetUsage(
                 command,
                 "Usage: mn cat [options] (<page-name> | --id <uuid-or-prefix>)");
             AddPageTargetValidator(command, pageName, pageId);
+            AddTagFilterValidator(command, tags, untagged);
             command.SetAction((result, cancellationToken) =>
                 getHandlers().Cat.ExecuteAsync(
                     Workspace(result, workspace, rootWorkspace),
                     result.GetValue(notebook),
                     result.GetValue(pageName),
                     result.GetValue(pageId),
+                    result.GetValue(tags),
+                    result.GetValue(untagged),
                     cancellationToken));
             return command;
         }
@@ -1100,10 +1142,14 @@ namespace MemoriaNote.Cli
                 ArgumentArity.ZeroOrOne);
             var pageId = PageIdOption();
             var notebook = NotebookOption();
+            var tags = TagPatternOption();
+            var untagged = UntaggedOption();
             command.Arguments.Add(pageName);
             command.Arguments.Add(newName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
+            command.Options.Add(tags);
+            command.Options.Add(untagged);
             var workspace = AddWorkspace(command, metadata);
             metadata.SetUsage(
                 command,
@@ -1122,6 +1168,7 @@ namespace MemoriaNote.Cli
                     "Specify either <page-name> <new-name> or " +
                     "--id <uuid-or-prefix> <new-name>.");
             });
+            AddTagFilterValidator(command, tags, untagged);
             command.SetAction((result, cancellationToken) =>
             {
                 var id = result.GetValue(pageId);
@@ -1134,6 +1181,8 @@ namespace MemoriaNote.Cli
                     selectingById && replacement == null ? null : currentName,
                     id,
                     selectingById && replacement == null ? currentName : replacement,
+                    result.GetValue(tags),
+                    result.GetValue(untagged),
                     cancellationToken);
             });
             return command;
@@ -1157,16 +1206,21 @@ namespace MemoriaNote.Cli
             var dryRun = BoolOption(
                 "--dry-run",
                 "Validate and show the target without deleting");
+            var tags = TagPatternOption();
+            var untagged = UntaggedOption();
             command.Arguments.Add(pageName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
             command.Options.Add(force);
             command.Options.Add(dryRun);
+            command.Options.Add(tags);
+            command.Options.Add(untagged);
             var workspace = AddWorkspace(command, metadata);
             metadata.SetUsage(
                 command,
                 "Usage: mn delete [options] (<page-name> | --id <uuid-or-prefix>)");
             AddPageTargetValidator(command, pageName, pageId);
+            AddTagFilterValidator(command, tags, untagged);
             command.SetAction((result, cancellationToken) =>
                 getHandlers().DeletePage.ExecuteAsync(
                     Workspace(result, workspace, rootWorkspace),
@@ -1175,6 +1229,8 @@ namespace MemoriaNote.Cli
                     result.GetValue(pageId),
                     result.GetValue(force),
                     result.GetValue(dryRun),
+                    result.GetValue(tags),
+                    result.GetValue(untagged),
                     cancellationToken));
             return command;
         }
@@ -1268,6 +1324,48 @@ namespace MemoriaNote.Cli
                 "--id",
                 "uuid-or-prefix",
                 "Select by a complete Page ID or a hexadecimal prefix");
+        }
+
+        static Option<string[]> TagPatternOption()
+        {
+            return StringArrayOption(
+                "--tag",
+                "tag-pattern",
+                "Require a tag-label MemoriaNote glob match; quote shell " +
+                "metacharacters; may be repeated");
+        }
+
+        static Option<string[]> TagLabelOption()
+        {
+            return StringArrayOption(
+                "--tag",
+                "label",
+                "Set a literal initial tag label; may be repeated");
+        }
+
+        static Option<bool> UntaggedOption()
+        {
+            return BoolOption(
+                "--untagged",
+                "Match only pages without tags");
+        }
+
+        static void AddTagFilterValidator(
+            Command command,
+            Option<string[]> tags,
+            Option<bool> untagged)
+        {
+            command.Validators.Add(result =>
+            {
+                if (!PageTagCommandParser.TryCreateFilter(
+                    result.GetValue(tags),
+                    result.GetValue(untagged),
+                    out _,
+                    out var failure))
+                {
+                    result.AddError(failure.Message);
+                }
+            });
         }
 
         static void AddPageTargetValidator(

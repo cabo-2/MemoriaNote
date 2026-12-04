@@ -27,6 +27,7 @@ public sealed class PublicApiApprovalTests
         "NotebookOperationResult`1",
         "NotebookBodySearchBatch",
         "NotebookBodySearchCaseSensitivity",
+        "NotebookBodySearchFilter",
         "NotebookBodySearchHit",
         "NotebookBodySearchMatch",
         "NotebookBodySearchRequest",
@@ -36,11 +37,15 @@ public sealed class PublicApiApprovalTests
         "NotebookPage",
         "NotebookPageCreateRequest",
         "NotebookPageQueryBatch",
+        "NotebookPageQueryFilter",
+        "NotebookPageQueryProjection",
         "NotebookPageQueryRequest",
         "NotebookPageQuerySession",
         "NotebookPageQuerySort",
         "NotebookPageReplaceRequest",
-        "NotebookPageSummary"
+        "NotebookPageSummary",
+        "NotebookPageTagFilter",
+        "NotebookPageTagValidator"
     };
 
     /// <summary>Verifies the checked-in text baseline matches every intended public member.</summary>

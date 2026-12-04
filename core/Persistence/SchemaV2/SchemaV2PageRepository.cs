@@ -201,10 +201,6 @@ internal sealed class SchemaV2PageRepository :
         ArgumentNullException.ThrowIfNull(query);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var compiledPattern = query.Pattern.IsMatchAll
-            ? null
-            : SqliteGlobPatternCompiler.Compile(query.Pattern);
-
         SqliteConnection connection = null;
         SqliteCommand command = null;
         SqliteDataReader reader = null;
@@ -216,13 +212,21 @@ internal sealed class SchemaV2PageRepository :
                     cancellationToken)
                 .ConfigureAwait(false);
             command = connection.CreateCommand();
+            var includeTags = query.Projection ==
+                RepositoryPageQueryProjection.SummaryWithTags;
             var statement = new StringBuilder(
-                "SELECT PageId, Name, CreateTime, UpdateTime, Revision FROM Pages");
-            if (compiledPattern is not null)
-            {
-                statement.Append(" WHERE Name GLOB $pattern");
-                command.Parameters.AddWithValue("$pattern", compiledPattern);
-            }
+                "SELECT p.PageId, p.Name, p.CreateTime, p.UpdateTime, p.Revision");
+            if (includeTags)
+                statement.Append(", p.Tags");
+            statement.Append(" FROM Pages AS p");
+            var hasPredicate = false;
+            SchemaV2PageFilterSql.Append(
+                statement,
+                command,
+                "p",
+                query.Pattern,
+                query.TagFilter,
+                ref hasPredicate);
 
             statement.Append(" ORDER BY ");
             statement.Append(OrderBy(query.Sort, query.Reverse));
@@ -241,7 +245,7 @@ internal sealed class SchemaV2PageRepository :
                 connection,
                 command,
                 reader,
-                activeReader => MapSummary(notebookId, activeReader));
+                activeReader => MapSummary(notebookId, activeReader, includeTags));
         }
         catch
         {
@@ -575,7 +579,8 @@ internal sealed class SchemaV2PageRepository :
 
     private static RepositoryPageSummary MapSummary(
         NotebookId notebookId,
-        SqliteDataReader reader)
+        SqliteDataReader reader,
+        bool includeTags = false)
     {
         return new RepositoryPageSummary(
             notebookId,
@@ -583,7 +588,8 @@ internal sealed class SchemaV2PageRepository :
             reader.GetString(1),
             SchemaV2PageValueCodec.ParseTimestamp(reader.GetString(2)),
             SchemaV2PageValueCodec.ParseTimestamp(reader.GetString(3)),
-            reader.GetInt64(4));
+            reader.GetInt64(4),
+            includeTags ? SchemaV2TagCodec.Decode(reader.GetString(5)) : null);
     }
 
     private static async Task<bool> PageExistsAsync(

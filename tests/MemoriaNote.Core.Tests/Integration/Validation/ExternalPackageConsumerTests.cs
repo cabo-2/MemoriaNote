@@ -156,6 +156,7 @@ public sealed class ExternalPackageConsumerTests
 
     private static string ProgramSource() => """
         using MemoriaNote.Application;
+        using MemoriaNote.Domain;
         using MemoriaNote.Integration.Validation;
 
         if (args.Length != 1)
@@ -169,7 +170,7 @@ public sealed class ExternalPackageConsumerTests
         await using var session = created.Value;
         var page = await session.Pages.CreateAsync(
             new NotebookPageCreateRequest("page", "Microsoft body", ["tag"]));
-        if (!page.IsSuccess)
+        if (!page.IsSuccess || page.Value is null)
             return 12;
 
         var query = await session.Pages.QuerySummariesAsync(
@@ -185,6 +186,29 @@ public sealed class ExternalPackageConsumerTests
         {
             return 13;
         }
+
+        var taggedQuery = await session.Pages.QuerySummariesAsync(
+            new NotebookPageQueryRequest(
+                new NotebookPageQueryFilter(
+                    "p*",
+                    new NotebookPageTagFilter(["t*"])),
+                NotebookPageQueryProjection.SummaryWithTags,
+                limit: 1));
+        if (!taggedQuery.IsSuccess ||
+            taggedQuery.Value is null ||
+            taggedQuery.Value.Count != 1)
+        {
+            return 23;
+        }
+        var projectedTags = taggedQuery.Value[0].Tags;
+        if (projectedTags is null || projectedTags.Count != 1)
+            return 23;
+
+        var resolved = await session.Pages.ResolveAsync(
+            PageSelector.FromName("page"),
+            new NotebookPageTagFilter(["tag"]));
+        if (!resolved.IsSuccess || resolved.Value?.PageId != page.Value!.PageId)
+            return 24;
 
         var streamedQuery = await session.Pages.StartPageQueryAsync(
             new NotebookPageQueryRequest("p*", limit: 1));
@@ -223,6 +247,21 @@ public sealed class ExternalPackageConsumerTests
         {
             return 16;
         }
+
+        var taggedSearch = await session.Pages.StartBodySearchAsync(
+            new NotebookBodySearchRequest(
+                "microsoft",
+                new NotebookBodySearchFilter(
+                    "p*",
+                    new NotebookPageTagFilter(["tag"])),
+                NotebookBodySearchSort.Name,
+                limit: 1));
+        if (!taggedSearch.IsSuccess || taggedSearch.Value is null)
+            return 25;
+        await using var taggedSearchSession = taggedSearch.Value;
+        var taggedSearchBatch = await taggedSearchSession.ReadAsync();
+        if (!taggedSearchBatch.IsSuccess || taggedSearchBatch.Value?.Hits.Count != 1)
+            return 26;
 
         var sensitiveSearch = await session.Pages.StartBodySearchAsync(
             new NotebookBodySearchRequest(

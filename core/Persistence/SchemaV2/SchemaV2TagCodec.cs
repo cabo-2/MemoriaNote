@@ -1,11 +1,9 @@
 using System;
-using System.Buffers;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
+using MemoriaNote.Domain;
 
 namespace MemoriaNote.Persistence.SchemaV2;
 
@@ -32,16 +30,7 @@ internal static class SchemaV2TagCodec
     internal static IReadOnlyList<string> Canonicalize(IEnumerable<string> labels)
     {
         ArgumentNullException.ThrowIfNull(labels);
-        var unique = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var label in labels)
-        {
-            ValidateLabel(label);
-            unique.Add(label);
-        }
-
-        var result = unique.ToArray();
-        Array.Sort(result, Utf8ByteComparer.Instance);
-        return result;
+        return PageTagPolicy.Canonicalize(labels as IReadOnlyList<string> ?? [.. labels]);
     }
 
     /// <summary>Decodes canonical JSON and rejects every non-canonical representation.</summary>
@@ -86,32 +75,6 @@ internal static class SchemaV2TagCodec
         }
     }
 
-    private static void ValidateLabel(string label)
-    {
-        ArgumentNullException.ThrowIfNull(label);
-        if (string.IsNullOrWhiteSpace(label) ||
-            !string.Equals(label, label.Trim(), StringComparison.Ordinal))
-        {
-            throw new ArgumentException("A tag label has invalid whitespace.", nameof(label));
-        }
-
-        var scalarCount = 0;
-        var remaining = label.AsSpan();
-        while (!remaining.IsEmpty)
-        {
-            var status = Rune.DecodeFromUtf16(remaining, out var rune, out var consumed);
-            if (status != OperationStatus.Done)
-                throw new ArgumentException("A tag label is not valid UTF-16.", nameof(label));
-            if (Rune.GetUnicodeCategory(rune) == UnicodeCategory.Control)
-                throw new ArgumentException("A tag label contains a control character.", nameof(label));
-            scalarCount++;
-            remaining = remaining[consumed..];
-        }
-
-        if (scalarCount is < 1 or > 64)
-            throw new ArgumentException("A tag label must contain 1 to 64 Unicode scalars.", nameof(label));
-    }
-
     private static void AppendJsonString(StringBuilder builder, string value)
     {
         builder.Append('"');
@@ -131,21 +94,5 @@ internal static class SchemaV2TagCodec
         }
 
         builder.Append('"');
-    }
-
-    private sealed class Utf8ByteComparer : IComparer<string>
-    {
-        internal static Utf8ByteComparer Instance { get; } = new();
-
-        public int Compare(string x, string y)
-        {
-            if (ReferenceEquals(x, y))
-                return 0;
-            if (x is null)
-                return -1;
-            if (y is null)
-                return 1;
-            return Encoding.UTF8.GetBytes(x).AsSpan().SequenceCompareTo(Encoding.UTF8.GetBytes(y));
-        }
     }
 }

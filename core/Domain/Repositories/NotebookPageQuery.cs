@@ -14,6 +14,12 @@ internal enum RepositoryPageQuerySort
     Created
 }
 
+internal enum RepositoryPageQueryProjection
+{
+    Summary,
+    SummaryWithTags
+}
+
 internal sealed class RepositoryPageQuery
 {
     internal RepositoryPageQuery(
@@ -21,19 +27,44 @@ internal sealed class RepositoryPageQuery
         RepositoryPageQuerySort sort,
         bool reverse,
         int? limit)
+        : this(
+            pattern,
+            tagFilter: null,
+            RepositoryPageQueryProjection.Summary,
+            sort,
+            reverse,
+            limit)
+    {
+    }
+
+    internal RepositoryPageQuery(
+        MemoriaNoteGlob pattern,
+        PageTagFilter? tagFilter,
+        RepositoryPageQueryProjection projection,
+        RepositoryPageQuerySort sort,
+        bool reverse,
+        int? limit)
     {
         Pattern = pattern ?? throw new ArgumentNullException(nameof(pattern));
+        if (!Enum.IsDefined(projection))
+            throw new ArgumentOutOfRangeException(nameof(projection));
         if (!Enum.IsDefined(sort))
             throw new ArgumentOutOfRangeException(nameof(sort));
         if (limit <= 0)
             throw new ArgumentOutOfRangeException(nameof(limit));
 
+        TagFilter = tagFilter;
+        Projection = projection;
         Sort = sort;
         Reverse = reverse;
         Limit = limit;
     }
 
     internal MemoriaNoteGlob Pattern { get; }
+
+    internal PageTagFilter? TagFilter { get; }
+
+    internal RepositoryPageQueryProjection Projection { get; }
 
     internal RepositoryPageQuerySort Sort { get; }
 

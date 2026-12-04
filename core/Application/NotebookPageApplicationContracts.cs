@@ -65,7 +65,8 @@ public sealed class NotebookPageSummary
         string name,
         DateTimeOffset createTimeUtc,
         DateTimeOffset updateTimeUtc,
-        long revision)
+        long revision,
+        IReadOnlyList<string>? tags = null)
     {
         NotebookId = notebookId;
         PageId = pageId;
@@ -73,6 +74,7 @@ public sealed class NotebookPageSummary
         CreateTimeUtc = createTimeUtc;
         UpdateTimeUtc = updateTimeUtc;
         Revision = revision;
+        Tags = tags is null ? null : Array.AsReadOnly([.. tags]);
     }
 
     /// <summary>Gets the owning notebook identifier.</summary>
@@ -92,6 +94,11 @@ public sealed class NotebookPageSummary
 
     /// <summary>Gets the optimistic-concurrency revision.</summary>
     public long Revision { get; }
+
+    /// <summary>
+    /// Gets the canonical page tags when requested by the query projection, or null otherwise.
+    /// </summary>
+    public IReadOnlyList<string>? Tags { get; }
 }
 
 /// <summary>Identifies the primary ordering of a page-name query.</summary>
@@ -125,6 +132,29 @@ public sealed class NotebookPageQueryRequest
         int? limit = null)
     {
         Pattern = pattern;
+        Filter = pattern is null ? null : new NotebookPageQueryFilter(pattern);
+        Projection = NotebookPageQueryProjection.Summary;
+        Sort = sort;
+        Reverse = reverse;
+        Limit = limit;
+    }
+
+    /// <summary>Initializes a filtered page query with an explicit projection.</summary>
+    /// <param name="filter">The optional page-name and page-tag filter.</param>
+    /// <param name="projection">The page-summary fields to materialize.</param>
+    /// <param name="sort">The primary ordering to apply.</param>
+    /// <param name="reverse">Whether to reverse every ordering key.</param>
+    /// <param name="limit">The optional positive maximum result count.</param>
+    public NotebookPageQueryRequest(
+        NotebookPageQueryFilter? filter,
+        NotebookPageQueryProjection projection,
+        NotebookPageQuerySort sort = NotebookPageQuerySort.Name,
+        bool reverse = false,
+        int? limit = null)
+    {
+        Filter = filter;
+        Pattern = filter?.NamePattern;
+        Projection = projection;
         Sort = sort;
         Reverse = reverse;
         Limit = limit;
@@ -132,6 +162,12 @@ public sealed class NotebookPageQueryRequest
 
     /// <summary>Gets the optional MemoriaNote glob.</summary>
     public string? Pattern { get; }
+
+    /// <summary>Gets the optional page-name and page-tag filter.</summary>
+    public NotebookPageQueryFilter? Filter { get; }
+
+    /// <summary>Gets the page-summary projection.</summary>
+    public NotebookPageQueryProjection Projection { get; }
 
     /// <summary>Gets the primary ordering.</summary>
     public NotebookPageQuerySort Sort { get; }
@@ -226,6 +262,38 @@ public sealed class NotebookBodySearchRequest
             NotebookBodySearchCaseSensitivity.Insensitive)
     {
         Query = query ?? throw new ArgumentNullException(nameof(query));
+        Filter = null;
+        Sort = sort;
+        Limit = limit;
+        IncludeSnippet = includeSnippet;
+        Timeout = timeout ?? TimeSpan.FromSeconds(DefaultTimeoutSeconds);
+        CaseSensitivity = caseSensitivity;
+    }
+
+    /// <summary>Initializes a filtered authoritative-body search request.</summary>
+    /// <param name="query">
+    /// The query split on Unicode whitespace into literal keywords joined by logical AND.
+    /// </param>
+    /// <param name="filter">The optional page-name and page-tag filter.</param>
+    /// <param name="sort">The deterministic ordering to apply.</param>
+    /// <param name="limit">The positive maximum number of hits to return.</param>
+    /// <param name="includeSnippet">Whether each hit should include a structured snippet.</param>
+    /// <param name="timeout">
+    /// The positive execution time limit, or null to use <see cref="DefaultTimeoutSeconds"/>.
+    /// </param>
+    /// <param name="caseSensitivity">The ordinal case comparison to use.</param>
+    public NotebookBodySearchRequest(
+        string query,
+        NotebookBodySearchFilter? filter,
+        NotebookBodySearchSort sort,
+        int limit = DefaultLimit,
+        bool includeSnippet = true,
+        TimeSpan? timeout = null,
+        NotebookBodySearchCaseSensitivity caseSensitivity =
+            NotebookBodySearchCaseSensitivity.Insensitive)
+    {
+        Query = query ?? throw new ArgumentNullException(nameof(query));
+        Filter = filter;
         Sort = sort;
         Limit = limit;
         IncludeSnippet = includeSnippet;
@@ -235,6 +303,9 @@ public sealed class NotebookBodySearchRequest
 
     /// <summary>Gets the unparsed query text.</summary>
     public string Query { get; }
+
+    /// <summary>Gets the optional page-name and page-tag filter.</summary>
+    public NotebookBodySearchFilter? Filter { get; }
 
     /// <summary>Gets the deterministic result ordering.</summary>
     public NotebookBodySearchSort Sort { get; }
@@ -406,6 +477,14 @@ public sealed class NotebookPageReplaceRequest
 /// <summary>Provides storage-independent current-format page operations.</summary>
 public interface INotebookPageApplication
 {
+    /// <summary>
+    /// Resolves an exact page selector and applies optional tag preconditions to the same snapshot.
+    /// </summary>
+    Task<NotebookOperationResult<NotebookPage>> ResolveAsync(
+        PageSelector selector,
+        NotebookPageTagFilter? tagFilter = null,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Reads a page by its complete identifier.</summary>
     Task<NotebookOperationResult<NotebookPage>> GetByIdAsync(
         PageId pageId,

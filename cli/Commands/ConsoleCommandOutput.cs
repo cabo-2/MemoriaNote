@@ -84,7 +84,12 @@ namespace MemoriaNote.Cli
         void WriteNamePageList(IReadOnlyList<PageListItem> pages)
         {
             foreach (var page in pages)
-                WriteLine(EscapeCell(page.Name));
+            {
+                var suffix = page.Tags == null
+                    ? string.Empty
+                    : $"  {FormatTagSet(page.Tags)}";
+                WriteLine($"{EscapeCell(page.Name)}{suffix}");
+            }
         }
 
         void WriteShortWorkspaceNotebookList(
@@ -141,7 +146,7 @@ namespace MemoriaNote.Cli
                 "ERASED",
                 "TAGS",
                 "PAGE-ID",
-                "NAME"
+                pages[0].Tags == null ? "NAME" : "NAME  PAGE-TAGS"
             };
             var widths = new[] { 3, 4, 28, 28, 6, 4, 36 };
             if (includeHeader)
@@ -158,7 +163,9 @@ namespace MemoriaNote.Cli
                     "false",
                     "{}",
                     page.PageId.ToString(),
-                    EscapeCell(page.Name)
+                    page.Tags == null
+                        ? EscapeCell(page.Name)
+                        : $"{EscapeCell(page.Name)}  {FormatTagSet(page.Tags)}"
                 }, widths);
             }
         }
@@ -243,6 +250,27 @@ namespace MemoriaNote.Cli
                 position = match.Start + match.Length;
             }
             buffer.Append(snippet.Text, position, snippet.Text.Length - position);
+            return buffer.ToString();
+        }
+
+        static string FormatTagSet(IReadOnlyList<string> tags)
+        {
+            var buffer = new StringBuilder();
+            buffer.Append('{');
+            for (var index = 0; index < tags.Count; index++)
+            {
+                if (index > 0)
+                    buffer.Append(' ');
+                buffer.Append('"');
+                foreach (var character in tags[index])
+                {
+                    if (character is '\\' or '"' or '$' or '`')
+                        buffer.Append('\\');
+                    buffer.Append(character);
+                }
+                buffer.Append('"');
+            }
+            buffer.Append('}');
             return buffer.ToString();
         }
 

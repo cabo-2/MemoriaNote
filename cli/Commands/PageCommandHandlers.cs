@@ -24,7 +24,8 @@ namespace MemoriaNote.Cli
                 summary?.PageId ?? throw new ArgumentNullException(nameof(summary)),
                 summary.Name,
                 summary.CreateTimeUtc,
-                summary.UpdateTimeUtc)
+                summary.UpdateTimeUtc,
+                summary.Tags)
         {
         }
 
@@ -32,12 +33,14 @@ namespace MemoriaNote.Cli
             PageId pageId,
             string name,
             DateTimeOffset createTimeUtc,
-            DateTimeOffset updateTimeUtc)
+            DateTimeOffset updateTimeUtc,
+            IReadOnlyList<string> tags = null)
         {
             PageId = pageId;
             Name = name ?? throw new ArgumentNullException(nameof(name));
             CreateTimeUtc = createTimeUtc;
             UpdateTimeUtc = updateTimeUtc;
+            Tags = tags;
         }
 
         internal PageId PageId { get; }
@@ -47,6 +50,8 @@ namespace MemoriaNote.Cli
         internal DateTimeOffset CreateTimeUtc { get; }
 
         internal DateTimeOffset UpdateTimeUtc { get; }
+
+        internal IReadOnlyList<string> Tags { get; }
     }
 
     internal static class PageCommandFailureMapper
@@ -206,6 +211,29 @@ namespace MemoriaNote.Cli
             IEnumerable<string> editorArguments,
             CancellationToken cancellationToken)
         {
+            return ExecuteAsync(
+                workspaceOption,
+                notebookOption,
+                pageName,
+                pageId,
+                editorPath,
+                editorArguments,
+                null,
+                untagged: false,
+                cancellationToken);
+        }
+
+        internal Task<int> ExecuteAsync(
+            string workspaceOption,
+            string notebookOption,
+            string pageName,
+            string pageId,
+            string editorPath,
+            IEnumerable<string> editorArguments,
+            IEnumerable<string> tagPatterns,
+            bool untagged,
+            CancellationToken cancellationToken)
+        {
             return _executor.ExecuteAsync(async token =>
             {
                 if (!PageTargetCommandParser.TryCreateSelector(
@@ -214,6 +242,12 @@ namespace MemoriaNote.Cli
                     out var selector,
                     out var selectorFailure))
                     return selectorFailure;
+                if (!PageTagCommandParser.TryCreateFilter(
+                    tagPatterns,
+                    untagged,
+                    out var tagFilter,
+                    out var tagFailure))
+                    return tagFailure;
                 if (!EditorCommandOptionParser.TryCreate(
                     editorPath,
                     editorArguments,
@@ -235,6 +269,7 @@ namespace MemoriaNote.Cli
                 var resolution = await PageTargetCommandParser.ResolveAsync(
                     session.Pages,
                     selector,
+                    tagFilter,
                     token);
                 if (!resolution.IsSuccess)
                 {
@@ -345,6 +380,25 @@ namespace MemoriaNote.Cli
             IEnumerable<string> editorArguments,
             CancellationToken cancellationToken)
         {
+            return ExecuteAsync(
+                workspaceOption,
+                notebookOption,
+                name,
+                editorPath,
+                editorArguments,
+                null,
+                cancellationToken);
+        }
+
+        internal Task<int> ExecuteAsync(
+            string workspaceOption,
+            string notebookOption,
+            string name,
+            string editorPath,
+            IEnumerable<string> editorArguments,
+            IEnumerable<string> tags,
+            CancellationToken cancellationToken)
+        {
             return _executor.ExecuteAsync(async token =>
             {
                 if (name == null)
@@ -353,6 +407,11 @@ namespace MemoriaNote.Cli
                         CliErrorKind.Validation,
                         "A page name is required.");
                 }
+                if (!PageTagCommandParser.TryValidateLabels(
+                    tags,
+                    out var canonicalTags,
+                    out var tagFailure))
+                    return tagFailure;
                 if (!EditorCommandOptionParser.TryCreate(
                     editorPath,
                     editorArguments,
@@ -413,7 +472,7 @@ namespace MemoriaNote.Cli
                     new NotebookPageCreateRequest(
                         name,
                         editorResult.Text ?? string.Empty,
-                        Array.Empty<string>()),
+                        canonicalTags),
                     token);
                 if (!createResult.IsSuccess)
                 {
@@ -458,6 +517,33 @@ namespace MemoriaNote.Cli
             bool longFormat,
             CancellationToken cancellationToken)
         {
+            return ExecuteAsync(
+                workspaceOption,
+                notebookOption,
+                pageNamePattern,
+                sort,
+                reverse,
+                limit,
+                longFormat,
+                null,
+                untagged: false,
+                showTags: false,
+                cancellationToken);
+        }
+
+        internal Task<int> ExecuteAsync(
+            string workspaceOption,
+            string notebookOption,
+            string pageNamePattern,
+            string sort,
+            bool reverse,
+            int? limit,
+            bool longFormat,
+            IEnumerable<string> tagPatterns,
+            bool untagged,
+            bool showTags,
+            CancellationToken cancellationToken)
+        {
             return _executor.ExecuteAsync(async token =>
             {
                 if (limit <= 0)
@@ -472,6 +558,12 @@ namespace MemoriaNote.Cli
                         CliErrorKind.Validation,
                         "Sort must be name, updated, or created.");
                 }
+                if (!PageTagCommandParser.TryCreateFilter(
+                    tagPatterns,
+                    untagged,
+                    out var tagFilter,
+                    out var tagFailure))
+                    return tagFailure;
 
                 await using var session = await _targetResolver.ResolveAsync(
                     workspaceOption,
@@ -479,7 +571,10 @@ namespace MemoriaNote.Cli
                     token);
                 var started = await session.Pages.StartPageQueryAsync(
                         new NotebookPageQueryRequest(
-                            pageNamePattern,
+                            new NotebookPageQueryFilter(pageNamePattern, tagFilter),
+                            showTags
+                                ? NotebookPageQueryProjection.SummaryWithTags
+                                : NotebookPageQueryProjection.Summary,
                             parsedSort,
                             reverse,
                             limit),
@@ -560,6 +655,25 @@ namespace MemoriaNote.Cli
             string pageId,
             CancellationToken cancellationToken)
         {
+            return ExecuteAsync(
+                workspaceOption,
+                notebookOption,
+                pageName,
+                pageId,
+                null,
+                untagged: false,
+                cancellationToken);
+        }
+
+        internal Task<int> ExecuteAsync(
+            string workspaceOption,
+            string notebookOption,
+            string pageName,
+            string pageId,
+            IEnumerable<string> tagPatterns,
+            bool untagged,
+            CancellationToken cancellationToken)
+        {
             return _executor.ExecuteAsync(async token =>
             {
                 if (!PageTargetCommandParser.TryCreateSelector(
@@ -568,6 +682,12 @@ namespace MemoriaNote.Cli
                     out var selector,
                     out var selectorFailure))
                     return selectorFailure;
+                if (!PageTagCommandParser.TryCreateFilter(
+                    tagPatterns,
+                    untagged,
+                    out var tagFilter,
+                    out var tagFailure))
+                    return tagFailure;
 
                 await using var session = await _targetResolver.ResolveAsync(
                     workspaceOption,
@@ -576,6 +696,7 @@ namespace MemoriaNote.Cli
                 var resolution = await PageTargetCommandParser.ResolveAsync(
                     session.Pages,
                     selector,
+                    tagFilter,
                     token);
                 if (!resolution.IsSuccess)
                 {
@@ -617,6 +738,27 @@ namespace MemoriaNote.Cli
             string newName,
             CancellationToken cancellationToken)
         {
+            return ExecuteAsync(
+                workspaceOption,
+                notebookOption,
+                pageName,
+                pageId,
+                newName,
+                null,
+                untagged: false,
+                cancellationToken);
+        }
+
+        internal Task<int> ExecuteAsync(
+            string workspaceOption,
+            string notebookOption,
+            string pageName,
+            string pageId,
+            string newName,
+            IEnumerable<string> tagPatterns,
+            bool untagged,
+            CancellationToken cancellationToken)
+        {
             return _executor.ExecuteAsync(async token =>
             {
                 if (!PageTargetCommandParser.TryCreateSelector(
@@ -625,6 +767,12 @@ namespace MemoriaNote.Cli
                     out var selector,
                     out var selectorFailure))
                     return selectorFailure;
+                if (!PageTagCommandParser.TryCreateFilter(
+                    tagPatterns,
+                    untagged,
+                    out var tagFilter,
+                    out var tagFailure))
+                    return tagFailure;
                 if (newName == null)
                 {
                     return CliCommandResult.Failure(
@@ -642,6 +790,7 @@ namespace MemoriaNote.Cli
                 var resolution = await PageTargetCommandParser.ResolveAsync(
                     session.Pages,
                     selector,
+                    tagFilter,
                     token);
                 if (!resolution.IsSuccess)
                 {
@@ -703,6 +852,29 @@ namespace MemoriaNote.Cli
             bool dryRun,
             CancellationToken cancellationToken)
         {
+            return ExecuteAsync(
+                workspaceOption,
+                notebookOption,
+                pageName,
+                pageId,
+                force,
+                dryRun,
+                null,
+                untagged: false,
+                cancellationToken);
+        }
+
+        internal Task<int> ExecuteAsync(
+            string workspaceOption,
+            string notebookOption,
+            string pageName,
+            string pageId,
+            bool force,
+            bool dryRun,
+            IEnumerable<string> tagPatterns,
+            bool untagged,
+            CancellationToken cancellationToken)
+        {
             return _executor.ExecuteAsync(async token =>
             {
                 if (!PageTargetCommandParser.TryCreateSelector(
@@ -711,6 +883,12 @@ namespace MemoriaNote.Cli
                     out var selector,
                     out var selectorFailure))
                     return selectorFailure;
+                if (!PageTagCommandParser.TryCreateFilter(
+                    tagPatterns,
+                    untagged,
+                    out var tagFilter,
+                    out var tagFailure))
+                    return tagFailure;
 
                 await using var session = await _targetResolver.ResolveAsync(
                     workspaceOption,
@@ -719,6 +897,7 @@ namespace MemoriaNote.Cli
                 var resolution = await PageTargetCommandParser.ResolveAsync(
                     session.Pages,
                     selector,
+                    tagFilter,
                     token);
                 if (!resolution.IsSuccess)
                 {

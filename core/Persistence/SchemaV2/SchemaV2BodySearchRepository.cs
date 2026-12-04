@@ -48,28 +48,36 @@ internal sealed class SchemaV2BodySearchRepository : INotebookBodySearchReader
             }
             command = connection.CreateCommand();
             var statement = new StringBuilder(query.IncludeSnippet
-                ? "SELECT PageId, Name, UpdateTime, Text FROM Pages WHERE "
-                : "SELECT PageId, Name, UpdateTime FROM Pages WHERE ");
+                ? "SELECT p.PageId, p.Name, p.UpdateTime, p.Text FROM Pages AS p"
+                : "SELECT p.PageId, p.Name, p.UpdateTime FROM Pages AS p");
+            var hasPredicate = false;
             for (var index = 0; index < query.Query.Keywords.Count; index++)
             {
-                if (index > 0)
-                    statement.Append(" AND ");
+                statement.Append(hasPredicate ? " AND " : " WHERE ");
+                hasPredicate = true;
                 var parameterName = $"$keyword{index}";
                 if (query.CaseSensitivity == RepositoryBodySearchCaseSensitivity.Insensitive)
                 {
                     statement.Append(OrdinalIgnoreCaseContainsFunction)
-                        .Append("(Text, ")
+                        .Append("(p.Text, ")
                         .Append(parameterName)
                         .Append(')');
                 }
                 else
                 {
-                    statement.Append("instr(Text, ")
+                    statement.Append("instr(p.Text, ")
                         .Append(parameterName)
                         .Append(") > 0");
                 }
                 command.Parameters.AddWithValue(parameterName, query.Query.Keywords[index]);
             }
+            SchemaV2PageFilterSql.Append(
+                statement,
+                command,
+                "p",
+                query.NamePattern,
+                query.TagFilter,
+                ref hasPredicate);
             statement.Append(" ORDER BY ").Append(OrderBy(query.Sort));
             statement.Append(" LIMIT $fetchCount;");
             command.Parameters.AddWithValue("$fetchCount", query.Limit + 1);
