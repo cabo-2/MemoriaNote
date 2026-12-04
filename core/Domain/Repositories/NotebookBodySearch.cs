@@ -28,14 +28,35 @@ internal sealed class RepositoryBodySearchQuery
         int limit,
         bool includeSnippet,
         RepositoryBodySearchCaseSensitivity caseSensitivity)
+        : this(
+            query,
+            MemoriaNoteGlob.MatchAll,
+            tagFilter: null,
+            sort,
+            limit,
+            includeSnippet,
+            caseSensitivity)
+    {
+    }
+
+    internal RepositoryBodySearchQuery(
+        BodySearchQuery query,
+        MemoriaNoteGlob namePattern,
+        PageTagFilter? tagFilter,
+        RepositoryBodySearchSort sort,
+        int limit,
+        bool includeSnippet,
+        RepositoryBodySearchCaseSensitivity caseSensitivity)
     {
         Query = query ?? throw new ArgumentNullException(nameof(query));
+        NamePattern = namePattern ?? throw new ArgumentNullException(nameof(namePattern));
         if (!Enum.IsDefined(sort))
             throw new ArgumentOutOfRangeException(nameof(sort));
         if (limit is <= 0 or > MemoriaNote.Application.NotebookBodySearchRequest.MaximumLimit)
             throw new ArgumentOutOfRangeException(nameof(limit));
         if (!Enum.IsDefined(caseSensitivity))
             throw new ArgumentOutOfRangeException(nameof(caseSensitivity));
+        TagFilter = tagFilter;
         Sort = sort;
         Limit = limit;
         IncludeSnippet = includeSnippet;
@@ -43,6 +64,10 @@ internal sealed class RepositoryBodySearchQuery
     }
 
     internal BodySearchQuery Query { get; }
+
+    internal MemoriaNoteGlob NamePattern { get; }
+
+    internal PageTagFilter? TagFilter { get; }
 
     internal RepositoryBodySearchSort Sort { get; }
 

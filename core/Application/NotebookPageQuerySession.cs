@@ -154,7 +154,8 @@ public sealed class NotebookPageQuerySession : IAsyncDisposable
             summary.Name,
             summary.CreateTimeUtc,
             summary.UpdateTimeUtc,
-            summary.Revision)).ToArray(),
+            summary.Revision,
+            summary.Tags)).ToArray(),
         batch.IsCompleted);
 
     private void ThrowIfTerminal()

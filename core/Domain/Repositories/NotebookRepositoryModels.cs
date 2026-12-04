@@ -83,13 +83,16 @@ internal sealed class RepositoryPage
 }
 
 /// <summary>Represents the body-free projection used by page listings.</summary>
+#nullable enable
 internal sealed record RepositoryPageSummary(
     NotebookId NotebookId,
     PageId PageId,
     string Name,
     DateTimeOffset CreateTimeUtc,
     DateTimeOffset UpdateTimeUtc,
-    long Revision);
+    long Revision,
+    IReadOnlyList<string>? Tags = null);
+#nullable disable
 
 /// <summary>Contains authoritative values for a newly created page.</summary>
 internal sealed class RepositoryPageCreateRequest

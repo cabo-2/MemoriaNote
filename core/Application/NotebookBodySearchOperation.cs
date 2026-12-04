@@ -17,6 +17,8 @@ internal static class NotebookBodySearchOperation
         NotebookId notebookId,
         INotebookBodySearchReader bodySearchReader,
         string queryText,
+        MemoriaNoteGlob namePattern,
+        PageTagFilter? tagFilter,
         RepositoryBodySearchSort sort,
         int limit,
         bool includeSnippet,
@@ -28,6 +30,7 @@ internal static class NotebookBodySearchOperation
         ArgumentNullException.ThrowIfNull(notebookId);
         ArgumentNullException.ThrowIfNull(bodySearchReader);
         ArgumentNullException.ThrowIfNull(queryText);
+        ArgumentNullException.ThrowIfNull(namePattern);
         ArgumentNullException.ThrowIfNull(lifetime);
         lifetime.ThrowIfDisposed();
 
@@ -60,6 +63,8 @@ internal static class NotebookBodySearchOperation
 
         var query = new RepositoryBodySearchQuery(
             parsed!,
+            namePattern,
+            tagFilter,
             sort,
             limit,
             includeSnippet,

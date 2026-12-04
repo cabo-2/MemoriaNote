@@ -8,6 +8,7 @@ public interface MemoriaNote.Application.INotebookPageApplication
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPage>> GetByIdAsync(MemoriaNote.Domain.PageId pageId, System.Threading.CancellationToken cancellationToken = default)
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPage>> GetByNameAsync(string name, System.Threading.CancellationToken cancellationToken = default)
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPage>> ReplaceAsync(MemoriaNote.Domain.PageId pageId, long expectedRevision, MemoriaNote.Application.NotebookPageReplaceRequest request, System.Threading.CancellationToken cancellationToken = default)
+  method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPage>> ResolveAsync(MemoriaNote.Domain.PageSelector selector, MemoriaNote.Application.NotebookPageTagFilter tagFilter = default, System.Threading.CancellationToken cancellationToken = default)
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPage>> ResolveByIdPrefixAsync(string pageIdPrefix, System.Threading.CancellationToken cancellationToken = default)
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPageQuerySession>> StartPageQueryAsync(MemoriaNote.Application.NotebookPageQueryRequest request, System.Threading.CancellationToken cancellationToken = default)
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<System.Collections.Generic.IReadOnlyList<MemoriaNote.Application.NotebookPageSummary>>> ListSummariesAsync(int skipCount, int takeCount, System.Threading.CancellationToken cancellationToken = default)
@@ -34,6 +35,11 @@ public enum MemoriaNote.Application.NotebookBodySearchCaseSensitivity
   value Insensitive = 0
   value Sensitive = 1
 
+public sealed class MemoriaNote.Application.NotebookBodySearchFilter
+  constructor (string namePattern = default, MemoriaNote.Application.NotebookPageTagFilter tags = default)
+  property MemoriaNote.Application.NotebookPageTagFilter Tags { get; }
+  property string NamePattern { get; }
+
 public sealed class MemoriaNote.Application.NotebookBodySearchHit
   property MemoriaNote.Application.NotebookBodySearchSnippet Snippet { get; }
   property MemoriaNote.Domain.NotebookId NotebookId { get; }
@@ -46,6 +52,7 @@ public sealed class MemoriaNote.Application.NotebookBodySearchMatch
   property int Start { get; }
 
 public sealed class MemoriaNote.Application.NotebookBodySearchRequest
+  constructor (string query, MemoriaNote.Application.NotebookBodySearchFilter filter, MemoriaNote.Application.NotebookBodySearchSort sort, int limit = 20, bool includeSnippet = true, System.TimeSpan? timeout = default, MemoriaNote.Application.NotebookBodySearchCaseSensitivity caseSensitivity = Insensitive)
   constructor (string query, MemoriaNote.Application.NotebookBodySearchSort sort, int limit = 20, bool includeSnippet = true, System.TimeSpan? timeout = default, MemoriaNote.Application.NotebookBodySearchCaseSensitivity caseSensitivity = Insensitive)
   field int DefaultLimit = 20
   field int DefaultTimeoutSeconds = 30
@@ -55,6 +62,7 @@ public sealed class MemoriaNote.Application.NotebookBodySearchRequest
   field int MaximumQueryScalarCount = 1024
   field int MaximumTimeoutSeconds = 600
   property MemoriaNote.Application.NotebookBodySearchCaseSensitivity CaseSensitivity { get; }
+  property MemoriaNote.Application.NotebookBodySearchFilter Filter { get; }
   property MemoriaNote.Application.NotebookBodySearchSort Sort { get; }
   property System.TimeSpan Timeout { get; }
   property bool IncludeSnippet { get; }
@@ -136,8 +144,20 @@ public sealed class MemoriaNote.Application.NotebookPageQueryBatch
   property System.Collections.Generic.IReadOnlyList<MemoriaNote.Application.NotebookPageSummary> Summaries { get; }
   property bool IsCompleted { get; }
 
+public sealed class MemoriaNote.Application.NotebookPageQueryFilter
+  constructor (string namePattern = default, MemoriaNote.Application.NotebookPageTagFilter tags = default)
+  property MemoriaNote.Application.NotebookPageTagFilter Tags { get; }
+  property string NamePattern { get; }
+
+public enum MemoriaNote.Application.NotebookPageQueryProjection
+  value Summary = 0
+  value SummaryWithTags = 1
+
 public sealed class MemoriaNote.Application.NotebookPageQueryRequest
+  constructor (MemoriaNote.Application.NotebookPageQueryFilter filter, MemoriaNote.Application.NotebookPageQueryProjection projection, MemoriaNote.Application.NotebookPageQuerySort sort = Name, bool reverse = false, int? limit = default)
   constructor (string pattern = default, MemoriaNote.Application.NotebookPageQuerySort sort = Name, bool reverse = false, int? limit = default)
+  property MemoriaNote.Application.NotebookPageQueryFilter Filter { get; }
+  property MemoriaNote.Application.NotebookPageQueryProjection Projection { get; }
   property MemoriaNote.Application.NotebookPageQuerySort Sort { get; }
   property bool Reverse { get; }
   property int? Limit { get; }
@@ -161,10 +181,21 @@ public sealed class MemoriaNote.Application.NotebookPageReplaceRequest
 public sealed class MemoriaNote.Application.NotebookPageSummary
   property MemoriaNote.Domain.NotebookId NotebookId { get; }
   property MemoriaNote.Domain.PageId PageId { get; }
+  property System.Collections.Generic.IReadOnlyList<string> Tags { get; }
   property System.DateTimeOffset CreateTimeUtc { get; }
   property System.DateTimeOffset UpdateTimeUtc { get; }
   property long Revision { get; }
   property string Name { get; }
+
+public sealed class MemoriaNote.Application.NotebookPageTagFilter
+  constructor (System.Collections.Generic.IReadOnlyList<string> patterns, bool untagged = false)
+  property System.Collections.Generic.IReadOnlyList<string> Patterns { get; }
+  property bool Untagged { get; }
+
+public static class MemoriaNote.Application.NotebookPageTagValidator
+  method static MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPageTagFilter> ValidateFilter(MemoriaNote.Application.NotebookPageTagFilter filter)
+  method static MemoriaNote.Application.NotebookOperationResult<System.Collections.Generic.IReadOnlyList<string>> ValidateLabels(System.Collections.Generic.IReadOnlyList<string> labels)
+  method static MemoriaNote.Application.NotebookOperationResult<string> ValidatePattern(string pattern)
 
 public static class MemoriaNote.Integration.Validation.CoreIntegrationContract
   field int BodySearchConformanceCorpusRevision = 3
