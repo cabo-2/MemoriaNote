@@ -106,6 +106,33 @@ namespace MemoriaNote.Cli
             bool noSnippet,
             CancellationToken cancellationToken)
         {
+            return ExecuteAsync(
+                workspaceOption,
+                notebookOption,
+                keywords,
+                sort,
+                limit,
+                caseSensitive,
+                noSnippet,
+                null,
+                null,
+                untagged: false,
+                cancellationToken);
+        }
+
+        internal Task<int> ExecuteAsync(
+            string workspaceOption,
+            string notebookOption,
+            IReadOnlyList<string> keywords,
+            string sort,
+            int? limit,
+            bool caseSensitive,
+            bool noSnippet,
+            string pageNamePattern,
+            IEnumerable<string> tagPatterns,
+            bool untagged,
+            CancellationToken cancellationToken)
+        {
             return _executor.ExecuteAsync(async token =>
             {
                 if (keywords == null || keywords.Count == 0)
@@ -128,6 +155,12 @@ namespace MemoriaNote.Cli
                         CliErrorKind.Validation,
                         "Sort must be name or updated.");
                 }
+                if (!PageTagCommandParser.TryCreateFilter(
+                    tagPatterns,
+                    untagged,
+                    out var tagFilter,
+                    out var tagFailure))
+                    return tagFailure;
 
                 await using var resolved = await _targetResolver.ResolveAsync(
                     workspaceOption,
@@ -137,6 +170,7 @@ namespace MemoriaNote.Cli
                 var effectiveLimit = limit ?? NotebookBodySearchRequest.DefaultLimit;
                 var request = new NotebookBodySearchRequest(
                     string.Join(" ", keywords),
+                    new NotebookBodySearchFilter(pageNamePattern, tagFilter),
                     parsedSort,
                     effectiveLimit,
                     includeSnippet: !noSnippet,

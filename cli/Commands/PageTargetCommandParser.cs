@@ -64,13 +64,18 @@ namespace MemoriaNote.Cli
         internal static Task<NotebookOperationResult<NotebookPage>> ResolveAsync(
             INotebookPageApplication pages,
             PageSelector selector,
+            NotebookPageTagFilter tagFilter,
             CancellationToken cancellationToken)
         {
-            return selector.IsName
-                ? pages.GetByNameAsync(selector.Name, cancellationToken)
-                : pages.ResolveByIdPrefixAsync(
-                    selector.PageIdPrefix,
-                    cancellationToken);
+            return pages.ResolveAsync(selector, tagFilter, cancellationToken);
+        }
+
+        internal static Task<NotebookOperationResult<NotebookPage>> ResolveAsync(
+            INotebookPageApplication pages,
+            PageSelector selector,
+            CancellationToken cancellationToken)
+        {
+            return ResolveAsync(pages, selector, null, cancellationToken);
         }
 
         internal static CliCommandResult ToResolutionFailure(
@@ -91,6 +96,9 @@ namespace MemoriaNote.Cli
                     CliErrorKind.Conflict,
                     "The Page ID prefix matched more than one page. " +
                     "Specify more characters."),
+                "page.tag_mismatch" => CliCommandResult.Failure(
+                    CliErrorKind.Conflict,
+                    "The page does not satisfy the requested tag conditions."),
                 _ => NotebookApplicationFailureMapper.ToCliResult(failure)
             };
         }
