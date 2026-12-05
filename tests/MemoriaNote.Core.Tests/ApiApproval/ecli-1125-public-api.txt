@@ -16,6 +16,11 @@ public interface MemoriaNote.Application.INotebookPageApplication
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<bool>> DeleteAsync(MemoriaNote.Domain.PageId pageId, long expectedRevision, System.Threading.CancellationToken cancellationToken = default)
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<int>> CountAsync(System.Threading.CancellationToken cancellationToken = default)
 
+public interface MemoriaNote.Application.INotebookPageTagApplication
+  method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPageTagMutationResult>> MutateAsync(MemoriaNote.Domain.PageId pageId, long expectedRevision, MemoriaNote.Application.NotebookPageTagMutationRequest request, System.Threading.CancellationToken cancellationToken = default)
+  method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPageTagSnapshot>> ResolveAsync(MemoriaNote.Domain.PageSelector selector, System.Threading.CancellationToken cancellationToken = default)
+  method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<System.Collections.Generic.IReadOnlyList<MemoriaNote.Application.NotebookTagCatalogEntry>>> QueryCatalogAsync(MemoriaNote.Application.NotebookTagCatalogQueryRequest request, System.Threading.CancellationToken cancellationToken = default)
+
 public static class MemoriaNote.Application.NotebookApplication
   method static System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookApplicationSession>> CreateAsync(MemoriaNote.Application.NotebookCreateRequest request, System.Threading.CancellationToken cancellationToken = default)
   method static System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookApplicationSession>> OpenAsync(MemoriaNote.Application.NotebookOpenRequest request, System.Threading.CancellationToken cancellationToken = default)
@@ -24,6 +29,7 @@ public sealed class MemoriaNote.Application.NotebookApplicationSession
   method System.Threading.Tasks.ValueTask DisposeAsync()
   property MemoriaNote.Application.INotebookMetadataApplication Metadata { get; }
   property MemoriaNote.Application.INotebookPageApplication Pages { get; }
+  property MemoriaNote.Application.INotebookPageTagApplication PageTags { get; }
   property MemoriaNote.Application.NotebookDescriptor Notebook { get; }
 
 public sealed class MemoriaNote.Application.NotebookBodySearchBatch
@@ -192,14 +198,49 @@ public sealed class MemoriaNote.Application.NotebookPageTagFilter
   property System.Collections.Generic.IReadOnlyList<string> Patterns { get; }
   property bool Untagged { get; }
 
+public enum MemoriaNote.Application.NotebookPageTagMutationKind
+  value Add = 0
+  value Remove = 1
+  value Replace = 2
+
+public sealed class MemoriaNote.Application.NotebookPageTagMutationRequest
+  constructor (MemoriaNote.Application.NotebookPageTagMutationKind kind, System.Collections.Generic.IReadOnlyList<string> labels)
+  property MemoriaNote.Application.NotebookPageTagMutationKind Kind { get; }
+  property System.Collections.Generic.IReadOnlyList<string> Labels { get; }
+
+public sealed class MemoriaNote.Application.NotebookPageTagMutationResult
+  property MemoriaNote.Application.NotebookPageTagSnapshot Snapshot { get; }
+  property bool Changed { get; }
+
+public sealed class MemoriaNote.Application.NotebookPageTagSnapshot
+  property MemoriaNote.Domain.NotebookId NotebookId { get; }
+  property MemoriaNote.Domain.PageId PageId { get; }
+  property System.Collections.Generic.IReadOnlyList<string> Tags { get; }
+  property long Revision { get; }
+  property string Name { get; }
+
 public static class MemoriaNote.Application.NotebookPageTagValidator
   method static MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPageTagFilter> ValidateFilter(MemoriaNote.Application.NotebookPageTagFilter filter)
   method static MemoriaNote.Application.NotebookOperationResult<System.Collections.Generic.IReadOnlyList<string>> ValidateLabels(System.Collections.Generic.IReadOnlyList<string> labels)
   method static MemoriaNote.Application.NotebookOperationResult<string> ValidatePattern(string pattern)
 
+public sealed class MemoriaNote.Application.NotebookTagCatalogEntry
+  property int? UsageCount { get; }
+  property string Label { get; }
+
+public enum MemoriaNote.Application.NotebookTagCatalogProjection
+  value Label = 0
+  value LabelWithUsageCount = 1
+
+public sealed class MemoriaNote.Application.NotebookTagCatalogQueryRequest
+  constructor (string pattern = default, MemoriaNote.Application.NotebookTagCatalogProjection projection = Label, int? limit = default)
+  property MemoriaNote.Application.NotebookTagCatalogProjection Projection { get; }
+  property int? Limit { get; }
+  property string Pattern { get; }
+
 public static class MemoriaNote.Integration.Validation.CoreIntegrationContract
   field int BodySearchConformanceCorpusRevision = 3
-  field int Revision = 4
+  field int Revision = 5
   field string PackageId = "MemoriaNote.Core"
   method static MemoriaNote.Integration.Validation.CoreIntegrationDescriptor GetDescriptor()
 

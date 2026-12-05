@@ -34,6 +34,7 @@ public sealed class SchemaV2PageRepositoryTests
                 NotebookRepositoryCapabilities.MigrationRead), Is.False);
             Assert.That(provider.MetadataReader, Is.SameAs(provider.MetadataWriter));
             Assert.That(provider.PageReader, Is.SameAs(provider.PageWriter));
+            Assert.That(provider.PageTagReader, Is.SameAs(provider.PageTagWriter));
         }
     }
 

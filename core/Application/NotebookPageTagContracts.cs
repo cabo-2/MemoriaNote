@@ -2,6 +2,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using MemoriaNote.Domain;
 using MemoriaNote.Domain.Queries;
 
@@ -87,6 +89,174 @@ public enum NotebookPageQueryProjection
 
     /// <summary>Also returns the authoritative canonical page-tag collection.</summary>
     SummaryWithTags
+}
+
+/// <summary>Represents the body-free tag state of one notebook page.</summary>
+public sealed class NotebookPageTagSnapshot
+{
+    private readonly IReadOnlyList<string> _tags;
+
+    internal NotebookPageTagSnapshot(
+        NotebookId notebookId,
+        PageId pageId,
+        string name,
+        long revision,
+        IReadOnlyList<string> tags)
+    {
+        NotebookId = notebookId;
+        PageId = pageId;
+        Name = name;
+        Revision = revision;
+        _tags = Array.AsReadOnly([.. tags]);
+    }
+
+    /// <summary>Gets the owning notebook identifier.</summary>
+    public NotebookId NotebookId { get; }
+
+    /// <summary>Gets the stable page identifier.</summary>
+    public PageId PageId { get; }
+
+    /// <summary>Gets the page name.</summary>
+    public string Name { get; }
+
+    /// <summary>Gets the optimistic-concurrency revision.</summary>
+    public long Revision { get; }
+
+    /// <summary>Gets the canonical, duplicate-free tag collection.</summary>
+    public IReadOnlyList<string> Tags => _tags;
+}
+
+/// <summary>Identifies one page-tag set operation.</summary>
+public enum NotebookPageTagMutationKind
+{
+    /// <summary>Adds the requested labels to the current collection.</summary>
+    Add,
+
+    /// <summary>Removes the requested labels from the current collection.</summary>
+    Remove,
+
+    /// <summary>Replaces the complete current collection.</summary>
+    Replace
+}
+
+/// <summary>Describes one page-tag set operation.</summary>
+public sealed class NotebookPageTagMutationRequest
+{
+    private readonly IReadOnlyList<string> _labels;
+
+    /// <summary>Initializes a page-tag mutation request.</summary>
+    /// <param name="kind">The set operation to perform.</param>
+    /// <param name="labels">The complete literal label input for the operation.</param>
+    public NotebookPageTagMutationRequest(
+        NotebookPageTagMutationKind kind,
+        IReadOnlyList<string> labels)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+        Kind = kind;
+        _labels = Array.AsReadOnly([.. labels]);
+    }
+
+    /// <summary>Gets the requested set operation.</summary>
+    public NotebookPageTagMutationKind Kind { get; }
+
+    /// <summary>Gets a copy of the literal input labels.</summary>
+    public IReadOnlyList<string> Labels => _labels;
+}
+
+/// <summary>Reports one completed page-tag mutation.</summary>
+public sealed class NotebookPageTagMutationResult
+{
+    internal NotebookPageTagMutationResult(
+        bool changed,
+        NotebookPageTagSnapshot snapshot)
+    {
+        Changed = changed;
+        Snapshot = snapshot;
+    }
+
+    /// <summary>Gets whether the authoritative collection changed.</summary>
+    public bool Changed { get; }
+
+    /// <summary>Gets the authoritative result snapshot.</summary>
+    public NotebookPageTagSnapshot Snapshot { get; }
+}
+
+/// <summary>Identifies the fields returned by a tag catalog query.</summary>
+public enum NotebookTagCatalogProjection
+{
+    /// <summary>Returns tag labels only.</summary>
+    Label,
+
+    /// <summary>Returns tag labels and distinct page usage counts.</summary>
+    LabelWithUsageCount
+}
+
+/// <summary>Describes one bounded tag catalog query.</summary>
+public sealed class NotebookTagCatalogQueryRequest
+{
+    /// <summary>Initializes a tag catalog query.</summary>
+    /// <param name="pattern">
+    /// The optional MemoriaNote glob matched against complete tag labels.
+    /// </param>
+    /// <param name="projection">The catalog fields to materialize.</param>
+    /// <param name="limit">The optional positive maximum result count.</param>
+    public NotebookTagCatalogQueryRequest(
+        string? pattern = null,
+        NotebookTagCatalogProjection projection = NotebookTagCatalogProjection.Label,
+        int? limit = null)
+    {
+        Pattern = pattern;
+        Projection = projection;
+        Limit = limit;
+    }
+
+    /// <summary>Gets the optional complete tag-label glob.</summary>
+    public string? Pattern { get; }
+
+    /// <summary>Gets the catalog projection.</summary>
+    public NotebookTagCatalogProjection Projection { get; }
+
+    /// <summary>Gets the optional maximum result count.</summary>
+    public int? Limit { get; }
+}
+
+/// <summary>Represents one tag catalog entry.</summary>
+public sealed class NotebookTagCatalogEntry
+{
+    internal NotebookTagCatalogEntry(string label, int? usageCount)
+    {
+        Label = label;
+        UsageCount = usageCount;
+    }
+
+    /// <summary>Gets the canonical tag label.</summary>
+    public string Label { get; }
+
+    /// <summary>
+    /// Gets the distinct page usage count when requested, or null otherwise.
+    /// </summary>
+    public int? UsageCount { get; }
+}
+
+/// <summary>Provides storage-independent page-tag operations.</summary>
+public interface INotebookPageTagApplication
+{
+    /// <summary>Resolves one exact page target without reading its body.</summary>
+    Task<NotebookOperationResult<NotebookPageTagSnapshot>> ResolveAsync(
+        PageSelector selector,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Applies a tag-only mutation when the expected revision is current.</summary>
+    Task<NotebookOperationResult<NotebookPageTagMutationResult>> MutateAsync(
+        PageId pageId,
+        long expectedRevision,
+        NotebookPageTagMutationRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Queries the distinct labels currently used by notebook pages.</summary>
+    Task<NotebookOperationResult<IReadOnlyList<NotebookTagCatalogEntry>>> QueryCatalogAsync(
+        NotebookTagCatalogQueryRequest request,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>Validates page-tag input without performing I/O.</summary>

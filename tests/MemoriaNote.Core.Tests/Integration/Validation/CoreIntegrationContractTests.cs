@@ -31,7 +31,7 @@ public sealed class CoreIntegrationContractTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(CoreIntegrationContract.Revision, Is.EqualTo(4));
+            Assert.That(CoreIntegrationContract.Revision, Is.EqualTo(5));
             Assert.That(CoreIntegrationContract.BodySearchConformanceCorpusRevision, Is.EqualTo(3));
             Assert.That(CoreIntegrationContract.PackageId, Is.EqualTo("MemoriaNote.Core"));
             Assert.That(descriptor.PackageId, Is.EqualTo(CoreIntegrationContract.PackageId));
@@ -50,7 +50,7 @@ public sealed class CoreIntegrationContractTests
             Assert.That(descriptor.SourceCommit, Is.EqualTo(currentCommit));
             Assert.That(descriptor.SourceCommit, Does.Match("^[0-9a-f]{40}$"));
             Assert.That(descriptor.TargetFramework, Is.EqualTo(".NETCoreApp,Version=v10.0"));
-            Assert.That(descriptor.ContractRevision, Is.EqualTo(4));
+            Assert.That(descriptor.ContractRevision, Is.EqualTo(5));
             Assert.That(descriptor.NotebookFormatVersion, Is.EqualTo(2));
             Assert.That(descriptor.BodySearchConformanceCorpusRevision, Is.EqualTo(3));
             Assert.That(

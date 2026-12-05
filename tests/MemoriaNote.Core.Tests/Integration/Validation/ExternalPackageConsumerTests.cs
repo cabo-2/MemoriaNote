@@ -111,7 +111,7 @@ public sealed class ExternalPackageConsumerTests
                 Is.EqualTo(descriptor.SourceCommit));
             Assert.That(
                 (string?)metadata.Element(ns + "tags"),
-                Does.Contain("integration-contract-v4"));
+                Does.Contain("integration-contract-v5"));
             Assert.That(dependencies, Has.None.EqualTo("mn"));
             Assert.That(dependencies, Has.None.Contains("SchemaLab"));
             Assert.That(
@@ -209,6 +209,33 @@ public sealed class ExternalPackageConsumerTests
             new NotebookPageTagFilter(["tag"]));
         if (!resolved.IsSuccess || resolved.Value?.PageId != page.Value!.PageId)
             return 24;
+
+        var tagSnapshot = await session.PageTags.ResolveAsync(
+            PageSelector.FromName("page"));
+        if (!tagSnapshot.IsSuccess || tagSnapshot.Value?.Tags.Count != 1)
+            return 27;
+        var tagCatalog = await session.PageTags.QueryCatalogAsync(
+            new NotebookTagCatalogQueryRequest(
+                projection: NotebookTagCatalogProjection.LabelWithUsageCount));
+        if (!tagCatalog.IsSuccess ||
+            tagCatalog.Value?.Count != 1 ||
+            tagCatalog.Value[0].UsageCount != 1)
+        {
+            return 28;
+        }
+        var tagMutation = await session.PageTags.MutateAsync(
+            page.Value.PageId,
+            page.Value.Revision,
+            new NotebookPageTagMutationRequest(
+                NotebookPageTagMutationKind.Add,
+                ["external"]));
+        if (!tagMutation.IsSuccess ||
+            tagMutation.Value is null ||
+            !tagMutation.Value.Changed ||
+            tagMutation.Value.Snapshot.Tags.Count != 2)
+        {
+            return 29;
+        }
 
         var streamedQuery = await session.Pages.StartPageQueryAsync(
             new NotebookPageQueryRequest("p*", limit: 1));
