@@ -24,5 +24,11 @@ namespace MemoriaNote.Cli
         void WriteWorkspaceNotebookList(
             IReadOnlyList<WorkspaceNotebookListEntry> entries,
             bool longFormat);
+
+        void WriteTagCatalog(
+            IReadOnlyList<NotebookTagCatalogEntry> entries,
+            bool longFormat);
+
+        void WriteTagLabels(IReadOnlyList<string> labels);
     }
 }

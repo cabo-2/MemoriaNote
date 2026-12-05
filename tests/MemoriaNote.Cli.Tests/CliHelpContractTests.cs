@@ -39,6 +39,9 @@ public sealed class CliHelpContractTests
         "completion zsh",
         "ls",
         "find",
+        "tags",
+        "tags list",
+        "tags show",
         "cat",
         "rename",
         "delete"
@@ -92,6 +95,7 @@ public sealed class CliHelpContractTests
     [TestCase("config", "mn config")]
     [TestCase("config editor", "mn config editor")]
     [TestCase("completion", "mn completion")]
+    [TestCase("tags", "mn tags")]
     public async Task Help_ForCommandGroups_UsesCompletePathInFooter(
         string commandPath,
         string expectedPath)
@@ -119,6 +123,8 @@ public sealed class CliHelpContractTests
     [TestCase("delete", "Usage: mn delete [options] (<page-name> | --id <uuid-or-prefix>)")]
     [TestCase("ls", "Usage: mn ls [options] [<page-name-pattern>]")]
     [TestCase("find", "Usage: mn find <keyword>... [options]")]
+    [TestCase("tags list", "Usage: mn tags list [options] [<tag-pattern>]")]
+    [TestCase("tags show", "Usage: mn tags show [options] (<page-name> | --id <uuid-or-prefix>)")]
     public async Task Help_ForAlternativeInputs_StatesAcceptedSyntax(
         string commandPath,
         string expectedUsage)
