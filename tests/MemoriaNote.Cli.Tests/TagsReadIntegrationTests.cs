@@ -111,6 +111,37 @@ public sealed class TagsReadIntegrationTests
         }
     }
 
+    /// <summary>Verifies missing and ambiguous targets use existing page error contracts.</summary>
+    [Test]
+    public async Task TagsShow_TargetFailures_AreClassifiedWithoutOutput()
+    {
+        using var harness = await CreateHarnessAsync();
+        var path = Path.Combine(harness.WorkingDirectory, "work.mnote");
+        await SchemaV2TestNotebook.InsertPageAsync(
+            path,
+            Guid.Parse("11111111-0000-0000-0000-000000000001"),
+            "First",
+            "body");
+        await SchemaV2TestNotebook.InsertPageAsync(
+            path,
+            Guid.Parse("11112222-0000-0000-0000-000000000002"),
+            "Second",
+            "body");
+
+        var missing = await harness.RunAsync("tags", "show", "Missing");
+        var ambiguous = await harness.RunAsync("tags", "show", "--id", "1111");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(missing.ExitCode, Is.EqualTo((int)CliExitCode.NotFound));
+            Assert.That(missing.StandardOutput, Is.Empty);
+            Assert.That(missing.StandardError, Does.Contain("No page matched"));
+            Assert.That(ambiguous.ExitCode, Is.EqualTo((int)CliExitCode.Conflict));
+            Assert.That(ambiguous.StandardOutput, Is.Empty);
+            Assert.That(ambiguous.StandardError, Does.Contain("more than one page"));
+        }
+    }
+
     private static async Task<CliInProcessHarness> CreateHarnessAsync()
     {
         var harness = new CliInProcessHarness();

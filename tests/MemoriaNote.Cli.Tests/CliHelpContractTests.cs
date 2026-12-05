@@ -42,6 +42,10 @@ public sealed class CliHelpContractTests
         "tags",
         "tags list",
         "tags show",
+        "tags add",
+        "tags remove",
+        "tags replace",
+        "tags clear",
         "cat",
         "rename",
         "delete"
@@ -125,6 +129,10 @@ public sealed class CliHelpContractTests
     [TestCase("find", "Usage: mn find <keyword>... [options]")]
     [TestCase("tags list", "Usage: mn tags list [options] [<tag-pattern>]")]
     [TestCase("tags show", "Usage: mn tags show [options] (<page-name> | --id <uuid-or-prefix>)")]
+    [TestCase("tags add", "Usage: mn tags add [options] --tag <label>... (<page-name> | --id <uuid-or-prefix>)")]
+    [TestCase("tags remove", "Usage: mn tags remove [options] --tag <label>... (<page-name> | --id <uuid-or-prefix>)")]
+    [TestCase("tags replace", "Usage: mn tags replace [options] --tag <label>... (<page-name> | --id <uuid-or-prefix>)")]
+    [TestCase("tags clear", "Usage: mn tags clear [options] (<page-name> | --id <uuid-or-prefix>)")]
     public async Task Help_ForAlternativeInputs_StatesAcceptedSyntax(
         string commandPath,
         string expectedUsage)

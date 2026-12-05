@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
@@ -99,6 +101,112 @@ namespace MemoriaNote.Cli
                 }
 
                 _output.WriteTagLabels(result.Value.Tags);
+                return CliCommandResult.Success();
+            }, cancellationToken);
+        }
+
+        internal Task<int> MutateAsync(
+            string workspaceOption,
+            string notebookOption,
+            string pageName,
+            string pageId,
+            NotebookPageTagMutationKind kind,
+            IEnumerable<string> labels,
+            CancellationToken cancellationToken)
+        {
+            return MutateAsync(
+                workspaceOption,
+                notebookOption,
+                pageName,
+                pageId,
+                kind,
+                labels,
+                requireLabels: true,
+                cancellationToken);
+        }
+
+        internal Task<int> ClearAsync(
+            string workspaceOption,
+            string notebookOption,
+            string pageName,
+            string pageId,
+            CancellationToken cancellationToken)
+        {
+            return MutateAsync(
+                workspaceOption,
+                notebookOption,
+                pageName,
+                pageId,
+                NotebookPageTagMutationKind.Replace,
+                Array.Empty<string>(),
+                requireLabels: false,
+                cancellationToken);
+        }
+
+        private Task<int> MutateAsync(
+            string workspaceOption,
+            string notebookOption,
+            string pageName,
+            string pageId,
+            NotebookPageTagMutationKind kind,
+            IEnumerable<string> labels,
+            bool requireLabels,
+            CancellationToken cancellationToken)
+        {
+            return _executor.ExecuteAsync(async token =>
+            {
+                if (!PageTargetCommandParser.TryCreateSelector(
+                    pageName,
+                    pageId,
+                    out var selector,
+                    out var selectorFailure))
+                {
+                    return selectorFailure;
+                }
+                if (!PageTagCommandParser.TryValidateLabels(
+                    labels,
+                    out var canonicalLabels,
+                    out var labelFailure))
+                {
+                    return labelFailure;
+                }
+                if (requireLabels && canonicalLabels.Count == 0)
+                {
+                    return CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "Specify at least one --tag <label> option.");
+                }
+
+                await using var session = await _targetResolver.ResolveAsync(
+                    workspaceOption,
+                    notebookOption,
+                    token);
+                var resolution = await session.PageTags.ResolveAsync(selector, token);
+                if (!resolution.IsSuccess)
+                {
+                    return PageTargetCommandParser.ToResolutionFailure(
+                        resolution.Failure,
+                        selector);
+                }
+
+                var snapshot = resolution.Value;
+                var mutation = await session.PageTags.MutateAsync(
+                    snapshot.PageId,
+                    snapshot.Revision,
+                    new NotebookPageTagMutationRequest(kind, canonicalLabels),
+                    token);
+                if (!mutation.IsSuccess)
+                {
+                    return NotebookApplicationFailureMapper.ToCliResult(
+                        mutation.Failure);
+                }
+
+                var result = mutation.Value;
+                _output.WriteLine(
+                    $"Page {CliMessage.Quote(result.Snapshot.Name)} " +
+                    $"({result.Snapshot.PageId.Value:D}) tags: " +
+                    $"{(result.Changed ? "changed" : "unchanged")}; " +
+                    $"count={result.Snapshot.Tags.Count.ToString(CultureInfo.InvariantCulture)}.");
                 return CliCommandResult.Success();
             }, cancellationToken);
         }

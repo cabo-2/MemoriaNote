@@ -441,6 +441,102 @@ public sealed class SchemaV2PageRepositoryTests
         }
     }
 
+    /// <summary>Verifies tag-only writes preserve body values and classify conflicts.</summary>
+    [Test]
+    public async Task PageTags_UpdateOnlyTagsAndRechecksReadOnlyState()
+    {
+        using var database = await TestDatabase.CreateAsync("tag-write");
+        var clock = new FixedClock(DateTimeOffset.Parse("2026-10-30T04:30:00Z"));
+        var pages = new SchemaV2PageRepository(clock);
+        var tags = new SchemaV2PageTagRepository(clock);
+        var metadata = new SchemaV2MetadataRepository();
+        var created = await pages.CreateAsync(
+            database.NotebookId,
+            new RepositoryPageCreateRequest("target", "unchanged body", ["active"]),
+            CancellationToken.None);
+        clock.UtcNow = clock.UtcNow.AddMinutes(1);
+
+        var updated = await tags.UpdateTagsAsync(
+            database.NotebookId,
+            created.Page.PageId,
+            expectedRevision: 1,
+            ["active", "project"],
+            CancellationToken.None);
+        var after = await pages.FindByIdAsync(
+            database.NotebookId,
+            created.Page.PageId,
+            CancellationToken.None);
+        var stale = await tags.UpdateTagsAsync(
+            database.NotebookId,
+            created.Page.PageId,
+            expectedRevision: 1,
+            ["active"],
+            CancellationToken.None);
+        await metadata.UpdateAsync(
+            database.NotebookId,
+            new NotebookMetadataChanges(
+                new Dictionary<string, string> { ["ReadOnly"] = "True" }),
+            CancellationToken.None);
+        var readOnly = await tags.UpdateTagsAsync(
+            database.NotebookId,
+            created.Page.PageId,
+            expectedRevision: 2,
+            ["blocked"],
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(updated.Status, Is.EqualTo(RepositoryPageTagWriteStatus.Success));
+            Assert.That(updated.Snapshot!.Revision, Is.EqualTo(2));
+            Assert.That(updated.Snapshot.Tags, Is.EqualTo(new[] { "active", "project" }));
+            Assert.That(after.Name, Is.EqualTo(created.Page.Name));
+            Assert.That(after.Text, Is.EqualTo(created.Page.Text));
+            Assert.That(after.CreateTimeUtc, Is.EqualTo(created.Page.CreateTimeUtc));
+            Assert.That(after.UpdateTimeUtc, Is.EqualTo(clock.UtcNow));
+            Assert.That(after.Tags, Is.EqualTo(new[] { "active", "project" }));
+            Assert.That(await database.ReadTagsAsync(created.Page.PageId),
+                Is.EqualTo(new[] { "active", "project" }));
+            Assert.That(stale.Status,
+                Is.EqualTo(RepositoryPageTagWriteStatus.RevisionConflict));
+            Assert.That(readOnly.Status, Is.EqualTo(RepositoryPageTagWriteStatus.ReadOnly));
+        }
+    }
+
+    /// <summary>Verifies a derived tag index failure rolls back a tag-only write.</summary>
+    [Test]
+    public async Task PageTags_WhenDerivedTableIsMissing_RollsBackTagOnlyWrite()
+    {
+        using var database = await TestDatabase.CreateAsync("tag-write-rollback");
+        var clock = new FixedClock(DateTimeOffset.Parse("2026-10-30T04:45:00Z"));
+        var pages = new SchemaV2PageRepository(clock);
+        var tags = new SchemaV2PageTagRepository(clock);
+        var created = await pages.CreateAsync(
+            database.NotebookId,
+            new RepositoryPageCreateRequest("target", "body", ["active"]),
+            CancellationToken.None);
+        await database.ExecuteAsync("DROP TABLE PageTags;");
+
+        Assert.That(
+            async () => await tags.UpdateTagsAsync(
+                database.NotebookId,
+                created.Page.PageId,
+                expectedRevision: 1,
+                ["changed"],
+                CancellationToken.None),
+            Throws.TypeOf<SqliteException>());
+
+        var after = await pages.FindByIdAsync(
+            database.NotebookId,
+            created.Page.PageId,
+            CancellationToken.None);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(after.Tags, Is.EqualTo(new[] { "active" }));
+            Assert.That(after.Revision, Is.EqualTo(1));
+            Assert.That(after.UpdateTimeUtc, Is.EqualTo(created.Page.UpdateTimeUtc));
+        }
+    }
+
     /// <summary>Verifies invalid values and pre-cancellation are rejected before writes.</summary>
     [Test]
     public async Task Create_RejectsInvalidValuesAndPreCancellation()
