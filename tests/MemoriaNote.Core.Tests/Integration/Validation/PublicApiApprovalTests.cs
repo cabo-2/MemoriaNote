@@ -15,6 +15,7 @@ public sealed class PublicApiApprovalTests
     {
         "INotebookMetadataApplication",
         "INotebookPageApplication",
+        "INotebookPageTagApplication",
         "NotebookApplication",
         "NotebookApplicationSession",
         "NotebookCreateRequest",
@@ -45,7 +46,14 @@ public sealed class PublicApiApprovalTests
         "NotebookPageReplaceRequest",
         "NotebookPageSummary",
         "NotebookPageTagFilter",
-        "NotebookPageTagValidator"
+        "NotebookPageTagMutationKind",
+        "NotebookPageTagMutationRequest",
+        "NotebookPageTagMutationResult",
+        "NotebookPageTagSnapshot",
+        "NotebookPageTagValidator",
+        "NotebookTagCatalogEntry",
+        "NotebookTagCatalogProjection",
+        "NotebookTagCatalogQueryRequest"
     };
 
     /// <summary>Verifies the checked-in text baseline matches every intended public member.</summary>

@@ -81,6 +81,43 @@ namespace MemoriaNote.Cli
                 WriteShortWorkspaceNotebookList(entries);
         }
 
+        public void WriteTagCatalog(
+            IReadOnlyList<NotebookTagCatalogEntry> entries,
+            bool longFormat)
+        {
+            if (entries == null)
+                throw new ArgumentNullException(nameof(entries));
+
+            if (!longFormat)
+            {
+                foreach (var entry in entries)
+                    WriteLine(EscapeCell(entry.Label));
+                return;
+            }
+            if (entries.Count == 0)
+                return;
+
+            var rows = new List<string[]> { new[] { "PAGES", "TAG" } };
+            foreach (var entry in entries)
+            {
+                rows.Add(new[]
+                {
+                    entry.UsageCount?.ToString(CultureInfo.InvariantCulture) ?? "-",
+                    EscapeCell(entry.Label)
+                });
+            }
+            WriteRows(rows);
+        }
+
+        public void WriteTagLabels(IReadOnlyList<string> labels)
+        {
+            if (labels == null)
+                throw new ArgumentNullException(nameof(labels));
+
+            foreach (var label in labels)
+                WriteLine(EscapeCell(label));
+        }
+
         void WriteNamePageList(IReadOnlyList<PageListItem> pages)
         {
             foreach (var page in pages)

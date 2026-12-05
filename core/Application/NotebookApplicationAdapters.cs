@@ -583,6 +583,304 @@ internal sealed class NotebookPageApplicationAdapter : INotebookPageApplication
 
 }
 
+internal sealed class NotebookPageTagApplicationAdapter : INotebookPageTagApplication
+{
+    private readonly NotebookId _notebookId;
+    private readonly INotebookPageTagReader _reader;
+    private readonly INotebookPageTagWriter _writer;
+    private readonly NotebookSessionLifetime _lifetime;
+
+    internal NotebookPageTagApplicationAdapter(
+        NotebookId notebookId,
+        INotebookPageTagReader reader,
+        INotebookPageTagWriter writer,
+        NotebookSessionLifetime lifetime)
+    {
+        _notebookId = notebookId;
+        _reader = reader;
+        _writer = writer;
+        _lifetime = lifetime;
+    }
+
+    public async Task<NotebookOperationResult<NotebookPageTagSnapshot>> ResolveAsync(
+        PageSelector selector,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        _lifetime.ThrowIfDisposed();
+        if (selector.IsName)
+        {
+            return await ReadSnapshotAsync(
+                    () => _reader.FindTagSnapshotByNameAsync(
+                        _notebookId,
+                        selector.Name,
+                        cancellationToken),
+                    "page_tags.read_by_name",
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        var matches = await NotebookOperationExecutor.ExecuteAsync(
+                () => _reader.ListTagSnapshotsByIdPrefixAsync(
+                    _notebookId,
+                    selector.PageIdPrefix,
+                    maximumCount: 2,
+                    cancellationToken),
+                "page_tags.resolve_id_prefix",
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!matches.IsSuccess)
+        {
+            return NotebookOperationResult<NotebookPageTagSnapshot>.Failed(
+                matches.Failure!);
+        }
+        if (matches.Value!.Count == 0)
+        {
+            return NotebookOperationResult<NotebookPageTagSnapshot>.Failed(
+                NotebookFailureFactory.NotFound(
+                    "page.not_found",
+                    "No page matches the Page ID prefix."));
+        }
+        if (matches.Value.Count > 1)
+        {
+            return NotebookOperationResult<NotebookPageTagSnapshot>.Failed(
+                NotebookFailureFactory.Conflict(
+                    "page.ambiguous_id_prefix",
+                    "The Page ID prefix matches more than one page."));
+        }
+
+        return NotebookOperationResult<NotebookPageTagSnapshot>.Succeeded(
+            Map(matches.Value[0]));
+    }
+
+    public async Task<NotebookOperationResult<NotebookPageTagMutationResult>> MutateAsync(
+        PageId pageId,
+        long expectedRevision,
+        NotebookPageTagMutationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pageId);
+        ArgumentNullException.ThrowIfNull(request);
+        _lifetime.ThrowIfDisposed();
+        if (!Enum.IsDefined(request.Kind))
+        {
+            return MutationFailure(NotebookFailureFactory.Validation(
+                "tag.mutation.invalid_kind",
+                "The page-tag mutation kind is not supported."));
+        }
+        if (expectedRevision <= 0)
+        {
+            return MutationFailure(NotebookFailureFactory.Validation(
+                "page.invalid_revision",
+                "The expected page revision must be greater than zero."));
+        }
+
+        var validated = NotebookPageTagValidator.ValidateLabels(request.Labels);
+        if (!validated.IsSuccess)
+            return MutationFailure(validated.Failure!);
+        if ((request.Kind is NotebookPageTagMutationKind.Add or
+                NotebookPageTagMutationKind.Remove) &&
+            validated.Value!.Count == 0)
+        {
+            return MutationFailure(NotebookFailureFactory.Validation(
+                "tag.mutation.empty",
+                "Add and remove operations require at least one tag label."));
+        }
+
+        var state = await NotebookOperationExecutor.ExecuteAsync(
+                () => _reader.ReadTagMutationStateAsync(
+                    _notebookId,
+                    pageId,
+                    cancellationToken),
+                "page_tags.read_mutation_state",
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!state.IsSuccess)
+            return MutationFailure(state.Failure!);
+        if (state.Value!.Snapshot is null)
+        {
+            return MutationFailure(NotebookFailureFactory.NotFound(
+                "page.not_found",
+                "The page does not exist."));
+        }
+        if (state.Value.IsReadOnly)
+        {
+            return MutationFailure(NotebookFailureFactory.Conflict(
+                "notebook.read_only",
+                "The notebook is read-only."));
+        }
+
+        var current = state.Value.Snapshot;
+        if (current.Revision != expectedRevision)
+        {
+            return MutationFailure(NotebookFailureFactory.Conflict(
+                "page.revision_conflict",
+                "The page revision has changed."));
+        }
+
+        var resultTags = ResultTags(current.Tags, request.Kind, validated.Value!);
+        if (current.Tags.SequenceEqual(resultTags, StringComparer.Ordinal))
+        {
+            return NotebookOperationResult<NotebookPageTagMutationResult>.Succeeded(
+                new NotebookPageTagMutationResult(changed: false, Map(current)));
+        }
+
+        var written = await NotebookOperationExecutor.ExecuteAsync(
+                () => _writer.UpdateTagsAsync(
+                    _notebookId,
+                    pageId,
+                    expectedRevision,
+                    resultTags,
+                    cancellationToken),
+                "page_tags.mutate",
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!written.IsSuccess)
+            return MutationFailure(written.Failure!);
+
+        return written.Value!.Status switch
+        {
+            RepositoryPageTagWriteStatus.Success =>
+                NotebookOperationResult<NotebookPageTagMutationResult>.Succeeded(
+                    new NotebookPageTagMutationResult(
+                        changed: true,
+                        Map(written.Value.Snapshot!))),
+            RepositoryPageTagWriteStatus.NotFound => MutationFailure(
+                NotebookFailureFactory.NotFound(
+                    "page.not_found",
+                    "The page does not exist.")),
+            RepositoryPageTagWriteStatus.RevisionConflict => MutationFailure(
+                NotebookFailureFactory.Conflict(
+                    "page.revision_conflict",
+                    "The page revision has changed.")),
+            RepositoryPageTagWriteStatus.ReadOnly => MutationFailure(
+                NotebookFailureFactory.Conflict(
+                    "notebook.read_only",
+                    "The notebook is read-only.")),
+            _ => throw new ArgumentOutOfRangeException(nameof(written))
+        };
+    }
+
+    public async Task<NotebookOperationResult<IReadOnlyList<NotebookTagCatalogEntry>>>
+        QueryCatalogAsync(
+            NotebookTagCatalogQueryRequest request,
+            CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        _lifetime.ThrowIfDisposed();
+        if (!Enum.IsDefined(request.Projection))
+        {
+            return CatalogFailure(NotebookFailureFactory.Validation(
+                "tag.catalog.invalid_projection",
+                "The tag catalog projection is not supported."));
+        }
+        if (request.Limit <= 0)
+        {
+            return CatalogFailure(NotebookFailureFactory.Validation(
+                "tag.catalog.invalid_limit",
+                "A tag catalog limit must be greater than zero."));
+        }
+
+        MemoriaNoteGlob? pattern = null;
+        if (request.Pattern is not null)
+        {
+            var validated = NotebookPageTagValidator.ValidatePattern(request.Pattern);
+            if (!validated.IsSuccess)
+                return CatalogFailure(validated.Failure!);
+            if (!MemoriaNoteGlobParser.TryParse(request.Pattern, out pattern, out _))
+                throw new InvalidOperationException("Validated tag pattern did not parse.");
+        }
+
+        var result = await NotebookOperationExecutor.ExecuteAsync(
+                () => _reader.QueryTagCatalogAsync(
+                    _notebookId,
+                    new RepositoryTagCatalogQuery(
+                        pattern,
+                        request.Projection switch
+                        {
+                            NotebookTagCatalogProjection.Label =>
+                                RepositoryTagCatalogProjection.Label,
+                            NotebookTagCatalogProjection.LabelWithUsageCount =>
+                                RepositoryTagCatalogProjection.LabelWithUsageCount,
+                            _ => throw new ArgumentOutOfRangeException(nameof(request))
+                        },
+                        request.Limit),
+                    cancellationToken),
+                "tag.catalog.query",
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!result.IsSuccess)
+            return CatalogFailure(result.Failure!);
+
+        return NotebookOperationResult<IReadOnlyList<NotebookTagCatalogEntry>>.Succeeded(
+            result.Value!
+                .Select(entry => new NotebookTagCatalogEntry(
+                    entry.Label,
+                    entry.UsageCount))
+                .ToArray());
+    }
+
+    private async Task<NotebookOperationResult<NotebookPageTagSnapshot>>
+        ReadSnapshotAsync(
+            Func<Task<RepositoryPageTagSnapshot?>> readAsync,
+            string operationCode,
+            CancellationToken cancellationToken)
+    {
+        var result = await NotebookOperationExecutor.ExecuteAsync(
+                readAsync,
+                operationCode,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!result.IsSuccess)
+        {
+            return NotebookOperationResult<NotebookPageTagSnapshot>.Failed(
+                result.Failure!);
+        }
+        return result.Value is null
+            ? NotebookOperationResult<NotebookPageTagSnapshot>.Failed(
+                NotebookFailureFactory.NotFound(
+                    "page.not_found",
+                    "The page does not exist."))
+            : NotebookOperationResult<NotebookPageTagSnapshot>.Succeeded(
+                Map(result.Value));
+    }
+
+    private static IReadOnlyList<string> ResultTags(
+        IReadOnlyList<string> current,
+        NotebookPageTagMutationKind kind,
+        IReadOnlyList<string> input)
+    {
+        IEnumerable<string> result = kind switch
+        {
+            NotebookPageTagMutationKind.Add => current.Concat(input),
+            NotebookPageTagMutationKind.Remove => current.Where(
+                tag => !input.Contains(tag, StringComparer.Ordinal)),
+            NotebookPageTagMutationKind.Replace => input,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+        var canonical = NotebookPageTagValidator.ValidateLabels(result.ToArray());
+        if (!canonical.IsSuccess)
+            throw new InvalidOperationException("A validated tag mutation became invalid.");
+        return canonical.Value!;
+    }
+
+    private static NotebookPageTagSnapshot Map(RepositoryPageTagSnapshot snapshot) =>
+        new(
+            snapshot.NotebookId,
+            snapshot.PageId,
+            snapshot.Name,
+            snapshot.Revision,
+            snapshot.Tags);
+
+    private static NotebookOperationResult<NotebookPageTagMutationResult>
+        MutationFailure(NotebookFailure failure) =>
+        NotebookOperationResult<NotebookPageTagMutationResult>.Failed(failure);
+
+    private static NotebookOperationResult<IReadOnlyList<NotebookTagCatalogEntry>>
+        CatalogFailure(NotebookFailure failure) =>
+        NotebookOperationResult<IReadOnlyList<NotebookTagCatalogEntry>>.Failed(failure);
+}
+
 internal static class NotebookOperationExecutor
 {
     internal static async Task<NotebookOperationResult<T>> ExecuteAsync<T>(

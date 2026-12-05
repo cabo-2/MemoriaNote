@@ -13,12 +13,14 @@ internal sealed class SchemaV2RepositoryProvider : IWritableNotebookRepositoryPr
 
     private readonly SchemaV2MetadataRepository _metadataRepository = new();
     private readonly SchemaV2PageRepository _pageRepository;
+    private readonly SchemaV2PageTagRepository _pageTagRepository;
     private readonly SchemaV2BodySearchRepository _bodySearchRepository = new();
 
     internal SchemaV2RepositoryProvider(IClock clock)
     {
         _pageRepository = new SchemaV2PageRepository(
             clock ?? throw new ArgumentNullException(nameof(clock)));
+        _pageTagRepository = new SchemaV2PageTagRepository(clock);
     }
 
     public NotebookRepositoryDescriptor Descriptor => SchemaDescriptor;
@@ -31,5 +33,9 @@ internal sealed class SchemaV2RepositoryProvider : IWritableNotebookRepositoryPr
 
     public INotebookBodySearchReader BodySearchReader => _bodySearchRepository;
 
+    public INotebookPageTagReader PageTagReader => _pageTagRepository;
+
     public INotebookPageWriter PageWriter => _pageRepository;
+
+    public INotebookPageTagWriter PageTagWriter => _pageTagRepository;
 }

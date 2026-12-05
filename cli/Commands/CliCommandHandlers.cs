@@ -27,6 +27,7 @@ namespace MemoriaNote.Cli
             UserConfigEditorUnsetCommandHandler userConfigEditorUnset,
             ListCommandHandler list,
             FindCommandHandler find,
+            TagsCommandHandler tags,
             CatCommandHandler cat,
             RenamePageCommandHandler renamePage,
             DeletePageCommandHandler deletePage)
@@ -71,6 +72,7 @@ namespace MemoriaNote.Cli
                 throw new ArgumentNullException(nameof(userConfigEditorUnset));
             List = list ?? throw new ArgumentNullException(nameof(list));
             Find = find ?? throw new ArgumentNullException(nameof(find));
+            Tags = tags ?? throw new ArgumentNullException(nameof(tags));
             Cat = cat ?? throw new ArgumentNullException(nameof(cat));
             RenamePage = renamePage ??
                 throw new ArgumentNullException(nameof(renamePage));
@@ -121,6 +123,8 @@ namespace MemoriaNote.Cli
         internal ListCommandHandler List { get; }
 
         internal FindCommandHandler Find { get; }
+
+        internal TagsCommandHandler Tags { get; }
 
         internal CatCommandHandler Cat { get; }
 

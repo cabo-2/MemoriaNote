@@ -231,6 +231,10 @@ namespace MemoriaNote.Cli
                     executor,
                     notebookTargetResolver,
                     output),
+                new TagsCommandHandler(
+                    executor,
+                    notebookTargetResolver,
+                    output),
                 new CatCommandHandler(
                     executor,
                     notebookTargetResolver,

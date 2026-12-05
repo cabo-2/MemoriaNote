@@ -81,6 +81,10 @@ namespace MemoriaNote.Cli
                 getHandlers,
                 rootWorkspace,
                 metadata));
+            root.Subcommands.Add(CreateTagsCommand(
+                getHandlers,
+                rootWorkspace,
+                metadata));
             root.Subcommands.Add(CreateCatCommand(
                 getHandlers,
                 rootWorkspace,
@@ -1082,6 +1086,229 @@ namespace MemoriaNote.Cli
                     result.GetValue(name),
                     result.GetValue(tags),
                     result.GetValue(untagged),
+                    cancellationToken));
+            return command;
+        }
+
+        static Command CreateTagsCommand(
+            Func<CliCommandHandlers> getHandlers,
+            Option<string> rootWorkspace,
+            CliCommandMetadata metadata)
+        {
+            var command = Command(
+                "tags",
+                "List and update page tags",
+                metadata);
+            var workspace = WorkspaceOption(metadata, recursive: true);
+            command.Options.Add(workspace);
+            SetHelpAction(command, metadata);
+            command.Subcommands.Add(CreateTagsListCommand(
+                getHandlers,
+                rootWorkspace,
+                workspace,
+                metadata));
+            command.Subcommands.Add(CreateTagsShowCommand(
+                getHandlers,
+                rootWorkspace,
+                workspace,
+                metadata));
+            command.Subcommands.Add(CreateTagsMutationCommand(
+                "add",
+                "Add literal tags to one page",
+                NotebookPageTagMutationKind.Add,
+                getHandlers,
+                rootWorkspace,
+                workspace,
+                metadata));
+            command.Subcommands.Add(CreateTagsMutationCommand(
+                "remove",
+                "Remove literal tags from one page",
+                NotebookPageTagMutationKind.Remove,
+                getHandlers,
+                rootWorkspace,
+                workspace,
+                metadata));
+            command.Subcommands.Add(CreateTagsMutationCommand(
+                "replace",
+                "Replace all tags of one page",
+                NotebookPageTagMutationKind.Replace,
+                getHandlers,
+                rootWorkspace,
+                workspace,
+                metadata));
+            command.Subcommands.Add(CreateTagsClearCommand(
+                getHandlers,
+                rootWorkspace,
+                workspace,
+                metadata));
+            return command;
+        }
+
+        static Command CreateTagsListCommand(
+            Func<CliCommandHandlers> getHandlers,
+            Option<string> rootWorkspace,
+            Option<string> workspace,
+            CliCommandMetadata metadata)
+        {
+            var command = Command(
+                "list",
+                "List distinct tags currently used by pages",
+                metadata);
+            var pattern = StringArgument(
+                "tag-pattern",
+                "Optional MemoriaNote glob matched against complete tag labels",
+                ArgumentArity.ZeroOrOne);
+            var @long = BoolOption(
+                "--long",
+                "Show the distinct page usage count for each tag",
+                "-l");
+            var limit = NullableIntOption(
+                "--limit",
+                "positive-count",
+                "Limit the number of tags after filtering and sorting");
+            var notebook = NotebookOption();
+            command.Arguments.Add(pattern);
+            command.Options.Add(@long);
+            command.Options.Add(limit);
+            command.Options.Add(notebook);
+            metadata.SetUsage(
+                command,
+                "Usage: mn tags list [options] [<tag-pattern>]");
+            command.Validators.Add(result =>
+            {
+                var patternValue = result.GetValue(pattern);
+                if (patternValue != null)
+                {
+                    var validated = NotebookPageTagValidator.ValidatePattern(patternValue);
+                    if (!validated.IsSuccess)
+                        result.AddError(validated.Failure.Message);
+                }
+                if (result.GetValue(limit) <= 0)
+                    result.AddError("Tag limit must be greater than zero.");
+            });
+            command.SetAction((result, cancellationToken) =>
+                getHandlers().Tags.ListAsync(
+                    Workspace(result, workspace, rootWorkspace),
+                    result.GetValue(notebook),
+                    result.GetValue(pattern),
+                    result.GetValue(@long),
+                    result.GetValue(limit),
+                    cancellationToken));
+            return command;
+        }
+
+        static Command CreateTagsShowCommand(
+            Func<CliCommandHandlers> getHandlers,
+            Option<string> rootWorkspace,
+            Option<string> workspace,
+            CliCommandMetadata metadata)
+        {
+            var command = Command(
+                "show",
+                "Show the canonical tags of one page",
+                metadata);
+            var pageName = PageNameArgument();
+            var pageId = PageIdOption();
+            var notebook = NotebookOption();
+            command.Arguments.Add(pageName);
+            command.Options.Add(pageId);
+            command.Options.Add(notebook);
+            metadata.SetUsage(
+                command,
+                "Usage: mn tags show [options] " +
+                "(<page-name> | --id <uuid-or-prefix>)");
+            AddPageTargetValidator(command, pageName, pageId);
+            command.SetAction((result, cancellationToken) =>
+                getHandlers().Tags.ShowAsync(
+                    Workspace(result, workspace, rootWorkspace),
+                    result.GetValue(notebook),
+                    result.GetValue(pageName),
+                    result.GetValue(pageId),
+                    cancellationToken));
+            return command;
+        }
+
+        static Command CreateTagsMutationCommand(
+            string name,
+            string description,
+            NotebookPageTagMutationKind kind,
+            Func<CliCommandHandlers> getHandlers,
+            Option<string> rootWorkspace,
+            Option<string> workspace,
+            CliCommandMetadata metadata)
+        {
+            var command = Command(name, description, metadata);
+            var pageName = PageNameArgument();
+            var tags = StringArrayOption(
+                "--tag",
+                "label",
+                "Use a literal tag label; may be repeated");
+            var pageId = PageIdOption();
+            var notebook = NotebookOption();
+            command.Arguments.Add(pageName);
+            command.Options.Add(tags);
+            command.Options.Add(pageId);
+            command.Options.Add(notebook);
+            metadata.SetUsage(
+                command,
+                $"Usage: mn tags {name} [options] --tag <label>... " +
+                "(<page-name> | --id <uuid-or-prefix>)");
+            AddPageTargetValidator(command, pageName, pageId);
+            command.Validators.Add(result =>
+            {
+                var values = result.GetValue(tags);
+                if (values == null || values.Length == 0)
+                {
+                    result.AddError("Specify at least one --tag <label> option.");
+                    return;
+                }
+                if (!PageTagCommandParser.TryValidateLabels(
+                    values,
+                    out _,
+                    out var failure))
+                {
+                    result.AddError(failure.Message);
+                }
+            });
+            command.SetAction((result, cancellationToken) =>
+                getHandlers().Tags.MutateAsync(
+                    Workspace(result, workspace, rootWorkspace),
+                    result.GetValue(notebook),
+                    result.GetValue(pageName),
+                    result.GetValue(pageId),
+                    kind,
+                    result.GetValue(tags),
+                    cancellationToken));
+            return command;
+        }
+
+        static Command CreateTagsClearCommand(
+            Func<CliCommandHandlers> getHandlers,
+            Option<string> rootWorkspace,
+            Option<string> workspace,
+            CliCommandMetadata metadata)
+        {
+            var command = Command(
+                "clear",
+                "Remove all tags from one page",
+                metadata);
+            var pageName = PageNameArgument();
+            var pageId = PageIdOption();
+            var notebook = NotebookOption();
+            command.Arguments.Add(pageName);
+            command.Options.Add(pageId);
+            command.Options.Add(notebook);
+            metadata.SetUsage(
+                command,
+                "Usage: mn tags clear [options] " +
+                "(<page-name> | --id <uuid-or-prefix>)");
+            AddPageTargetValidator(command, pageName, pageId);
+            command.SetAction((result, cancellationToken) =>
+                getHandlers().Tags.ClearAsync(
+                    Workspace(result, workspace, rootWorkspace),
+                    result.GetValue(notebook),
+                    result.GetValue(pageName),
+                    result.GetValue(pageId),
                     cancellationToken));
             return command;
         }

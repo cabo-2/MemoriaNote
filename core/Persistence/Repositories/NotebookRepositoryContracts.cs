@@ -39,6 +39,8 @@ internal interface INotebookRepositoryProvider
     INotebookPageReader PageReader { get; }
 
     INotebookBodySearchReader BodySearchReader { get; }
+
+    INotebookPageTagReader PageTagReader { get; }
 }
 
 /// <summary>Supplies read and write ports for one operational notebook format.</summary>
@@ -47,6 +49,8 @@ internal interface IWritableNotebookRepositoryProvider : INotebookRepositoryProv
     INotebookMetadataWriter MetadataWriter { get; }
 
     INotebookPageWriter PageWriter { get; }
+
+    INotebookPageTagWriter PageTagWriter { get; }
 }
 
 /// <summary>Reads complete metadata snapshots without interpreting unknown keys.</summary>
@@ -114,6 +118,36 @@ internal interface INotebookPageQueryCursor : IAsyncDisposable
         CancellationToken cancellationToken);
 }
 
+/// <summary>Reads body-free page-tag snapshots and the distinct tag catalog.</summary>
+internal interface INotebookPageTagReader
+{
+    Task<RepositoryPageTagSnapshot> FindTagSnapshotByIdAsync(
+        NotebookId notebookId,
+        PageId pageId,
+        CancellationToken cancellationToken);
+
+    Task<RepositoryPageTagSnapshot> FindTagSnapshotByNameAsync(
+        NotebookId notebookId,
+        string name,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<RepositoryPageTagSnapshot>> ListTagSnapshotsByIdPrefixAsync(
+        NotebookId notebookId,
+        string normalizedPageIdPrefix,
+        int maximumCount,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<RepositoryTagCatalogEntry>> QueryTagCatalogAsync(
+        NotebookId notebookId,
+        RepositoryTagCatalogQuery query,
+        CancellationToken cancellationToken);
+
+    Task<RepositoryPageTagMutationState> ReadTagMutationStateAsync(
+        NotebookId notebookId,
+        PageId pageId,
+        CancellationToken cancellationToken);
+}
+
 /// <summary>Searches authoritative page bodies without exposing provider syntax.</summary>
 internal interface INotebookBodySearchReader
 {
@@ -150,5 +184,16 @@ internal interface INotebookPageWriter
         NotebookId notebookId,
         PageId pageId,
         long expectedRevision,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>Updates only the authoritative tag collection of one page.</summary>
+internal interface INotebookPageTagWriter
+{
+    Task<RepositoryPageTagWriteResult> UpdateTagsAsync(
+        NotebookId notebookId,
+        PageId pageId,
+        long expectedRevision,
+        IReadOnlyList<string> tags,
         CancellationToken cancellationToken);
 }

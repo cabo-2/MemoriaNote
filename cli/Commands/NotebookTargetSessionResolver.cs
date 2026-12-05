@@ -37,6 +37,8 @@ namespace MemoriaNote.Cli
 
         internal INotebookPageApplication Pages => _application.Pages;
 
+        internal INotebookPageTagApplication PageTags => _application.PageTags;
+
         public ValueTask DisposeAsync() => _application.DisposeAsync();
     }
 

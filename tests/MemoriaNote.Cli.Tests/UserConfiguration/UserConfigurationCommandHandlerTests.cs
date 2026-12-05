@@ -670,5 +670,17 @@ public sealed class UserConfigurationCommandHandlerTests
         {
             throw new AssertionException("User configuration handlers must not write notebooks.");
         }
+
+        public void WriteTagCatalog(
+            IReadOnlyList<NotebookTagCatalogEntry> entries,
+            bool longFormat)
+        {
+            throw new AssertionException("User configuration handlers must not write tags.");
+        }
+
+        public void WriteTagLabels(IReadOnlyList<string> labels)
+        {
+            throw new AssertionException("User configuration handlers must not write tags.");
+        }
     }
 }
