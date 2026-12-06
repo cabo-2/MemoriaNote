@@ -22,12 +22,20 @@ public sealed class ZshCompletionGeneratorTests
             Assert.That(script, Does.Contain("_mn_notebooks_import()"));
             Assert.That(script, Does.Contain("_mn_notebooks_check()"));
             Assert.That(script, Does.Contain("_mn_notebooks_repair()"));
+            Assert.That(script, Does.Contain("_mn_put()"));
+            Assert.That(script, Does.Contain("_mn_get()"));
             Assert.That(
                 script,
                 Does.Contain("'(--workspace)--workspace[Use this directory as " +
                     "the workspace for this invocation]:directory:_directories'"));
             Assert.That(script, Does.Contain("'1:archive:_files'"));
             Assert.That(script, Does.Contain("'1:source:_files'"));
+            Assert.That(
+                GetFunction(script, "_mn_put"),
+                Does.Contain("'1:file:_files'"));
+            Assert.That(
+                GetFunction(script, "_mn_get"),
+                Does.Contain("'2:file:_files'"));
             Assert.That(
                 script,
                 Does.Contain("'(--output)--output[New repaired schema v2 notebook " +

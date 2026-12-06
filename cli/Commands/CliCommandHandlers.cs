@@ -19,6 +19,8 @@ namespace MemoriaNote.Cli
             NotebookMetadataCommandHandler notebookMetadata,
             EditCommandHandler edit,
             NewCommandHandler createPage,
+            PutCommandHandler put,
+            GetCommandHandler get,
             UserConfigPathCommandHandler userConfigPath,
             UserConfigShowCommandHandler userConfigShow,
             UserConfigValidateCommandHandler userConfigValidate,
@@ -58,6 +60,8 @@ namespace MemoriaNote.Cli
             Edit = edit ?? throw new ArgumentNullException(nameof(edit));
             CreatePage = createPage ??
                 throw new ArgumentNullException(nameof(createPage));
+            Put = put ?? throw new ArgumentNullException(nameof(put));
+            Get = get ?? throw new ArgumentNullException(nameof(get));
             UserConfigPath = userConfigPath ??
                 throw new ArgumentNullException(nameof(userConfigPath));
             UserConfigShow = userConfigShow ??
@@ -107,6 +111,10 @@ namespace MemoriaNote.Cli
         internal EditCommandHandler Edit { get; }
 
         internal NewCommandHandler CreatePage { get; }
+
+        internal PutCommandHandler Put { get; }
+
+        internal GetCommandHandler Get { get; }
 
         internal UserConfigPathCommandHandler UserConfigPath { get; }
 

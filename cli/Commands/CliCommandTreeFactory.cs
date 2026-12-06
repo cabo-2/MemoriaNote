@@ -71,6 +71,14 @@ namespace MemoriaNote.Cli
                 getHandlers,
                 rootWorkspace,
                 metadata));
+            root.Subcommands.Add(CreatePutCommand(
+                getHandlers,
+                rootWorkspace,
+                metadata));
+            root.Subcommands.Add(CreateGetCommand(
+                getHandlers,
+                rootWorkspace,
+                metadata));
             root.Subcommands.Add(CreateConfigCommand(getHandlers, metadata));
             root.Subcommands.Add(CreateCompletionCommand(root, metadata));
             root.Subcommands.Add(CreateListCommand(
@@ -804,6 +812,103 @@ namespace MemoriaNote.Cli
                     result.GetValue(editor),
                     result.GetValue(editorArguments),
                     result.GetValue(tags),
+                    cancellationToken));
+            return command;
+        }
+
+        static Command CreatePutCommand(
+            Func<CliCommandHandlers> getHandlers,
+            Option<string> rootWorkspace,
+            CliCommandMetadata metadata)
+        {
+            var command = Command(
+                "put",
+                "Create one page from a strict-UTF-8 text file",
+                metadata);
+            metadata.SetUsage(command, "Usage: mn put <file> [options]");
+            var file = StringArgument(
+                "file",
+                "Existing regular strict-UTF-8 text file",
+                ArgumentArity.ZeroOrOne);
+            var name = StringOption(
+                "--name",
+                "page-name",
+                "Use this exact page name instead of the input leaf name");
+            var tags = TagLabelOption();
+            var notebook = NotebookOption();
+            command.Arguments.Add(file);
+            command.Options.Add(name);
+            command.Options.Add(tags);
+            command.Options.Add(notebook);
+            metadata.SetCompletion(
+                file,
+                new CliCompletionHint(CliCompletionKind.File));
+            var workspace = AddWorkspace(command, metadata);
+            command.Validators.Add(result =>
+            {
+                if (result.GetValue(file) == null)
+                    result.AddError("An input file is required.");
+            });
+            command.SetAction((result, cancellationToken) =>
+                getHandlers().Put.ExecuteAsync(
+                    Workspace(result, workspace, rootWorkspace),
+                    result.GetValue(notebook),
+                    result.GetValue(file),
+                    result.GetValue(name),
+                    result.GetValue(tags),
+                    cancellationToken));
+            return command;
+        }
+
+        static Command CreateGetCommand(
+            Func<CliCommandHandlers> getHandlers,
+            Option<string> rootWorkspace,
+            CliCommandMetadata metadata)
+        {
+            var command = Command(
+                "get",
+                "Publish one page body as a new UTF-8 text file",
+                metadata);
+            metadata.SetUsage(
+                command,
+                "Usage: mn get [--tag <tag-pattern>]... [--untagged] " +
+                "<page-name> <file> [options]");
+            var pageName = StringArgument(
+                "page-name",
+                "Exact page name",
+                ArgumentArity.ZeroOrOne);
+            var file = StringArgument(
+                "file",
+                "New output file",
+                ArgumentArity.ZeroOrOne);
+            var tags = TagPatternOption();
+            var untagged = UntaggedOption();
+            var notebook = NotebookOption();
+            command.Arguments.Add(pageName);
+            command.Arguments.Add(file);
+            command.Options.Add(tags);
+            command.Options.Add(untagged);
+            command.Options.Add(notebook);
+            metadata.SetCompletion(
+                file,
+                new CliCompletionHint(CliCompletionKind.File));
+            var workspace = AddWorkspace(command, metadata);
+            command.Validators.Add(result =>
+            {
+                if (result.GetValue(pageName) == null)
+                    result.AddError("A page name is required.");
+                if (result.GetValue(file) == null)
+                    result.AddError("An output file is required.");
+            });
+            AddTagFilterValidator(command, tags, untagged);
+            command.SetAction((result, cancellationToken) =>
+                getHandlers().Get.ExecuteAsync(
+                    Workspace(result, workspace, rootWorkspace),
+                    result.GetValue(notebook),
+                    result.GetValue(pageName),
+                    result.GetValue(file),
+                    result.GetValue(tags),
+                    result.GetValue(untagged),
                     cancellationToken));
             return command;
         }

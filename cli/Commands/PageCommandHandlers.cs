@@ -1,6 +1,9 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
@@ -127,11 +130,35 @@ namespace MemoriaNote.Cli
                     CliErrorKind.Validation,
                     "A page name cannot start or end with whitespace.");
             }
-            if (name.Any(char.IsControl))
+            var scalarCount = 0;
+            var remaining = name.AsSpan();
+            while (!remaining.IsEmpty)
+            {
+                var status = Rune.DecodeFromUtf16(
+                    remaining,
+                    out var rune,
+                    out var consumed);
+                if (status != OperationStatus.Done)
+                {
+                    return CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "A page name must contain valid Unicode scalar values.");
+                }
+                if (Rune.GetUnicodeCategory(rune) == UnicodeCategory.Control)
+                {
+                    return CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "A page name cannot contain control characters.");
+                }
+
+                scalarCount++;
+                remaining = remaining[consumed..];
+            }
+            if (scalarCount > 255)
             {
                 return CliCommandResult.Failure(
                     CliErrorKind.Validation,
-                    "A page name cannot contain control characters.");
+                    "A page name must contain at most 255 Unicode scalars.");
             }
 
             return null;

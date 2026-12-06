@@ -71,6 +71,8 @@ public sealed class CliParserIntegrationTests
     [TestCase("notebooks export", "export directory")]
     [TestCase("edit", "exactly one of <page-name> or --id")]
     [TestCase("new", "A page name is required")]
+    [TestCase("put", "An input file is required")]
+    [TestCase("get", "A page name is required")]
     [TestCase("cat", "exactly one of <page-name> or --id")]
     [TestCase("rename", "either <page-name> <new-name> or --id")]
     [TestCase("delete --force", "exactly one of <page-name> or --id")]
