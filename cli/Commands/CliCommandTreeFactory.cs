@@ -608,15 +608,19 @@ namespace MemoriaNote.Cli
                 metadata);
             var directory = StringArgument(
                 "directory",
-                "New destination directory for flat lowercase .txt files",
+                "New destination directory for flat UTF-8 text files",
                 ArgumentArity.ZeroOrOne);
             var notebook = NotebookOption();
+            var appendTextExtension = BoolOption(
+                "--append-txt",
+                "Append .txt after every encoded complete page name");
             var conflict = StringOption(
                 "--name-conflict",
                 "policy",
                 "Output-name policy: fail (default) or id-suffix");
             command.Arguments.Add(directory);
             command.Options.Add(notebook);
+            command.Options.Add(appendTextExtension);
             command.Options.Add(conflict);
             metadata.SetCompletion(
                 directory,
@@ -646,6 +650,7 @@ namespace MemoriaNote.Cli
                     Workspace(result, workspace, rootWorkspace),
                     result.GetValue(notebook),
                     result.GetValue(directory),
+                    result.GetValue(appendTextExtension),
                     result.GetValue(conflict),
                     cancellationToken));
             return command;

@@ -47,6 +47,10 @@ public sealed class ZshCompletionGeneratorTests
                 GetFunction(script, "_mn_notebooks_import"),
                 Does.Contain("*--extension[Select this literal file suffix; " +
                     "may be repeated]:extension:"));
+            Assert.That(
+                GetFunction(script, "_mn_notebooks_export"),
+                Does.Contain("--append-txt[Append .txt after every encoded " +
+                    "complete page name]"));
             Assert.That(script, Does.Contain(":value:(true false)'"));
             Assert.That(
                 script,

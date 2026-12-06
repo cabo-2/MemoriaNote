@@ -25,9 +25,165 @@ public sealed class NotebookExportIntegrationTests
             Assert.That(result.StandardOutput, Does.Contain("Usage: mn notebooks export"));
             Assert.That(result.StandardOutput, Does.Contain("<directory>"));
             Assert.That(result.StandardOutput, Does.Contain("--notebook <notebook>"));
+            Assert.That(result.StandardOutput, Does.Contain("--append-txt"));
             Assert.That(result.StandardOutput, Does.Contain("--name-conflict <policy>"));
             Assert.That(result.StandardOutput, Does.Contain("UTF-8"));
             Assert.That(result.StandardError, Is.Empty);
+        }
+    }
+
+    /// <summary>Verifies default export preserves portable suffixes and encodes only their stems.</summary>
+    [Test]
+    public async Task Export_DefaultMode_PreservesPortableExtensions()
+    {
+        using var harness = new CliInProcessHarness();
+        var notebookPath = await CreateAndSelectNotebookAsync(harness, "extensions");
+        var repository = CreatePageRepository();
+        await repository.CreatePageAsync(
+            notebookPath, "README.md", "markdown", null, CancellationToken.None);
+        await repository.CreatePageAsync(
+            notebookPath, "A/B.md", "encoded", null, CancellationToken.None);
+        await repository.CreatePageAsync(
+            notebookPath, ".gitignore", "hidden", null, CancellationToken.None);
+        await repository.CreatePageAsync(
+            notebookPath, "memo", "fallback", null, CancellationToken.None);
+        var destination = Path.Combine(harness.TemporaryDirectory, "extension-export");
+
+        var result = await harness.RunAsync("notebooks", "export", destination);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(
+                await File.ReadAllTextAsync(Path.Combine(destination, "README.md")),
+                Is.EqualTo("markdown"));
+            Assert.That(
+                await File.ReadAllTextAsync(
+                    Path.Combine(destination, "A%2FB~mn~2~.md")),
+                Is.EqualTo("encoded"));
+            Assert.That(
+                await File.ReadAllTextAsync(Path.Combine(destination, ".gitignore")),
+                Is.EqualTo("hidden"));
+            Assert.That(
+                await File.ReadAllTextAsync(Path.Combine(destination, "memo.txt")),
+                Is.EqualTo("fallback"));
+        }
+    }
+
+    /// <summary>Verifies append mode reproduces the v0.5 complete-component mapping.</summary>
+    [Test]
+    public async Task Export_AppendTextExtension_ProducesV05CompatibleNames()
+    {
+        using var harness = new CliInProcessHarness();
+        var notebookPath = await CreateAndSelectNotebookAsync(harness, "compatibility");
+        var repository = CreatePageRepository();
+        await repository.CreatePageAsync(
+            notebookPath, "memo", "plain", null, CancellationToken.None);
+        await repository.CreatePageAsync(
+            notebookPath, "memo.txt", "named text", null, CancellationToken.None);
+        await repository.CreatePageAsync(
+            notebookPath, "A/B.md", "encoded", null, CancellationToken.None);
+        var destination = Path.Combine(harness.TemporaryDirectory, "compatibility-export");
+
+        var result = await harness.RunAsync(
+            "notebooks",
+            "export",
+            destination,
+            "--append-txt");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(
+                await File.ReadAllTextAsync(Path.Combine(destination, "memo.txt")),
+                Is.EqualTo("plain"));
+            Assert.That(
+                await File.ReadAllTextAsync(Path.Combine(destination, "memo.txt.txt")),
+                Is.EqualTo("named text"));
+            Assert.That(
+                await File.ReadAllTextAsync(
+                    Path.Combine(destination, "A%2FB.md~mn~2~.txt")),
+                Is.EqualTo("encoded"));
+        }
+    }
+
+    /// <summary>Verifies extensionless and text-suffixed names collide or receive Page ID suffixes.</summary>
+    [Test]
+    public async Task Export_DefaultTextFallbackCollision_AppliesSelectedPolicy()
+    {
+        using var harness = new CliInProcessHarness();
+        var notebookPath = await CreateAndSelectNotebookAsync(harness, "text-collision");
+        var repository = CreatePageRepository();
+        var plain = await repository.CreatePageAsync(
+            notebookPath, "memo", "plain", null, CancellationToken.None);
+        var suffixed = await repository.CreatePageAsync(
+            notebookPath, "memo.txt", "suffixed", null, CancellationToken.None);
+        var failedDestination = Path.Combine(
+            harness.TemporaryDirectory,
+            "text-collision-failed");
+        var suffixedDestination = Path.Combine(
+            harness.TemporaryDirectory,
+            "text-collision-suffixed");
+
+        var failed = await harness.RunAsync(
+            "notebooks",
+            "export",
+            failedDestination);
+        var succeeded = await harness.RunAsync(
+            "notebooks",
+            "export",
+            suffixedDestination,
+            "--name-conflict",
+            "id-suffix");
+
+        var plainName = "memo~id~" +
+            plain.Guid.ToString("D").ToLowerInvariant() + ".txt";
+        var suffixedName = "memo~id~" +
+            suffixed.Guid.ToString("D").ToLowerInvariant() + ".txt";
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failed.ExitCode, Is.EqualTo((int)CliExitCode.Conflict));
+            Assert.That(failed.StandardOutput, Is.Empty);
+            Assert.That(Directory.Exists(failedDestination), Is.False);
+            Assert.That(succeeded.ExitCode, Is.Zero, succeeded.StandardError);
+            Assert.That(
+                await File.ReadAllTextAsync(
+                    Path.Combine(suffixedDestination, plainName)),
+                Is.EqualTo("plain"));
+            Assert.That(
+                await File.ReadAllTextAsync(
+                    Path.Combine(suffixedDestination, suffixedName)),
+                Is.EqualTo("suffixed"));
+        }
+    }
+
+    /// <summary>Verifies Page ID suffixes cannot exceed the portable byte limit.</summary>
+    [Test]
+    public async Task Export_IdSuffixExceedsPortableLimit_RejectsCompletePublication()
+    {
+        using var harness = new CliInProcessHarness();
+        var notebookPath = await CreateAndSelectNotebookAsync(harness, "long-collision");
+        var repository = CreatePageRepository();
+        var stem = new string('a', 251);
+        await repository.CreatePageAsync(
+            notebookPath, stem, "plain", null, CancellationToken.None);
+        await repository.CreatePageAsync(
+            notebookPath, stem + ".txt", "suffixed", null, CancellationToken.None);
+        var destination = Path.Combine(harness.TemporaryDirectory, "long-export");
+
+        var result = await harness.RunAsync(
+            "notebooks",
+            "export",
+            destination,
+            "--name-conflict",
+            "id-suffix");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.Conflict));
+            Assert.That(result.StandardOutput, Is.Empty);
+            Assert.That(result.StandardError, Does.Contain("unique, safe file paths"));
+            Assert.That(Directory.Exists(destination), Is.False);
         }
     }
 

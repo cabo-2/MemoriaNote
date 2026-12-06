@@ -22,7 +22,7 @@ namespace MemoriaNote.Transfer
             throwOnInvalidBytes: true);
 
         readonly INotebookTransferRepository _transferRepository;
-        readonly PageFileNameCodec _fileNameCodec;
+        readonly TextTransferFileNameProjection _fileNameProjection;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TextPageExporter"/> class.
@@ -44,8 +44,8 @@ namespace MemoriaNote.Transfer
         {
             _transferRepository = transferRepository ??
                 throw new ArgumentNullException(nameof(transferRepository));
-            _fileNameCodec = fileNameCodec ??
-                throw new ArgumentNullException(nameof(fileNameCodec));
+            _fileNameProjection = new TextTransferFileNameProjection(
+                fileNameCodec ?? throw new ArgumentNullException(nameof(fileNameCodec)));
         }
 
         /// <summary>
@@ -86,6 +86,7 @@ namespace MemoriaNote.Transfer
                         pages,
                         temporaryDirectory,
                         request.NameConflictPolicy,
+                        request.NameMode,
                         token)
                     .ConfigureAwait(false);
                 if (plan == null)
@@ -148,12 +149,13 @@ namespace MemoriaNote.Transfer
             IReadOnlyList<TextPageExportItem> pages,
             string temporaryDirectory,
             TextPageExportNameConflictPolicy conflictPolicy,
+            TextPageExportNameMode nameMode,
             CancellationToken token)
         {
             var items = pages
                 .Select(page => new ExportPlanItem(
                     page,
-                    _fileNameCodec.Encode(page.Name) + ".txt"))
+                    _fileNameProjection.ExportName(page.Name, nameMode)))
                 .ToList();
             if (items.Any(item =>
                 Encoding.UTF8.GetByteCount(item.FileName) > MaximumPortableFileNameBytes))
@@ -250,9 +252,9 @@ namespace MemoriaNote.Transfer
 
         static string AddPageIdSuffix(ExportPlanItem item)
         {
-            var stem = item.FileName.Substring(0, item.FileName.Length - 4);
-            return stem + PageIdSuffixMarker +
-                item.Page.PageId.Value.ToString("D").ToLowerInvariant() + ".txt";
+            return item.ProjectedName.InsertBeforeExtension(
+                PageIdSuffixMarker +
+                item.Page.PageId.Value.ToString("D").ToLowerInvariant());
         }
 
         static async Task<bool> ValidateFinalPlanAsync(
@@ -260,6 +262,13 @@ namespace MemoriaNote.Transfer
             string temporaryDirectory,
             CancellationToken token)
         {
+            if (plan.Any(item =>
+                Encoding.UTF8.GetByteCount(item.FileName) >
+                    MaximumPortableFileNameBytes))
+            {
+                return false;
+            }
+
             var paths = new List<string>(plan.Count);
             try
             {
@@ -367,19 +376,35 @@ namespace MemoriaNote.Transfer
 
         sealed class ExportPlanItem
         {
-            internal ExportPlanItem(TextPageExportItem page, string fileName)
+            internal ExportPlanItem(
+                TextPageExportItem page,
+                TextTransferExportName projectedName)
+            {
+                Page = page ?? throw new ArgumentNullException(nameof(page));
+                ProjectedName = projectedName ??
+                    throw new ArgumentNullException(nameof(projectedName));
+                FileName = projectedName.FileName;
+            }
+
+            ExportPlanItem(
+                TextPageExportItem page,
+                TextTransferExportName projectedName,
+                string fileName)
             {
                 Page = page;
+                ProjectedName = projectedName;
                 FileName = fileName;
             }
 
             internal TextPageExportItem Page { get; }
 
+            internal TextTransferExportName ProjectedName { get; }
+
             internal string FileName { get; }
 
             internal ExportPlanItem WithFileName(string fileName)
             {
-                return new ExportPlanItem(Page, fileName);
+                return new ExportPlanItem(Page, ProjectedName, fileName);
             }
         }
     }
