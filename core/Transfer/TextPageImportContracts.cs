@@ -1,8 +1,104 @@
 using System;
+using System.Buffers;
+using System.Collections.Generic;
+using System.Text;
 using MemoriaNote.Domain;
 
 namespace MemoriaNote.Transfer
 {
+    /// <summary>Controls how a selected file extension contributes to an imported page name.</summary>
+    public enum TextPageImportNameMode
+    {
+        /// <summary>Decode the file-name stem and retain the selected extension.</summary>
+        PreserveSelectedExtension,
+
+        /// <summary>Remove the selected extension and decode the remaining complete component.</summary>
+        StripSelectedExtension
+    }
+
+    /// <summary>Defines the extensions and page-name mapping used to select import files.</summary>
+    public sealed class TextPageImportFileSelection
+    {
+        const int MaximumPortableFileNameBytes = 255;
+        const string InvalidExtensionCharacters = "<>:\"/\\|*?[]";
+
+        readonly IReadOnlyList<string> _extensions;
+
+        /// <summary>Initializes an import file selection.</summary>
+        public TextPageImportFileSelection(
+            IReadOnlyCollection<string> extensions,
+            TextPageImportNameMode nameMode)
+        {
+            if (extensions == null)
+                throw new ArgumentNullException(nameof(extensions));
+            if (!Enum.IsDefined(nameMode))
+                throw new ArgumentOutOfRangeException(nameof(nameMode));
+
+            var canonical = new List<string>(extensions.Count);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var extension in extensions)
+            {
+                if (!IsValidExtension(extension))
+                {
+                    throw new ArgumentException(
+                        "Every extension must be a portable suffix beginning with a period.",
+                        nameof(extensions));
+                }
+                if (seen.Add(extension))
+                    canonical.Add(extension);
+            }
+            if (canonical.Count == 0)
+            {
+                throw new ArgumentException(
+                    "At least one extension is required.",
+                    nameof(extensions));
+            }
+
+            _extensions = canonical.AsReadOnly();
+            NameMode = nameMode;
+        }
+
+        /// <summary>Gets the canonical ordinal extension set in input order.</summary>
+        public IReadOnlyList<string> Extensions => _extensions;
+
+        /// <summary>Gets the selected-extension page-name mapping.</summary>
+        public TextPageImportNameMode NameMode { get; }
+
+        static bool IsValidExtension(string extension)
+        {
+            if (string.IsNullOrEmpty(extension) ||
+                extension.Length < 2 ||
+                extension[0] != '.' ||
+                extension[^1] == ' ' ||
+                extension[^1] == '.')
+            {
+                return false;
+            }
+
+            var remaining = extension.AsSpan();
+            while (!remaining.IsEmpty)
+            {
+                var status = Rune.DecodeFromUtf16(
+                    remaining,
+                    out var rune,
+                    out var consumed);
+                if (status != OperationStatus.Done ||
+                    Rune.IsControl(rune) ||
+                    rune.IsAscii && InvalidExtensionCharacters.Contains(
+                        (char)rune.Value,
+                        StringComparison.Ordinal))
+                {
+                    return false;
+                }
+
+                remaining = remaining[consumed..];
+            }
+
+            return Encoding.UTF8.GetByteCount(extension) <=
+                MaximumPortableFileNameBytes;
+        }
+    }
+
     /// <summary>Controls how text import handles page names already in a notebook.</summary>
     public enum TextPageImportConflictPolicy
     {
@@ -70,6 +166,24 @@ namespace MemoriaNote.Transfer
             string sourceDirectory,
             TextPageImportConflictPolicy conflictPolicy,
             bool dryRun = false)
+            : this(
+                notebookId,
+                sourceDirectory,
+                new TextPageImportFileSelection(
+                    new[] { ".txt" },
+                    TextPageImportNameMode.StripSelectedExtension),
+                conflictPolicy,
+                dryRun)
+        {
+        }
+
+        /// <summary>Initializes a text import request with explicit file selection.</summary>
+        public TextPageImportRequest(
+            NotebookId notebookId,
+            string sourceDirectory,
+            TextPageImportFileSelection fileSelection,
+            TextPageImportConflictPolicy conflictPolicy,
+            bool dryRun = false)
         {
             NotebookId = notebookId ?? throw new ArgumentNullException(nameof(notebookId));
             if (sourceDirectory == null)
@@ -86,6 +200,8 @@ namespace MemoriaNote.Transfer
             }
 
             SourceDirectory = sourceDirectory;
+            FileSelection = fileSelection ??
+                throw new ArgumentNullException(nameof(fileSelection));
             ConflictPolicy = conflictPolicy;
             DryRun = dryRun;
         }
@@ -95,6 +211,9 @@ namespace MemoriaNote.Transfer
 
         /// <summary>Gets the source directory.</summary>
         public string SourceDirectory { get; }
+
+        /// <summary>Gets the extension selection and page-name mapping.</summary>
+        public TextPageImportFileSelection FileSelection { get; }
 
         /// <summary>Gets the existing-name policy.</summary>
         public TextPageImportConflictPolicy ConflictPolicy { get; }
