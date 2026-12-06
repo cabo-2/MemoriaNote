@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -17,7 +18,7 @@ namespace MemoriaNote.Transfer
             throwOnInvalidBytes: true);
 
         readonly ITextPageImportRepository _repository;
-        readonly PageFileNameCodec _fileNameCodec;
+        readonly TextTransferFileNameProjection _fileNameProjection;
 
         /// <summary>Initializes a text page importer.</summary>
         public TextPageImporter(ITextPageImportRepository repository)
@@ -31,8 +32,8 @@ namespace MemoriaNote.Transfer
             PageFileNameCodec fileNameCodec)
         {
             _repository = repository ?? throw new ArgumentNullException(nameof(repository));
-            _fileNameCodec = fileNameCodec ??
-                throw new ArgumentNullException(nameof(fileNameCodec));
+            _fileNameProjection = new TextTransferFileNameProjection(
+                fileNameCodec ?? throw new ArgumentNullException(nameof(fileNameCodec)));
         }
 
         /// <summary>Preflights and atomically imports text files from a directory.</summary>
@@ -52,14 +53,18 @@ namespace MemoriaNote.Transfer
 
             try
             {
-                var sources = EnumerateSources(request.SourceDirectory);
+                var sources = EnumerateSources(
+                    request.SourceDirectory,
+                    request.FileSelection.Extensions);
                 var items = new List<TextPageImportItem>(sources.Count);
                 var names = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var source in sources)
                 {
                     token.ThrowIfCancellationRequested();
-                    var name = _fileNameCodec.Decode(
-                        source.Name.Substring(0, source.Name.Length - 4));
+                    var name = _fileNameProjection.ImportName(
+                        source.File.Name,
+                        source.SelectedExtension,
+                        request.FileSelection.NameMode);
                     if (!IsValidPageName(name))
                     {
                         return TextPageImportResult.Failed(
@@ -71,7 +76,7 @@ namespace MemoriaNote.Transfer
                             TextPageImportErrorCode.DuplicateInputName);
                     }
 
-                    var bytes = await File.ReadAllBytesAsync(source.FullName, token)
+                    var bytes = await File.ReadAllBytesAsync(source.File.FullName, token)
                         .ConfigureAwait(false);
                     var content = bytes.AsSpan();
                     if (content.StartsWith(Encoding.UTF8.Preamble))
@@ -115,17 +120,39 @@ namespace MemoriaNote.Transfer
             }
         }
 
-        static IReadOnlyList<FileInfo> EnumerateSources(string sourceDirectory)
+        static IReadOnlyList<ImportSource> EnumerateSources(
+            string sourceDirectory,
+            IReadOnlyList<string> extensions)
         {
             return new DirectoryInfo(sourceDirectory)
                 .EnumerateFiles("*", SearchOption.TopDirectoryOnly)
-                .Where(file =>
-                    file.Name.EndsWith(".txt", StringComparison.Ordinal) &&
-                    (file.Attributes & (FileAttributes.Directory |
+                .Select(file => new ImportSource(
+                    file,
+                    SelectExtension(file.Name, extensions)))
+                .Where(source =>
+                    source.SelectedExtension != null &&
+                    (source.File.Attributes & (FileAttributes.Directory |
                         FileAttributes.ReparsePoint | FileAttributes.Device)) == 0)
-                .OrderBy(file => file.Name, StringComparer.Ordinal)
+                .OrderBy(source => source.File.Name, StringComparer.Ordinal)
                 .ToList()
                 .AsReadOnly();
+        }
+
+        static string SelectExtension(
+            string fileName,
+            IReadOnlyList<string> extensions)
+        {
+            string selected = null;
+            foreach (var extension in extensions)
+            {
+                if (fileName.EndsWith(extension, StringComparison.Ordinal) &&
+                    (selected == null || extension.Length > selected.Length))
+                {
+                    selected = extension;
+                }
+            }
+
+            return selected;
         }
 
         static bool IsValidPageName(string name)
@@ -136,7 +163,35 @@ namespace MemoriaNote.Transfer
                 return false;
             }
 
-            return !name.Any(char.IsControl);
+            var scalarCount = 0;
+            var remaining = name.AsSpan();
+            while (!remaining.IsEmpty)
+            {
+                var status = Rune.DecodeFromUtf16(
+                    remaining,
+                    out var rune,
+                    out var consumed);
+                if (status != OperationStatus.Done || Rune.IsControl(rune))
+                    return false;
+
+                scalarCount++;
+                remaining = remaining[consumed..];
+            }
+
+            return scalarCount <= 255;
+        }
+
+        sealed class ImportSource
+        {
+            internal ImportSource(FileInfo file, string selectedExtension)
+            {
+                File = file ?? throw new ArgumentNullException(nameof(file));
+                SelectedExtension = selectedExtension;
+            }
+
+            internal FileInfo File { get; }
+
+            internal string SelectedExtension { get; }
         }
     }
 }

@@ -538,6 +538,13 @@ namespace MemoriaNote.Cli
                 "Existing directory containing flat lowercase .txt files",
                 ArgumentArity.ZeroOrOne);
             var notebook = NotebookOption();
+            var extensions = StringArrayOption(
+                "--extension",
+                "extension",
+                "Select this literal file suffix; may be repeated");
+            var stripExtension = BoolOption(
+                "--strip-extension",
+                "Remove the selected extension from each imported page name");
             var conflict = StringOption(
                 "--on-conflict",
                 "policy",
@@ -547,6 +554,8 @@ namespace MemoriaNote.Cli
                 "Validate and summarize without changing the notebook");
             command.Arguments.Add(directory);
             command.Options.Add(notebook);
+            command.Options.Add(extensions);
+            command.Options.Add(stripExtension);
             command.Options.Add(conflict);
             command.Options.Add(dryRun);
             metadata.SetCompletion(
@@ -579,6 +588,8 @@ namespace MemoriaNote.Cli
                     Workspace(result, workspace, rootWorkspace),
                     result.GetValue(notebook),
                     result.GetValue(directory),
+                    result.GetValue(extensions),
+                    result.GetValue(stripExtension),
                     result.GetValue(conflict),
                     result.GetValue(dryRun),
                     cancellationToken));
