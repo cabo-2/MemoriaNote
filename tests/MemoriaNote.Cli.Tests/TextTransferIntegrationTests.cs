@@ -44,12 +44,12 @@ public sealed class TextTransferIntegrationTests
         var notebookPath = Path.Combine(harness.WorkingDirectory, "transfer.mnote");
         var importedRoot = await repository.FindPageAsync(
             notebookPath,
-            rootName,
+            rootName + ".txt",
             1,
             CancellationToken.None);
         var importedSecond = await repository.FindPageAsync(
             notebookPath,
-            secondName,
+            secondName + ".txt",
             1,
             CancellationToken.None);
         using (Assert.EnterMultipleScope())
