@@ -24,6 +24,8 @@ public sealed class NotebookImportIntegrationTests
             Assert.That(result.StandardOutput, Does.Contain("Usage: mn notebooks import"));
             Assert.That(result.StandardOutput, Does.Contain("<directory>"));
             Assert.That(result.StandardOutput, Does.Contain("--notebook <notebook>"));
+            Assert.That(result.StandardOutput, Does.Contain("--extension <extension>"));
+            Assert.That(result.StandardOutput, Does.Contain("--strip-extension"));
             Assert.That(result.StandardOutput, Does.Contain("--on-conflict <policy>"));
             Assert.That(result.StandardOutput, Does.Contain("--dry-run"));
             Assert.That(result.StandardOutput, Does.Contain("strict-UTF-8"));
@@ -31,7 +33,7 @@ public sealed class NotebookImportIntegrationTests
         }
     }
 
-    /// <summary>Verifies selected-notebook import is flat and preserves decoded UTF-8 text.</summary>
+    /// <summary>Verifies default import is flat and preserves the selected extension and text.</summary>
     [Test]
     public async Task Import_SelectedNotebook_CreatesRootLowercaseFilesAndSummary()
     {
@@ -54,7 +56,7 @@ public sealed class NotebookImportIntegrationTests
         var repository = CreatePageRepository();
         var imported = await repository.FindPageAsync(
             notebookPath,
-            "Plan/2026",
+            "Plan/2026.txt",
             1,
             CancellationToken.None);
         using (Assert.EnterMultipleScope())
@@ -79,6 +81,97 @@ public sealed class NotebookImportIntegrationTests
         }
     }
 
+    /// <summary>Verifies explicit extensions replace the default and the longest suffix is stripped.</summary>
+    [Test]
+    public async Task Import_ExplicitExtensions_SelectOrdinallyAndStripLongestSuffix()
+    {
+        using var harness = new CliInProcessHarness();
+        var notebookPath = await CreateAndSelectNotebookAsync(harness, "extensions");
+        var source = CreateSourceDirectory(harness, "extensions-import");
+        await File.WriteAllTextAsync(Path.Combine(source, "README.md"), "markdown");
+        await File.WriteAllTextAsync(Path.Combine(source, "archive.tar.gz"), "archive");
+        await File.WriteAllTextAsync(Path.Combine(source, "Ignored.txt"), "text");
+        await File.WriteAllTextAsync(Path.Combine(source, "Ignored.MD"), "uppercase");
+
+        var result = await harness.RunAsync(
+            "notebooks",
+            "import",
+            source,
+            "--extension",
+            ".md",
+            "--extension",
+            ".gz",
+            "--extension",
+            ".tar.gz",
+            "--extension",
+            ".md",
+            "--strip-extension");
+
+        var repository = CreatePageRepository();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardOutput, Does.Contain("created=2"));
+            Assert.That(
+                (await repository.FindPageAsync(
+                    notebookPath,
+                    "README",
+                    1,
+                    CancellationToken.None))?.Text,
+                Is.EqualTo("markdown"));
+            Assert.That(
+                (await repository.FindPageAsync(
+                    notebookPath,
+                    "archive",
+                    1,
+                    CancellationToken.None))?.Text,
+                Is.EqualTo("archive"));
+            Assert.That(
+                await repository.FindPageAsync(
+                    notebookPath,
+                    "Ignored.txt",
+                    1,
+                    CancellationToken.None),
+                Is.Null);
+            Assert.That(
+                await repository.FindPageAsync(
+                    notebookPath,
+                    "Ignored.MD",
+                    1,
+                    CancellationToken.None),
+                Is.Null);
+        }
+    }
+
+    /// <summary>Verifies a v0.5-style encoded file restores its exact name in compatibility mode.</summary>
+    [Test]
+    public async Task Import_StripExtension_RestoresV05EncodedCompleteName()
+    {
+        using var harness = new CliInProcessHarness();
+        var notebookPath = await CreateAndSelectNotebookAsync(harness, "compatibility");
+        var source = CreateSourceDirectory(harness, "compatibility-import");
+        await File.WriteAllTextAsync(
+            Path.Combine(source, "A%2FB.md~mn~2~.txt"),
+            "legacy export");
+
+        var result = await harness.RunAsync(
+            "notebooks",
+            "import",
+            source,
+            "--strip-extension");
+
+        var imported = await CreatePageRepository().FindPageAsync(
+            notebookPath,
+            "A/B.md",
+            1,
+            CancellationToken.None);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(imported?.Text, Is.EqualTo("legacy export"));
+        }
+    }
+
     /// <summary>Verifies dry-run, skip, and replace share stable counts and mutation rules.</summary>
     [Test]
     public async Task Import_ConflictPolicies_ApplyExplicitBehavior()
@@ -88,7 +181,7 @@ public sealed class NotebookImportIntegrationTests
         var repository = CreatePageRepository();
         var existing = await repository.CreatePageAsync(
             notebookPath,
-            "Existing",
+            "Existing.txt",
             "original",
             "saved/path",
             CancellationToken.None);
@@ -149,7 +242,7 @@ public sealed class NotebookImportIntegrationTests
             Assert.That(
                 await repository.FindPageAsync(
                     notebookPath,
-                    "New",
+                    "New.txt",
                     1,
                     CancellationToken.None),
                 Is.Not.Null);
@@ -192,7 +285,7 @@ public sealed class NotebookImportIntegrationTests
         var repository = CreatePageRepository();
         var existing = await repository.CreatePageAsync(
             notebookPath,
-            "Z existing",
+            "Z existing.txt",
             "original",
             null!,
             CancellationToken.None);
@@ -215,7 +308,7 @@ public sealed class NotebookImportIntegrationTests
             Assert.That(
                 await repository.FindPageAsync(
                     notebookPath,
-                    "A new",
+                    "A new.txt",
                     1,
                     CancellationToken.None),
                 Is.Null);
@@ -231,7 +324,7 @@ public sealed class NotebookImportIntegrationTests
         var repository = CreatePageRepository();
         var existing = await repository.CreatePageAsync(
             notebookPath,
-            "Z existing",
+            "Z existing.txt",
             "original",
             null!,
             CancellationToken.None);
@@ -259,7 +352,7 @@ public sealed class NotebookImportIntegrationTests
             Assert.That(
                 await repository.FindPageAsync(
                     notebookPath,
-                    "A new",
+                    "A new.txt",
                     1,
                     CancellationToken.None),
                 Is.Not.Null);
@@ -347,6 +440,61 @@ public sealed class NotebookImportIntegrationTests
                     harness.WorkingDirectory,
                     WorkspaceConfigurationStore.FileName)),
                 Is.False);
+        }
+    }
+
+    /// <summary>Verifies invalid extension syntax fails before resolving a current notebook.</summary>
+    [Test]
+    public async Task Import_InvalidExtension_ReturnsValidationBeforeTargetResolution()
+    {
+        using var harness = new CliInProcessHarness();
+        var source = CreateSourceDirectory(harness, "invalid-extension-import");
+
+        var result = await harness.RunAsync(
+            "notebooks",
+            "import",
+            source,
+            "--extension",
+            "txt");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.Validation));
+            Assert.That(result.StandardOutput, Is.Empty);
+            Assert.That(result.StandardError, Does.Contain("begin with a period"));
+            Assert.That(
+                File.Exists(Path.Combine(
+                    harness.WorkingDirectory,
+                    WorkspaceConfigurationStore.FileName)),
+                Is.False);
+        }
+    }
+
+    /// <summary>Verifies stripping a complete leaf extension is rejected without writes.</summary>
+    [Test]
+    public async Task Import_StripExtensionWithEmptyName_ReturnsValidationWithoutWrites()
+    {
+        using var harness = new CliInProcessHarness();
+        var notebookPath = await CreateAndSelectNotebookAsync(harness, "empty-name");
+        var source = CreateSourceDirectory(harness, "empty-name-import");
+        await File.WriteAllTextAsync(Path.Combine(source, ".txt"), "invalid name");
+
+        var result = await harness.RunAsync(
+            "notebooks",
+            "import",
+            source,
+            "--strip-extension");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.Validation));
+            Assert.That(result.StandardOutput, Is.Empty);
+            Assert.That(result.StandardError, Does.Contain("invalid page name"));
+            Assert.That(
+                await CreatePageRepository().CountPagesAsync(
+                    notebookPath,
+                    CancellationToken.None),
+                Is.Zero);
         }
     }
 

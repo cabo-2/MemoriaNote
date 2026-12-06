@@ -43,6 +43,14 @@ public sealed class ZshCompletionGeneratorTests
             Assert.That(script, Does.Contain("'1:directory:_directories'"));
             Assert.That(script, Does.Contain(":policy:(fail skip replace)'"));
             Assert.That(script, Does.Contain(":policy:(fail id-suffix)'"));
+            Assert.That(
+                GetFunction(script, "_mn_notebooks_import"),
+                Does.Contain("*--extension[Select this literal file suffix; " +
+                    "may be repeated]:extension:"));
+            Assert.That(
+                GetFunction(script, "_mn_notebooks_export"),
+                Does.Contain("--append-txt[Append .txt after every encoded " +
+                    "complete page name]"));
             Assert.That(script, Does.Contain(":value:(true false)'"));
             Assert.That(
                 script,

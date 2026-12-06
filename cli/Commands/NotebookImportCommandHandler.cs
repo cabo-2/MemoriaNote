@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Domain;
@@ -31,6 +33,8 @@ namespace MemoriaNote.Cli
             string workspaceOption,
             string notebookOption,
             string sourceDirectory,
+            IReadOnlyCollection<string> extensions,
+            bool stripExtension,
             string conflictPolicy,
             bool dryRun,
             CancellationToken cancellationToken)
@@ -49,6 +53,28 @@ namespace MemoriaNote.Cli
                     return CliCommandResult.Failure(
                         CliErrorKind.Validation,
                         "The conflict policy must be fail, skip, or replace.");
+                }
+
+                TextPageImportFileSelection fileSelection;
+                try
+                {
+                    var requestedExtensions = extensions?.ToArray() ??
+                        Array.Empty<string>();
+                    fileSelection = new TextPageImportFileSelection(
+                        requestedExtensions.Length == 0
+                            ? new[] { ".txt" }
+                            : requestedExtensions,
+                        stripExtension
+                            ? TextPageImportNameMode.StripSelectedExtension
+                            : TextPageImportNameMode.PreserveSelectedExtension);
+                }
+                catch (ArgumentException exception)
+                {
+                    return CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "Every import extension must begin with a period and " +
+                        "contain a portable literal suffix.",
+                        exception);
                 }
 
                 string sourcePath;
@@ -83,6 +109,7 @@ namespace MemoriaNote.Cli
                         new TextPageImportRequest(
                             NotebookId.FromDatabasePath(targetPath),
                             sourcePath,
+                            fileSelection,
                             parsedPolicy,
                             dryRun),
                         token)

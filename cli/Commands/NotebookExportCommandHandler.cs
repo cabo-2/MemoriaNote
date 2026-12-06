@@ -31,6 +31,7 @@ namespace MemoriaNote.Cli
             string workspaceOption,
             string notebookOption,
             string destinationDirectory,
+            bool appendTextExtension,
             string nameConflictPolicy,
             CancellationToken cancellationToken)
         {
@@ -84,7 +85,10 @@ namespace MemoriaNote.Cli
                         new TextPageExportRequest(
                             NotebookId.FromDatabasePath(sourcePath),
                             destinationPath,
-                            parsedPolicy),
+                            parsedPolicy,
+                            appendTextExtension
+                                ? TextPageExportNameMode.AppendTextExtension
+                                : TextPageExportNameMode.PreservePortableExtension),
                         token)
                     .ConfigureAwait(false);
                 if (!result.IsSuccess)

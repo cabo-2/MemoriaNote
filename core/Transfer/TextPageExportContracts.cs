@@ -3,6 +3,16 @@ using MemoriaNote.Domain;
 
 namespace MemoriaNote.Transfer
 {
+    /// <summary>Controls how page-name extensions are projected during text export.</summary>
+    public enum TextPageExportNameMode
+    {
+        /// <summary>Preserve a portable page-name extension or add a text fallback.</summary>
+        PreservePortableExtension,
+
+        /// <summary>Encode the complete page name and append a text extension.</summary>
+        AppendTextExtension
+    }
+
     /// <summary>Contains the page values required by flat text export.</summary>
     public sealed class TextPageExportItem
     {
@@ -55,6 +65,20 @@ namespace MemoriaNote.Transfer
             NotebookId notebookId,
             string destinationDirectory,
             TextPageExportNameConflictPolicy nameConflictPolicy)
+            : this(
+                notebookId,
+                destinationDirectory,
+                nameConflictPolicy,
+                TextPageExportNameMode.AppendTextExtension)
+        {
+        }
+
+        /// <summary>Initializes a text export request with an explicit name mapping.</summary>
+        public TextPageExportRequest(
+            NotebookId notebookId,
+            string destinationDirectory,
+            TextPageExportNameConflictPolicy nameConflictPolicy,
+            TextPageExportNameMode nameMode)
         {
             NotebookId = notebookId ?? throw new ArgumentNullException(nameof(notebookId));
             if (destinationDirectory == null)
@@ -69,9 +93,12 @@ namespace MemoriaNote.Transfer
             {
                 throw new ArgumentOutOfRangeException(nameof(nameConflictPolicy));
             }
+            if (!Enum.IsDefined(nameMode))
+                throw new ArgumentOutOfRangeException(nameof(nameMode));
 
             DestinationDirectory = destinationDirectory;
             NameConflictPolicy = nameConflictPolicy;
+            NameMode = nameMode;
         }
 
         /// <summary>Gets the source notebook.</summary>
@@ -82,6 +109,9 @@ namespace MemoriaNote.Transfer
 
         /// <summary>Gets the output-path conflict policy.</summary>
         public TextPageExportNameConflictPolicy NameConflictPolicy { get; }
+
+        /// <summary>Gets the page-name projection mode.</summary>
+        public TextPageExportNameMode NameMode { get; }
     }
 
     /// <summary>Contains the classified outcome of a text export.</summary>
