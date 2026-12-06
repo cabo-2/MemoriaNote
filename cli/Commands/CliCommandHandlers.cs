@@ -20,6 +20,7 @@ namespace MemoriaNote.Cli
             EditCommandHandler edit,
             NewCommandHandler createPage,
             PutCommandHandler put,
+            GetCommandHandler get,
             UserConfigPathCommandHandler userConfigPath,
             UserConfigShowCommandHandler userConfigShow,
             UserConfigValidateCommandHandler userConfigValidate,
@@ -60,6 +61,7 @@ namespace MemoriaNote.Cli
             CreatePage = createPage ??
                 throw new ArgumentNullException(nameof(createPage));
             Put = put ?? throw new ArgumentNullException(nameof(put));
+            Get = get ?? throw new ArgumentNullException(nameof(get));
             UserConfigPath = userConfigPath ??
                 throw new ArgumentNullException(nameof(userConfigPath));
             UserConfigShow = userConfigShow ??
@@ -111,6 +113,8 @@ namespace MemoriaNote.Cli
         internal NewCommandHandler CreatePage { get; }
 
         internal PutCommandHandler Put { get; }
+
+        internal GetCommandHandler Get { get; }
 
         internal UserConfigPathCommandHandler UserConfigPath { get; }
 

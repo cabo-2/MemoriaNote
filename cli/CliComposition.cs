@@ -206,6 +206,11 @@ namespace MemoriaNote.Cli
                     notebookTargetResolver,
                     singleFileTextTransferFileSystem,
                     output),
+                new GetCommandHandler(
+                    executor,
+                    notebookTargetResolver,
+                    singleFileTextTransferFileSystem,
+                    output),
                 new UserConfigPathCommandHandler(
                     executor,
                     userConfigurationWorkflow,

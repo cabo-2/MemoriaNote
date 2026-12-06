@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
 using MemoriaNote.Cli.Transfer;
+using MemoriaNote.Domain;
 
 namespace MemoriaNote.Cli
 {
@@ -24,7 +25,8 @@ namespace MemoriaNote.Cli
             _executor = executor ?? throw new ArgumentNullException(nameof(executor));
             _targetResolver = targetResolver ??
                 throw new ArgumentNullException(nameof(targetResolver));
-            _fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
+            _fileSystem = fileSystem ??
+                throw new ArgumentNullException(nameof(fileSystem));
             _output = output ?? throw new ArgumentNullException(nameof(output));
         }
 
@@ -120,6 +122,131 @@ namespace MemoriaNote.Cli
                 TextFileReadError.IoFailure => CliCommandResult.Failure(
                     CliErrorKind.Storage,
                     "The input file could not be read."),
+                _ => throw new ArgumentOutOfRangeException(nameof(error))
+            };
+        }
+    }
+
+    internal sealed class GetCommandHandler
+    {
+        readonly CliCommandExecutor _executor;
+        readonly INotebookTargetSessionResolver _targetResolver;
+        readonly ISingleFileTextTransferFileSystem _fileSystem;
+        readonly ICommandOutput _output;
+
+        internal GetCommandHandler(
+            CliCommandExecutor executor,
+            INotebookTargetSessionResolver targetResolver,
+            ISingleFileTextTransferFileSystem fileSystem,
+            ICommandOutput output)
+        {
+            _executor = executor ?? throw new ArgumentNullException(nameof(executor));
+            _targetResolver = targetResolver ??
+                throw new ArgumentNullException(nameof(targetResolver));
+            _fileSystem = fileSystem ??
+                throw new ArgumentNullException(nameof(fileSystem));
+            _output = output ?? throw new ArgumentNullException(nameof(output));
+        }
+
+        internal Task<int> ExecuteAsync(
+            string workspaceOption,
+            string notebookOption,
+            string pageName,
+            string file,
+            IEnumerable<string> tagPatterns,
+            bool untagged,
+            CancellationToken cancellationToken)
+        {
+            return _executor.ExecuteAsync(async token =>
+            {
+                if (string.IsNullOrWhiteSpace(pageName))
+                {
+                    return CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "A page name is required.");
+                }
+                if (string.IsNullOrWhiteSpace(file))
+                {
+                    return CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "An output file is required.");
+                }
+                if (!PageTagCommandParser.TryCreateFilter(
+                    tagPatterns,
+                    untagged,
+                    out var tagFilter,
+                    out var tagFailure))
+                {
+                    return tagFailure;
+                }
+
+                string destinationPath;
+                try
+                {
+                    destinationPath = Path.GetFullPath(file);
+                }
+                catch (Exception exception) when (
+                    CliMessage.IsInvalidPathException(exception))
+                {
+                    return CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "The output file path is invalid.",
+                        exception);
+                }
+
+                var selector = PageSelector.FromName(pageName);
+                await using var session = await _targetResolver.ResolveAsync(
+                        workspaceOption,
+                        notebookOption,
+                        token)
+                    .ConfigureAwait(false);
+                var resolution = await PageTargetCommandParser.ResolveAsync(
+                        session.Pages,
+                        selector,
+                        tagFilter,
+                        token)
+                    .ConfigureAwait(false);
+                if (!resolution.IsSuccess)
+                {
+                    return PageTargetCommandParser.ToResolutionFailure(
+                        resolution.Failure,
+                        selector);
+                }
+
+                var page = resolution.Value;
+                var publication = await _fileSystem.PublishUtf8Async(
+                        destinationPath,
+                        page.Text ?? string.Empty,
+                        token)
+                    .ConfigureAwait(false);
+                if (!publication.IsSuccess)
+                    return PublicationFailure(publication.Error.Value, destinationPath);
+
+                _output.WriteLine(
+                    $"Get completed: page={CliMessage.Quote(page.Name)} " +
+                    $"({page.PageId.Value:D}), " +
+                    $"destination={CliMessage.Quote(destinationPath)}.");
+                return CliCommandResult.Success();
+            }, cancellationToken);
+        }
+
+        static CliCommandResult PublicationFailure(
+            TextFilePublicationError error,
+            string destinationPath)
+        {
+            return error switch
+            {
+                TextFilePublicationError.ParentNotFound => CliCommandResult.Failure(
+                    CliErrorKind.NotFound,
+                    "The output file parent directory does not exist."),
+                TextFilePublicationError.DestinationConflict =>
+                    CliCommandResult.Failure(
+                        CliErrorKind.Conflict,
+                        $"The output destination already exists: " +
+                        $"{CliMessage.Quote(destinationPath)}."),
+                TextFilePublicationError.IoFailure => CliCommandResult.Failure(
+                    CliErrorKind.Storage,
+                    "The output file could not be published."),
                 _ => throw new ArgumentOutOfRangeException(nameof(error))
             };
         }

@@ -28,6 +28,7 @@ public sealed class CliHelpContractTests
         "edit",
         "new",
         "put",
+        "get",
         "config",
         "config path",
         "config show",
@@ -129,6 +130,7 @@ public sealed class CliHelpContractTests
     [TestCase("ls", "Usage: mn ls [options] [<page-name-pattern>]")]
     [TestCase("find", "Usage: mn find <keyword>... [options]")]
     [TestCase("put", "Usage: mn put <file> [options]")]
+    [TestCase("get", "Usage: mn get [--tag <tag-pattern>]... [--untagged] <page-name> <file> [options]")]
     [TestCase("tags list", "Usage: mn tags list [options] [<tag-pattern>]")]
     [TestCase("tags show", "Usage: mn tags show [options] (<page-name> | --id <uuid-or-prefix>)")]
     [TestCase("tags add", "Usage: mn tags add [options] --tag <label>... (<page-name> | --id <uuid-or-prefix>)")]
