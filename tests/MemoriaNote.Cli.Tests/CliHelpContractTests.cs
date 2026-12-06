@@ -27,6 +27,7 @@ public sealed class CliHelpContractTests
         "notebooks metadata",
         "edit",
         "new",
+        "put",
         "config",
         "config path",
         "config show",
@@ -127,6 +128,7 @@ public sealed class CliHelpContractTests
     [TestCase("delete", "Usage: mn delete [options] (<page-name> | --id <uuid-or-prefix>)")]
     [TestCase("ls", "Usage: mn ls [options] [<page-name-pattern>]")]
     [TestCase("find", "Usage: mn find <keyword>... [options]")]
+    [TestCase("put", "Usage: mn put <file> [options]")]
     [TestCase("tags list", "Usage: mn tags list [options] [<tag-pattern>]")]
     [TestCase("tags show", "Usage: mn tags show [options] (<page-name> | --id <uuid-or-prefix>)")]
     [TestCase("tags add", "Usage: mn tags add [options] --tag <label>... (<page-name> | --id <uuid-or-prefix>)")]

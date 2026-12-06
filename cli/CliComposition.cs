@@ -6,6 +6,7 @@ using MemoriaNote.NotebookMigration;
 using MemoriaNote.NotebookMaintenance;
 using MemoriaNote.Application;
 using MemoriaNote.Cli.UserConfig;
+using MemoriaNote.Cli.Transfer;
 using MemoriaNote.Persistence;
 using MemoriaNote.Persistence.SchemaV2;
 using MemoriaNote.Transfer;
@@ -122,6 +123,8 @@ namespace MemoriaNote.Cli
                 userConfigurationWorkflow);
             var textPageImporter = new TextPageImporter(transferRepository);
             var textPageExporter = new TextPageExporter(transferRepository);
+            var singleFileTextTransferFileSystem =
+                new SingleFileTextTransferFileSystem();
             var archiveV1BackupService = new ArchiveV1ContentModel2BackupService(
                 temporaryFileStore,
                 clock,
@@ -197,6 +200,11 @@ namespace MemoriaNote.Cli
                     editorOptionsProvider,
                     notebookTargetResolver,
                     externalEditor,
+                    output),
+                new PutCommandHandler(
+                    executor,
+                    notebookTargetResolver,
+                    singleFileTextTransferFileSystem,
                     output),
                 new UserConfigPathCommandHandler(
                     executor,
