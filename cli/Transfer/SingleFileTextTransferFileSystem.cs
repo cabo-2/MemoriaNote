@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -75,6 +76,10 @@ namespace MemoriaNote.Cli.Transfer
         ISingleFileTextTransferFileSystem
     {
         const string TemporaryFilePrefix = ".mn-get-";
+        const int CurrentWorkingDirectoryFileDescriptor = -100;
+        const uint RenameNoReplace = 1;
+        const int NoSuchFileOrDirectoryError = 2;
+        const int EntryExistsError = 17;
 
         static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(
             encoderShouldEmitUTF8Identifier: false,
@@ -190,16 +195,13 @@ namespace MemoriaNote.Cli.Transfer
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    File.Move(temporaryPath, path, overwrite: false);
-                    temporaryPath = null;
-                }
-                catch (IOException) when (EntryExists(path))
+                var publicationError = PublishTemporaryFile(temporaryPath, path);
+                if (publicationError != null)
                 {
                     return TextFilePublicationResult.Failed(
-                        TextFilePublicationError.DestinationConflict);
+                        publicationError.Value);
                 }
+                temporaryPath = null;
 
                 return TextFilePublicationResult.Succeeded();
             }
@@ -292,6 +294,51 @@ namespace MemoriaNote.Cli.Transfer
 
             throw new IOException("Could not allocate a private output path.");
         }
+
+        static TextFilePublicationError? PublishTemporaryFile(
+            string temporaryPath,
+            string destinationPath)
+        {
+            if (OperatingSystem.IsLinux())
+            {
+                if (RenameAt2(
+                    CurrentWorkingDirectoryFileDescriptor,
+                    temporaryPath,
+                    CurrentWorkingDirectoryFileDescriptor,
+                    destinationPath,
+                    RenameNoReplace) == 0)
+                {
+                    return null;
+                }
+
+                return Marshal.GetLastPInvokeError() switch
+                {
+                    EntryExistsError =>
+                        TextFilePublicationError.DestinationConflict,
+                    NoSuchFileOrDirectoryError =>
+                        TextFilePublicationError.ParentNotFound,
+                    _ => TextFilePublicationError.IoFailure
+                };
+            }
+
+            try
+            {
+                File.Move(temporaryPath, destinationPath, overwrite: false);
+                return null;
+            }
+            catch (IOException) when (EntryExists(destinationPath))
+            {
+                return TextFilePublicationError.DestinationConflict;
+            }
+        }
+
+        [DllImport("libc", EntryPoint = "renameat2", SetLastError = true)]
+        static extern int RenameAt2(
+            int oldDirectoryFileDescriptor,
+            string oldPath,
+            int newDirectoryFileDescriptor,
+            string newPath,
+            uint flags);
 
         static void TryDelete(string path)
         {
