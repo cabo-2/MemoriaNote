@@ -6,7 +6,7 @@ must be completed before a draft GitHub Release is published.
 
 The supported release targets are the Native AOT `linux-x64` and `win-x64`
 archives. macOS, Arm, framework-dependent deployment, managed self-contained,
-ReadyToRun, installers, and package managers are out of scope for `v0.5.0`.
+ReadyToRun, installers, and package managers are out of scope for `v0.6.0`.
 The Linux package is built on Ubuntu 24.04 and supports Ubuntu 24.04 or later;
 the Windows package supports x64 Windows versions supported by .NET 10.
 
@@ -14,7 +14,7 @@ the Windows package supports x64 Windows versions supported by .NET 10.
 
 The common runner is `.github/scripts/verify-release-artifacts.py`. Its
 `smoke` mode requires an explicit executable path and never falls back to a
-build output. Its `package` mode consumes the NCLI-650b result contract,
+build output. Its `package` mode consumes the package result contract,
 validates and cleanly extracts the archive, and runs the same smoke scenarios
 against both the publish directory and the extracted archive.
 
@@ -23,6 +23,9 @@ The smoke scenarios cover:
 - version, help, and parser-error process contracts;
 - a workspace path containing spaces and Unicode;
 - `create`, `use`, `new`, `ls`, and `cat` with an isolated editor helper;
+- page-tag creation, catalog, filtering, projection, mutation, repair, and archive round-trip;
+- single-file `put`/`get`, multi-extension import, default export, and `v0.5.0` compatibility
+  mappings;
 - `notebooks check`, schema v2 migration rejection, `notebooks repair`, and repaired-content
   verification;
 - file-based archive v1 backup and restore;
@@ -75,16 +78,16 @@ verifying a release candidate:
 
 ```console
 python3 .github/scripts/package-release.py \
-  --tag v0.5.0 \
+  --tag v0.6.0 \
   --rid linux-x64 \
   --deployment-kind native-aot
 
 python3 .github/scripts/verify-release-artifacts.py package \
-  --package-results artifacts/release/v0.5.0/package-results.json \
-  --publish-executable artifacts/release/v0.5.0/publish/linux-x64/mn \
+  --package-results artifacts/release/v0.6.0/package-results.json \
+  --publish-executable artifacts/release/v0.6.0/publish/linux-x64/mn \
   --rid linux-x64 \
   --deployment-kind native-aot \
-  --expected-version 0.5.0
+  --expected-version 0.6.0
 ```
 
 The local Linux run is authoritative only for `linux-x64`. A Linux host may
@@ -97,16 +100,16 @@ Run the following from PowerShell at the repository root:
 
 ```powershell
 python .github/scripts/package-release.py `
-  --tag v0.5.0 `
+  --tag v0.6.0 `
   --rid win-x64 `
   --deployment-kind native-aot
 
 python .github/scripts/verify-release-artifacts.py package `
-  --package-results artifacts/release/v0.5.0/package-results.json `
-  --publish-executable artifacts/release/v0.5.0/publish/win-x64/mn.exe `
+  --package-results artifacts/release/v0.6.0/package-results.json `
+  --publish-executable artifacts/release/v0.6.0/publish/win-x64/mn.exe `
   --rid win-x64 `
   --deployment-kind native-aot `
-  --expected-version 0.5.0
+  --expected-version 0.6.0
 ```
 
 GitHub Actions provides the routine native Windows result. Before the initial
@@ -158,6 +161,28 @@ The target may have the .NET SDK installed only when performing the automated
 runner procedure. A runtime-free manual target is required to confirm the Native AOT user
 experience. Native AOT removes the separately installed .NET runtime requirement but does not
 remove operating-system native library requirements.
+
+## Page organization and text transfer rehearsal
+
+Use the same extracted release executable for this rehearsal. Keep the notebook, archive, input,
+and output paths beneath a disposable directory.
+
+- [ ] Create a page with two initial tags, then verify `tags show`, `tags list --long`,
+      `ls --tag ... --show-tags`, and a body-plus-multiple-tag `find` query.
+- [ ] Add and remove a tag, verify the body is unchanged, and confirm a mismatched exact-target tag
+      precondition returns conflict without output or mutation.
+- [ ] Create a page with `put --tag`, publish it to a new file with `get --tag`, and compare the
+      exact BOM-free UTF-8 bytes. Confirm neither command replaces an existing target.
+- [ ] Import `.txt` and `.md` together and confirm the `v0.6.0` default keeps each selected
+      extension in the page name.
+- [ ] Export with the default mode and confirm portable extensions are preserved and extensionless
+      names receive `.txt`.
+- [ ] Import a `v0.5.0`-style export with `--strip-extension`, export with `--append-txt`, and
+      confirm both old name mappings are reproduced.
+- [ ] Back up and restore the tagged notebook as archive v1/CM2, then verify Page IDs, bodies,
+      tags, timestamps, and revisions remain available and `notebooks check` reports no issue.
+- [ ] Confirm schema v2 identity, archive v1/CM2, workspace configuration, and user configuration
+      versions did not change. No data migration is required for application rollback to `v0.5.0`.
 
 ## Install, update, and uninstall rehearsal
 
@@ -246,6 +271,10 @@ Windows runtime-free/manual result:
 Install/update/uninstall result:
 Completion result:
 Notebook check/repair result:
+Page-tag workflow result:
+Text-transfer default mapping result:
+v0.5.0 text-transfer compatibility result:
+Schema/archive compatibility result:
 Known limitations or deviations:
 Checked by and date:
 ```

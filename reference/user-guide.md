@@ -1,6 +1,6 @@
 # Memoria Note user guide
 
-This guide documents the public command-line interface for Memoria Note `v0.5.0`. Use
+This guide documents the public command-line interface for Memoria Note `v0.6.0`. Use
 `mn --help` and `mn <command> --help` for concise syntax at the terminal. This guide is the
 maintained reference for installation, workflows, operations, recovery, and process behavior.
 
@@ -27,8 +27,8 @@ Memoria Note organizes data using three concepts:
   searched for notebooks.
 - A **notebook** is one SQLite `.mnote` file. A command can use the notebook selected in
   `mn-workspace.toml` or an invocation-only `--notebook` override.
-- A **page** is a named text record inside a notebook. Each page also has an immutable Page ID that
-  can disambiguate legacy pages with duplicate names.
+- A **page** is a named text record inside a notebook. Each page has an immutable Page ID and a
+  canonical set of tag labels. The Page ID can disambiguate legacy pages with duplicate names.
 
 The current directory is the workspace unless `--workspace <directory>` is supplied. Notebook
 inputs are leaf file names, not paths. The lowercase `.mnote` suffix is optional and is added when
@@ -69,21 +69,21 @@ the expected tag and RID.
 On Windows, calculate the archive digest and compare it with the matching line in `SHA256SUMS`:
 
 ```powershell
-Get-FileHash .\mn-v0.5.0-win-x64.zip -Algorithm SHA256
-Select-String "mn-v0.5.0-win-x64.zip" .\SHA256SUMS
+Get-FileHash .\mn-v0.6.0-win-x64.zip -Algorithm SHA256
+Select-String "mn-v0.6.0-win-x64.zip" .\SHA256SUMS
 ```
 
 The hexadecimal values must be equal, ignoring letter case.
 
 ### Linux installation
 
-Install each release beside earlier versions and expose it through a symbolic link. For `v0.5.0`:
+Install each release beside earlier versions and expose it through a symbolic link. For `v0.6.0`:
 
 ```bash
-tar -xzf mn-v0.5.0-linux-x64.tar.gz
+tar -xzf mn-v0.6.0-linux-x64.tar.gz
 mkdir -p "$HOME/.local/lib/memoria-note" "$HOME/.local/bin"
-mv mn-v0.5.0-linux-x64 "$HOME/.local/lib/memoria-note/0.5.0"
-ln -s "$HOME/.local/lib/memoria-note/0.5.0/mn" "$HOME/.local/bin/mn"
+mv mn-v0.6.0-linux-x64 "$HOME/.local/lib/memoria-note/0.6.0"
+ln -s "$HOME/.local/lib/memoria-note/0.6.0/mn" "$HOME/.local/bin/mn"
 mn --version
 ```
 
@@ -96,7 +96,7 @@ beside it.
 Extract the ZIP, then move or rename its complete root directory to a versioned location such as:
 
 ```text
-%LOCALAPPDATA%\Programs\MemoriaNote\0.5.0
+%LOCALAPPDATA%\Programs\MemoriaNote\0.6.0
 ```
 
 Add that version directory—not just `mn.exe`—to the user `PATH`. Open a new terminal and verify the
@@ -120,9 +120,12 @@ For an application rollback, point the Linux link or Windows `PATH` entry back t
 intact version. Installing, updating, rolling back, or removing the application does not alter
 workspaces, notebook files, workspace selection, or user configuration.
 
-`v0.5.0` changes the supported application package from managed self-contained to Native AOT but
-does not change the notebook, archive, workspace configuration, or user configuration formats. A
-retained `v0.4.0` self-contained installation is therefore the supported immediate rollback target.
+`v0.6.0` adds page-tag and text-file transfer workflows but does not change the notebook, archive,
+workspace configuration, user configuration, or application package formats. A retained `v0.5.0`
+installation is therefore the supported immediate application rollback target. The default flat
+text import/export name mapping does change; use `--strip-extension` and `--append-txt` when
+exchanging a directory with `v0.5.0`, as described in
+[Backup, restore, and data transfer](#backup-restore-and-data-transfer).
 
 Before moving from a format `1` release to a format `2` release, keep the original notebook or a
 CM1 archive; migration creates a separate format `2` notebook. For later updates, create a native CM2
@@ -151,11 +154,12 @@ mn config editor setup
 Create and use a page:
 
 ```bash
-mn new meeting-notes
-mn ls
-mn find meeting
+mn new meeting-notes --tag project --tag active
+mn ls --tag project --show-tags
+mn find meeting --tag active
 mn cat meeting-notes
 mn edit meeting-notes
+mn tags add meeting-notes --tag review
 mn rename meeting-notes project-notes
 ```
 
@@ -171,6 +175,13 @@ Return to the virtual workspace root without deleting anything:
 
 ```bash
 mn use --root
+```
+
+Create a page from a strict-UTF-8 text file, then publish its body to a new file:
+
+```bash
+mn put README.md --tag imported
+mn get README.md exported-README.md --tag imported
 ```
 
 ## Target resolution
@@ -205,8 +216,9 @@ because SQLite locking and synchronized writes depend on filesystem behavior.
 
 ### Page selection
 
-`edit`, `cat`, `rename`, and `delete` select a page by exact name or by `--id`, but never both. A
-Page ID can be a complete UUID or a prefix of 4 to 32 hexadecimal characters:
+`edit`, `cat`, `rename`, `delete`, and page-specific `tags` commands select a page by exact name or
+by `--id`, but never both. `get` deliberately accepts an exact page name only. A Page ID can be a
+complete UUID or a prefix of 4 to 32 hexadecimal characters:
 
 ```bash
 mn cat --id 744ffba0-0000-0000-0000-000000000000
@@ -216,12 +228,24 @@ mn edit --id 744f
 The prefix must match exactly one page. Use `mn ls --long` or `mn find` to obtain Page IDs and
 select a page with `--id`. Rename keeps the Page ID unchanged.
 
+`cat`, `edit`, `rename`, `delete`, and `get` accept repeatable `--tag <tag-pattern>` or
+`--untagged` as a precondition on the already exact target. These options never select a different
+page. Every supplied tag pattern must match at least one current label; `--untagged` instead
+requires the target to have no labels. A mismatch returns conflict status without writing the body
+to standard output, opening an editor, prompting, mutating the page, or publishing a file.
+
+Literal tag labels contain 1 through 64 Unicode scalar values, have no leading or trailing
+whitespace, and contain no control characters or invalid Unicode. Labels are compared ordinally;
+case and Unicode normalization differences remain distinct. Tag patterns use the same Memoria Note
+glob syntax as page-name patterns and match complete labels case-sensitively. Canonical tag sets
+remove ordinal duplicates and use stable UTF-8 byte ordering.
+
 ## Command reference
 
 All command groups and leaf commands accept `--help`. Help is written to standard output and
 returns exit status `0` without initializing workspace, notebook, or user-configuration state.
-Invoking `mn notebooks`, `mn config`, `mn config editor`, or `mn completion` without a leaf command
-shows that group's help and also returns `0`.
+Invoking `mn notebooks`, `mn tags`, `mn config`, `mn config editor`, or `mn completion` without a
+leaf command shows that group's help and also returns `0`.
 
 ### Global options
 
@@ -367,11 +391,19 @@ and rollback.
 
 ```text
 mn notebooks import <directory> [--notebook <notebook>]
+    [--extension <extension>]... [--strip-extension]
     [--on-conflict fail|skip|replace] [--dry-run]
 ```
 
-Imports a flat directory of lowercase `.txt` files containing strict UTF-8. The default conflict
-policy is `fail`:
+Imports regular files directly beneath one flat directory. The default selection is lowercase
+`.txt`; one or more `--extension` options replace that selection with the specified literal,
+ordinal suffixes. Overlapping suffixes use the longest match. Subdirectories and non-regular
+entries are ignored, and every selected file must contain strict UTF-8 text.
+
+By default, the selected extension remains part of the exact page name: `README.txt` becomes
+`README.txt`, and `guide.md` selected with `--extension .md` becomes `guide.md`.
+`--strip-extension` removes the selected suffix after file-name decoding, reproducing the `v0.5.0`
+mapping. The default conflict policy is `fail`:
 
 | Policy | Existing page name |
 | --- | --- |
@@ -387,12 +419,20 @@ rejects imports.
 
 ```text
 mn notebooks export <directory> [--notebook <notebook>]
+    [--append-txt]
     [--name-conflict fail|id-suffix]
 ```
 
-Exports pages as a new flat directory of UTF-8 `.txt` files. The destination path must not already
-exist. The default `fail` policy rejects output-name collisions; `id-suffix` adds Page ID material
-to produce unique names. Export does not change the notebook.
+Exports pages as a new flat directory of BOM-free UTF-8 files. A portable extension already in the
+page name is preserved, so `README.md` exports as `README.md`; an extensionless name such as `memo`
+exports as `memo.txt`. `--append-txt` instead encodes the complete page name and appends `.txt`,
+reproducing the `v0.5.0` mapping. It is the appropriate mode when the directory will be imported by
+`v0.5.0`.
+
+The destination path must not already exist. The default `fail` policy rejects projected output
+name collisions; `id-suffix` adds Page ID material to produce unique physical names. Export does
+not change the notebook. Text export carries bodies and projected names only, not tags, Page IDs,
+timestamps, revisions, or notebook metadata.
 
 ### `notebooks metadata`
 
@@ -419,29 +459,67 @@ page-changing commands; setting it back to `false` remains available.
 
 ```text
 mn new <page-name> [--notebook <notebook>]
+    [--tag <label>]...
     [--editor <executable> [--editor-arg <argument>]...]
 ```
 
 Opens an external editor and creates the page only after the editor exits successfully and the
 content passes validation. A duplicate current page name is rejected. If the editor makes no
-change, no page is created.
+change, no page is created. Each `--tag` value is a literal initial label, not a pattern. Duplicate
+labels are removed and the canonical set is stored atomically with the new page.
+
+### `put`
+
+```text
+mn put <file> [--name <page-name>] [--tag <label>]...
+    [--notebook <notebook>]
+```
+
+Creates one page from one existing regular strict-UTF-8 text file. The default exact page name is
+the complete input leaf name, including its extension; `--name` completely replaces that default.
+Repeatable `--tag` values are literal initial labels with the same semantics as `new --tag`.
+
+`put` does not open an editor, replace an existing page, delete or rename the source, or infer a
+content type from the extension. File validation and page creation either complete together or
+leave no page. Success writes a human-readable summary to standard output.
+
+### `get`
+
+```text
+mn get <page-name> <file> [--tag <tag-pattern>]... [--untagged]
+    [--notebook <notebook>]
+```
+
+Publishes one exact page body as a new BOM-free UTF-8 file. The output path is explicit and is not
+inferred from the page name. The destination parent must already exist, and an existing file,
+directory, symbolic link, or other filesystem entry is never replaced. `get` accepts exact page
+name selection only; it does not accept `--id`.
+
+Repeatable `--tag` patterns are combined with AND and `--untagged` is mutually exclusive with
+them. The body and tag precondition come from one current snapshot. A mismatch or publication
+failure leaves the final destination absent. Success writes a summary to standard output, never
+the page body.
 
 ### `edit`
 
 ```text
-mn edit <page-name> [--notebook <notebook>]
-mn edit --id <uuid-or-prefix> [--notebook <notebook>]
+mn edit <page-name> [--tag <tag-pattern>]... [--untagged]
+    [--notebook <notebook>]
+mn edit --id <uuid-or-prefix> [--tag <tag-pattern>]... [--untagged]
+    [--notebook <notebook>]
     [--editor <executable> [--editor-arg <argument>]...]
 ```
 
 Opens the selected page in an external editor. The update is committed only when the editor exits
 successfully, returns valid content, and the stored page has not changed since editing began. No
-change is written when the editor content is unchanged.
+change is written when the editor content is unchanged. Tag options are target preconditions and
+do not edit the tag set.
 
 ### `ls`
 
 ```text
 mn ls [<page-name-pattern>] [--notebook <notebook>]
+    [--tag <tag-pattern>]... [--untagged] [--show-tags]
     [--sort name|updated|created] [-r|--reverse]
     [--limit <positive-count>] [-l|--long]
 ```
@@ -450,6 +528,11 @@ Lists pages or matches complete page names with a case-sensitive Memoria Note gl
 sort is `name`; `updated` and `created` use stable name and Page ID tie-breaks, and `--reverse` reverses the
 complete selected order. `--limit` returns at most the requested positive number. `--long` includes
 all page metadata columns and the complete Page ID. Listing is read-only.
+
+Repeatable `--tag` patterns are combined with AND. `--untagged` is mutually exclusive with
+`--tag` and matches pages whose canonical tag set is empty. Name and tag filters are applied before
+sorting and limiting. Existing short and long layouts do not show tags unless `--show-tags` is
+specified; that option appends the canonical authoritative tag set.
 
 Glob metacharacters are `*`, `?`, character classes such as `[A-Z]`, negated classes `[!0-9]` or
 `[^0-9]`, and backslash escape. Matching is ordinal, case-sensitive, and does not normalize
@@ -475,6 +558,8 @@ already printed, identifies the output as incomplete, and exits with status `6`.
 
 ```text
 mn find <keyword>... [--notebook <notebook>]
+    [--name <page-name-pattern>]
+    [--tag <tag-pattern>]... [--untagged]
     [--sort name|updated] [--limit <count>]
     [--case-sensitive] [--no-snippet]
 ```
@@ -485,6 +570,10 @@ not create a phrase. One- and two-scalar keywords are accepted. The default uses
 ordinal case-insensitive comparison; `--case-sensitive` uses ordinal case-sensitive comparison.
 Neither mode applies Unicode normalization, diacritic removal, width or kana conversion, or word
 boundaries.
+
+`--name` adds a complete page-name glob. Repeatable `--tag` patterns add AND conditions, while
+`--untagged` requires an empty tag set and cannot be combined with `--tag`. Body keywords, name,
+and every tag condition are all combined with AND before sorting and limiting.
 
 The default sort is `name`, the default limit is `20`, and the maximum is `1000`. A result contains
 the complete Page ID and escaped page name on its first line. Unless `--no-snippet` is used, the
@@ -503,37 +592,70 @@ mn edit --id 744ffba0-0000-0000-0000-000000000000
 ```
 
 Zero results are a successful invocation with no output. `find` searches page bodies; `ls` matches
-page names. Neither command searches multiple notebooks or provides a tag filter. A format `1`
-notebook produces migration guidance; an unknown newer format is rejected without assuming it can
-be migrated. Invalid queries return status `2`, storage or timeout before output returns `5`, and
-process cancellation returns `130`. A failure after one or more results reports incomplete output
-and returns `6`.
+page names. Neither command searches multiple notebooks. A format `1` notebook produces migration
+guidance; an unknown newer format is rejected without assuming it can be migrated. Invalid queries
+return status `2`, storage or timeout before output returns `5`, and process cancellation returns
+`130`. A failure after one or more results reports incomplete output and returns `6`.
+
+### `tags`
+
+```text
+mn tags list [<tag-pattern>] [-l|--long] [--limit <positive-count>]
+    [--notebook <notebook>]
+mn tags show (<page-name> | --id <uuid-or-prefix>) [--notebook <notebook>]
+mn tags add --tag <label>... (<page-name> | --id <uuid-or-prefix>)
+    [--notebook <notebook>]
+mn tags remove --tag <label>... (<page-name> | --id <uuid-or-prefix>)
+    [--notebook <notebook>]
+mn tags replace --tag <label>... (<page-name> | --id <uuid-or-prefix>)
+    [--notebook <notebook>]
+mn tags clear (<page-name> | --id <uuid-or-prefix>) [--notebook <notebook>]
+```
+
+`tags list` returns the distinct labels currently used by at least one page in canonical binary
+order. Its optional argument is a Memoria Note glob over complete labels; `--long` adds the
+distinct page usage count. Removing a label from its last page removes it from this catalog because
+tags are page values, not independent entities. `tags show` writes one canonical label per line and
+writes nothing for an untagged page.
+
+`add`, `remove`, and `replace` require one or more literal `--tag` values. `clear` removes the
+complete set. A mutation that produces the current set succeeds without advancing the page
+revision. A concurrent page change is rejected; changed mutations update only the tag set, update
+time, revision, and its derived index, leaving the Page ID, name, body, and creation time unchanged.
 
 ### `cat`
 
 ```text
-mn cat <page-name> [--notebook <notebook>]
-mn cat --id <uuid-or-prefix> [--notebook <notebook>]
+mn cat <page-name> [--tag <tag-pattern>]... [--untagged]
+    [--notebook <notebook>]
+mn cat --id <uuid-or-prefix> [--tag <tag-pattern>]... [--untagged]
+    [--notebook <notebook>]
 ```
 
 Writes exactly one page body to standard output. It does not add a heading or success message,
-which makes it suitable for redirection and pipelines. Diagnostics remain on standard error.
+which makes it suitable for redirection and pipelines. Diagnostics remain on standard error. Tag
+options are target preconditions and are never included in the body output.
 
 ### `rename`
 
 ```text
-mn rename <page-name> <new-name> [--notebook <notebook>]
-mn rename --id <uuid-or-prefix> <new-name> [--notebook <notebook>]
+mn rename <page-name> <new-name> [--tag <tag-pattern>]... [--untagged]
+    [--notebook <notebook>]
+mn rename --id <uuid-or-prefix> <new-name> [--tag <tag-pattern>]... [--untagged]
+    [--notebook <notebook>]
 ```
 
 Renames one page without changing its Page ID or body. A current page with the replacement name is
-a conflict. `--id` is the safe form for legacy duplicate names.
+a conflict. `--id` is the safe form for legacy duplicate names. Tag options are target
+preconditions and do not change the tag set.
 
 ### `delete`
 
 ```text
-mn delete <page-name> [--notebook <notebook>] [--dry-run] [--force]
-mn delete --id <uuid-or-prefix> [--notebook <notebook>] [--dry-run] [--force]
+mn delete <page-name> [--tag <tag-pattern>]... [--untagged]
+    [--notebook <notebook>] [--dry-run] [--force]
+mn delete --id <uuid-or-prefix> [--tag <tag-pattern>]... [--untagged]
+    [--notebook <notebook>] [--dry-run] [--force]
 ```
 
 `--dry-run` validates and identifies the fixed Page ID without prompting or deleting. Without
@@ -645,15 +767,34 @@ Archive v1 is a logical backup of every authoritative value in one notebook; it 
 SQLite file bytes. It is validated before publication and fully validated before a restore target
 is created. Checksums detect corruption but do not authenticate the archive's source.
 
-The native `v0.3.0` through `v0.5.0` tuple is archive format `1`, content model `2`, and source
+The native `v0.3.0` through `v0.6.0` tuple is archive format `1`, content model `2`, and source
 notebook format `2`.
 The legacy tuple `(1, 1, "1")` is read only by explicit migration. Mixed and unknown tuples are
 rejected rather than interpreted as a nearby version. The normative layout and compatibility
 matrix are in the [archive v1 specification](archive/v1/README.md).
 
-Use archive backup and restore when all notebook metadata and page values must round-trip. Use text
-export and import for human-readable page bodies or transfer through a flat directory; text
-transfer is not a full-fidelity notebook backup.
+Use archive backup and restore when notebook metadata, Page IDs, page names, bodies, tags,
+timestamps, and revisions must round-trip. Use `put` and `get` for one strict-UTF-8 body, or text
+export and import for human-readable bodies in a flat directory. Text transfer does not carry tag,
+identity, timestamp, revision, or notebook metadata and is not a full-fidelity backup.
+
+The default bulk mapping changed in `v0.6.0`:
+
+| Direction | `v0.6.0` default | `v0.5.0`-compatible option |
+| --- | --- | --- |
+| Import | Keep the selected extension in the page name | `--strip-extension` |
+| Export | Preserve a portable page-name extension; otherwise add `.txt` | `--append-txt` |
+
+For example, default import maps `README.md` selected with `--extension .md` to page
+`README.md`, and default export maps that page back to `README.md`. To import a directory produced
+by the `v0.5.0` exporter while recovering its old exact names, use `--strip-extension`. To create a
+directory that the `v0.5.0` importer maps the old way, use `--append-txt`.
+
+Default export and default import are intentionally not exact inverses for every name. An
+extensionless page `memo` exports as `memo.txt`, which default import names `memo.txt`; `memo` and
+`memo.txt` can also project to the same default output name. Use the documented conflict policy or
+archive backup/restore when exact identity round-trip is required. No import or export mode
+overwrites an existing destination implicitly.
 
 ## zsh completion
 
@@ -712,6 +853,8 @@ is observed by the command.
 - Unexpected failures use standard error with a `Fatal:` prefix. Internal exception details are
   not part of normal terminal output.
 - `mn cat` writes only the page body to standard output.
+- `mn get` writes the page body only to its destination file and writes a human summary to standard
+  output.
 - `notebooks backup` writes only binary archive bytes when standard output is selected.
 - `notebooks restore` can read binary archive bytes from standard input.
 - `notebooks metadata <text-option> -` reads the value from standard input.
@@ -750,6 +893,7 @@ The release does not provide general-purpose versioned JSON output, a batch prot
 - `config editor setup` is interactive. Use per-invocation `--editor` options for non-interactive
   execution rather than scripting its prompts.
 - Redirect binary backup and restore streams; terminal-connected binary streams are rejected.
+- `put`, `get`, import, and export use explicit filesystem paths and never prompt for overwrite.
 - Quote workspace, notebook, page, and path arguments according to the calling shell.
 
 ## Migration from `configuration.json`
@@ -864,6 +1008,7 @@ directory changes which `config.toml` the process uses; it does not change the w
 - Notebooks should be kept on a local filesystem; network and synchronized filesystem behavior is
   outside the initial support contract.
 - Workspaces are flat. Notebook discovery does not recurse into subdirectories.
+- Text import and export are flat and do not carry tags or full page identity metadata.
 - Static zsh completion is the only supported shell completion and does not query persisted data.
 - There is no installer, automatic updater, package-manager package, or automatic data migration.
 - There is no versioned machine-readable output interface.
