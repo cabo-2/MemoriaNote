@@ -30,6 +30,12 @@ class ArtifactProfileTests(unittest.TestCase):
             ("v0.2.1-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
             ("v0.3.0-linux-x64.json", checkpoint.HostIdentity("linux", "x64")),
             ("v0.3.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
+            ("v0.4.0-linux-x64.json", checkpoint.HostIdentity("linux", "x64")),
+            ("v0.4.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
+            ("v0.5.0-linux-x64.json", checkpoint.HostIdentity("linux", "x64")),
+            ("v0.5.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
+            ("v0.6.0-linux-x64.json", checkpoint.HostIdentity("linux", "x64")),
+            ("v0.6.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
         )
         for file_name, host in cases:
             with self.subTest(file_name=file_name):

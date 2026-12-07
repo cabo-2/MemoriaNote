@@ -35,6 +35,8 @@ the profile matching the host:
 | `v0.4.0` | Windows x64 | `performance/artifacts/v0.4.0-win-x64.json` |
 | `v0.5.0` | Linux x64 | `performance/artifacts/v0.5.0-linux-x64.json` |
 | `v0.5.0` | Windows x64 | `performance/artifacts/v0.5.0-win-x64.json` |
+| `v0.6.0` | Linux x64 | `performance/artifacts/v0.6.0-linux-x64.json` |
+| `v0.6.0` | Windows x64 | `performance/artifacts/v0.6.0-win-x64.json` |
 
 ## Generate release artifact profiles
 
@@ -42,18 +44,18 @@ After a release is published and its final assets are available, generate both h
 the repository root:
 
 ```console
-bash performance/scripts/generate-release-artifact-profiles.sh v0.5.0 phase-12 native-aot
+bash performance/scripts/generate-release-artifact-profiles.sh v0.6.0 phase-14 native-aot
 ```
 
 The script rejects drafts and prereleases, validates the remote tag commit and tagged product
 version, downloads the two archives and `SHA256SUMS`, and verifies both archive checksums. Downloads
-are stored under `performance/.cache/artifacts/v0.5.0/download/`; the generated profiles are stored
+are stored under `performance/.cache/artifacts/v0.6.0/download/`; the generated profiles are stored
 under `performance/artifacts/`.
 
 The second argument is the explicit scenario support level recorded in both generated profiles.
 It must match the `availability` value of scenarios supported by that release.
 The optional third argument records the deployment kind and defaults to `self-contained`; pass
-`native-aot` for Native AOT releases such as `v0.5.0`.
+`native-aot` for Native AOT releases such as `v0.6.0`.
 
 A matching cache or profile is reused without modification. Existing content that differs from the
 published release is an error and is never overwritten. The script supports later stable release
