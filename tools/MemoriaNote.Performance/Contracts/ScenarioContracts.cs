@@ -72,6 +72,8 @@ internal sealed class ExpectedProcessResult
 
     public bool StandardErrorEmpty { get; set; }
 
+    public int? StandardOutputLineCount { get; set; }
+
     public List<ExpectedFileSystemEntry> FileSystemEntries { get; set; } = [];
 }
 

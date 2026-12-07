@@ -8,6 +8,10 @@ internal sealed record RunOptions
 
     internal string? DatasetRoot { get; init; }
 
+    internal string? DatasetArchivePath { get; init; }
+
+    internal string? FixtureDescriptorPath { get; init; }
+
     internal required string ExecutablePath { get; init; }
 
     internal required string ArtifactId { get; init; }

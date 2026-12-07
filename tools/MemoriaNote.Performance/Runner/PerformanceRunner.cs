@@ -48,6 +48,7 @@ internal sealed class PerformanceRunner
                 runRoot,
                 cancellationToken);
             DatasetManifestDocument? datasetManifest = null;
+            TaggedFixtureDescriptor? fixtureDescriptor = null;
             string? datasetDirectory = null;
             string? datasetIssue = null;
             if (options.DatasetManifestPath != null)
@@ -101,6 +102,38 @@ internal sealed class PerformanceRunner
                     PreparedSha256 = datasetManifest.Prepared.Sha256
                 };
             }
+            if (options.FixtureDescriptorPath != null)
+            {
+                fixtureDescriptor = await ContractLoader.ReadTaggedFixtureDescriptorAsync(
+                    options.FixtureDescriptorPath,
+                    cancellationToken);
+                ValidateFixtureIdentity(options, datasetManifest, fixtureDescriptor);
+                var archiveHash = await ContentHasher.HashFileAsync(
+                    options.DatasetArchivePath!,
+                    cancellationToken);
+                if (!string.Equals(
+                    archiveHash,
+                    fixtureDescriptor.Archive.Sha256,
+                    StringComparison.Ordinal))
+                {
+                    throw new ContractException(
+                        $"Tagged fixture archive checksum mismatch: expected " +
+                        $"{fixtureDescriptor.Archive.Sha256}, actual {archiveHash}.");
+                }
+                result.SchemaVersion = PerformanceResultDocument.CurrentSchemaVersion;
+                result.Dataset!.Fixture = new TaggedFixtureIdentity
+                {
+                    Kind = TaggedFixtureDescriptor.FixtureKind,
+                    Version = fixtureDescriptor.FixtureVersion,
+                    LogicalId = fixtureDescriptor.LogicalId,
+                    ScaleId = fixtureDescriptor.ScaleId,
+                    ArchiveSha256 = fixtureDescriptor.Archive.Sha256,
+                    PageCount = fixtureDescriptor.PageCount,
+                    TaggedPageCount = fixtureDescriptor.TaggedPageCount,
+                    UntaggedPageCount = fixtureDescriptor.UntaggedPageCount,
+                    DistinctTagCount = fixtureDescriptor.DistinctTagCount
+                };
+            }
 
             foreach (var scenario in scenarios)
             {
@@ -121,6 +154,7 @@ internal sealed class PerformanceRunner
                     var prerequisiteIssue = ValidateScenarioPrerequisites(
                         scenario,
                         datasetManifest,
+                        fixtureDescriptor,
                         datasetIssue);
                     if (prerequisiteIssue == null)
                     {
@@ -129,6 +163,7 @@ internal sealed class PerformanceRunner
                             executablePath,
                             runRoot,
                             datasetDirectory,
+                            options.DatasetArchivePath,
                             options.KeepTemporary,
                             cancellationToken);
                     }
@@ -214,6 +249,7 @@ internal sealed class PerformanceRunner
         string executablePath,
         string runRoot,
         string? datasetDirectory,
+        string? datasetArchivePath,
         bool keepTemporary,
         CancellationToken cancellationToken)
     {
@@ -228,6 +264,7 @@ internal sealed class PerformanceRunner
                     runRoot,
                     CreateTrialName(scenario.ScenarioId, "shared"),
                     datasetDirectory,
+                    datasetArchivePath,
                     keepTemporary);
                 var arrangeIssue = await ArrangeAsync(
                     scenario,
@@ -250,6 +287,7 @@ internal sealed class PerformanceRunner
                         runRoot,
                         CreateTrialName(scenario.ScenarioId, $"warmup-{warmup}"),
                         datasetDirectory,
+                        datasetArchivePath,
                         keepTemporary)
                     : null;
                 var context = trial ?? reusedContext!;
@@ -291,6 +329,7 @@ internal sealed class PerformanceRunner
                         runRoot,
                         CreateTrialName(scenario.ScenarioId, $"sample-{sequence}"),
                         datasetDirectory,
+                        datasetArchivePath,
                         keepTemporary)
                     : null;
                 var context = trial ?? reusedContext!;
@@ -431,6 +470,16 @@ internal sealed class PerformanceRunner
             issues.Add("stdout was not empty.");
         if (expected.StandardErrorEmpty && execution.StandardError.Length != 0)
             issues.Add("stderr was not empty.");
+        if (expected.StandardOutputLineCount != null)
+        {
+            var actualLineCount = CountLines(execution.StandardOutputText);
+            if (actualLineCount != expected.StandardOutputLineCount)
+            {
+                issues.Add(
+                    $"Expected {expected.StandardOutputLineCount} stdout lines, " +
+                    $"actual {actualLineCount}.");
+            }
+        }
         foreach (var entry in expected.FileSystemEntries)
         {
             var actualPath = context.Expand(entry.Path);
@@ -458,6 +507,14 @@ internal sealed class PerformanceRunner
             }
         }
         return issues;
+    }
+
+    static int CountLines(string value)
+    {
+        if (value.Length == 0)
+            return 0;
+        var count = value.Count(character => character == '\n');
+        return value[^1] == '\n' ? count : count + 1;
     }
 
     static PerformanceSample CreateSample(int sequence, ValidatedExecution execution)
@@ -562,6 +619,26 @@ internal sealed class PerformanceRunner
             throw new ContractException("extracted-archive measurements require --archive.");
         if (options.ArchivePath != null && !File.Exists(options.ArchivePath))
             throw new FileNotFoundException("The source archive was not found.", options.ArchivePath);
+        if ((options.DatasetArchivePath == null) != (options.FixtureDescriptorPath == null))
+        {
+            throw new ContractException(
+                "--dataset-archive and --fixture-descriptor must be specified together.");
+        }
+        if (options.DatasetArchivePath != null && !File.Exists(options.DatasetArchivePath))
+        {
+            throw new FileNotFoundException(
+                "The tagged fixture archive was not found.",
+                options.DatasetArchivePath);
+        }
+        if (options.FixtureDescriptorPath != null &&
+            !File.Exists(options.FixtureDescriptorPath))
+        {
+            throw new FileNotFoundException(
+                "The tagged fixture descriptor was not found.",
+                options.FixtureDescriptorPath);
+        }
+        if (options.FixtureDescriptorPath != null && options.DatasetManifestPath == null)
+            throw new ContractException("Tagged fixture measurements require --dataset-manifest.");
         if (File.Exists(options.OutputPath))
         {
             throw new ContractException(
@@ -582,6 +659,7 @@ internal sealed class PerformanceRunner
     static string? ValidateScenarioPrerequisites(
         ScenarioDefinition scenario,
         DatasetManifestDocument? dataset,
+        TaggedFixtureDescriptor? fixture,
         string? datasetIssue)
     {
         if (scenario.DatasetId == null)
@@ -592,7 +670,61 @@ internal sealed class PerformanceRunner
             return $"Scenario dataset '{scenario.DatasetId}' does not match '{dataset.DatasetId}'.";
         if (!dataset.Selection.Scales.Any(scale => scale.ScaleId == scenario.ScaleId))
             return $"Dataset scale '{scenario.ScaleId}' was not found.";
+        if (fixture != null && fixture.ScaleId != scenario.ScaleId)
+            return $"Fixture scale '{fixture.ScaleId}' does not match '{scenario.ScaleId}'.";
         return datasetIssue;
+    }
+
+    static void ValidateFixtureIdentity(
+        RunOptions options,
+        DatasetManifestDocument? dataset,
+        TaggedFixtureDescriptor fixture)
+    {
+        if (dataset == null)
+            throw new ContractException("A tagged fixture requires a dataset manifest.");
+        var mismatches = new List<string>();
+        if (fixture.DatasetId != dataset.DatasetId)
+            mismatches.Add("dataset ID");
+        if (fixture.DatasetVersion != dataset.DatasetVersion)
+            mismatches.Add("dataset version");
+        if (fixture.PreparedSha256 != dataset.Prepared.Sha256)
+            mismatches.Add("prepared checksum");
+        var scale = dataset.Selection.Scales.SingleOrDefault(
+            candidate => candidate.ScaleId == fixture.ScaleId);
+        if (scale == null)
+            mismatches.Add("scale ID");
+        else if (fixture.PageCount != scale.PageCount)
+            mismatches.Add("scale page count");
+        if (fixture.LogicalId != CreateFixtureLogicalId(dataset, fixture.ScaleId))
+            mismatches.Add("logical ID");
+        if (Path.GetFileName(options.DatasetArchivePath) != fixture.Archive.FileName)
+            mismatches.Add("archive file name");
+        if (mismatches.Count > 0)
+        {
+            throw new ContractException(
+                $"Tagged fixture identity does not match the dataset input: " +
+                $"{string.Join(", ", mismatches)}.");
+        }
+    }
+
+    static string CreateFixtureLogicalId(
+        DatasetManifestDocument dataset,
+        string scaleId)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var value in new[]
+        {
+            TaggedFixtureDescriptor.CurrentFixtureVersion,
+            dataset.DatasetId,
+            dataset.DatasetVersion,
+            dataset.Prepared.Sha256,
+            scaleId
+        })
+        {
+            hash.AppendData(Encoding.UTF8.GetBytes(value));
+            hash.AppendData([0]);
+        }
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
 
     static RunFailure CreateFailure(

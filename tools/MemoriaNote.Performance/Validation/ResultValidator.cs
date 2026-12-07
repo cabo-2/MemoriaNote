@@ -10,10 +10,11 @@ internal static partial class ResultValidator
     {
         ArgumentNullException.ThrowIfNull(result);
         var issues = new List<string>();
-        if (result.SchemaVersion != PerformanceResultDocument.CurrentSchemaVersion)
+        if (result.SchemaVersion is not (
+            PerformanceResultDocument.LegacySchemaVersion or
+            PerformanceResultDocument.CurrentSchemaVersion))
         {
-            issues.Add(
-                $"schemaVersion must be '{PerformanceResultDocument.CurrentSchemaVersion}'.");
+            issues.Add("schemaVersion must be '1' or '2'.");
         }
         RequireText(result.Run.RunId, "run.runId", issues);
         RequireText(result.Run.RunnerVersion, "run.runnerVersion", issues);
@@ -52,6 +53,17 @@ internal static partial class ResultValidator
             RequireText(result.Dataset.DatasetVersion, "dataset.datasetVersion", issues);
             RequireText(result.Dataset.SourceRevision, "dataset.sourceRevision", issues);
             ValidateSha256(result.Dataset.PreparedSha256, "dataset.preparedSha256", issues);
+            ValidateFixture(result.Dataset.Fixture, "dataset.fixture", issues);
+        }
+        if (result.SchemaVersion == PerformanceResultDocument.LegacySchemaVersion &&
+            result.Dataset?.Fixture != null)
+        {
+            issues.Add("dataset.fixture must be absent from result version 1.");
+        }
+        if (result.SchemaVersion == PerformanceResultDocument.CurrentSchemaVersion &&
+            result.Dataset?.Fixture == null)
+        {
+            issues.Add("dataset.fixture is required for result version 2.");
         }
 
         RequireText(result.Environment.EnvironmentLabel, "environment.environmentLabel", issues);
@@ -103,6 +115,30 @@ internal static partial class ResultValidator
         }
 
         return issues;
+    }
+
+    static void ValidateFixture(
+        TaggedFixtureIdentity? fixture,
+        string path,
+        List<string> issues)
+    {
+        if (fixture == null)
+            return;
+        if (fixture.Kind != TaggedFixtureDescriptor.FixtureKind)
+            issues.Add($"{path}.kind must be 'tagged-cm2'.");
+        if (fixture.Version != TaggedFixtureDescriptor.CurrentFixtureVersion)
+            issues.Add($"{path}.version must be 'tagged-cm2-v1'.");
+        ValidateSha256(fixture.LogicalId, $"{path}.logicalId", issues);
+        RequireText(fixture.ScaleId, $"{path}.scaleId", issues);
+        ValidateSha256(fixture.ArchiveSha256, $"{path}.archiveSha256", issues);
+        if (fixture.PageCount <= 0)
+            issues.Add($"{path}.pageCount must be positive.");
+        if (fixture.TaggedPageCount < 0 || fixture.UntaggedPageCount < 0)
+            issues.Add($"{path} tagged and untagged page counts cannot be negative.");
+        if (fixture.TaggedPageCount + fixture.UntaggedPageCount != fixture.PageCount)
+            issues.Add($"{path} tagged and untagged page counts must equal pageCount.");
+        if (fixture.DistinctTagCount < 0)
+            issues.Add($"{path}.distinctTagCount cannot be negative.");
     }
 
     static void ValidateSamples(

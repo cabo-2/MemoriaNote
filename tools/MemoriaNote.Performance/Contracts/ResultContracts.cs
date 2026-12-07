@@ -2,9 +2,10 @@ namespace MemoriaNote.Performance.Contracts;
 
 internal sealed class PerformanceResultDocument
 {
-    internal const string CurrentSchemaVersion = "1";
+    internal const string LegacySchemaVersion = "1";
+    internal const string CurrentSchemaVersion = "2";
 
-    public string SchemaVersion { get; set; } = CurrentSchemaVersion;
+    public string SchemaVersion { get; set; } = LegacySchemaVersion;
 
     public RunIdentity Run { get; set; } = new();
 
@@ -66,6 +67,29 @@ internal sealed class DatasetIdentity
     public string SourceRevision { get; set; } = string.Empty;
 
     public string PreparedSha256 { get; set; } = string.Empty;
+
+    public TaggedFixtureIdentity? Fixture { get; set; }
+}
+
+internal sealed class TaggedFixtureIdentity
+{
+    public string Kind { get; set; } = string.Empty;
+
+    public string Version { get; set; } = string.Empty;
+
+    public string LogicalId { get; set; } = string.Empty;
+
+    public string ScaleId { get; set; } = string.Empty;
+
+    public string ArchiveSha256 { get; set; } = string.Empty;
+
+    public int PageCount { get; set; }
+
+    public int TaggedPageCount { get; set; }
+
+    public int UntaggedPageCount { get; set; }
+
+    public int DistinctTagCount { get; set; }
 }
 
 internal sealed class EnvironmentIdentity

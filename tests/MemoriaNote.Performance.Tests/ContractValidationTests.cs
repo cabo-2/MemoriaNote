@@ -51,6 +51,16 @@ public sealed class ContractValidationTests
             Assert.That(
                 manifests.SelectMany(manifest => manifest.Scenarios),
                 Has.All.Property("MeasurementCount").GreaterThanOrEqualTo(20));
+            Assert.That(
+                manifests.SelectMany(manifest => manifest.Scenarios)
+                    .Count(scenario => scenario.ScenarioId.Contains(
+                        ".tagged.", StringComparison.Ordinal)),
+                Is.EqualTo(14));
+            Assert.That(
+                manifests.SelectMany(manifest => manifest.Scenarios)
+                    .Where(scenario => scenario.ScenarioId.Contains(
+                        ".tagged.", StringComparison.Ordinal)),
+                Has.All.Property("ResetPolicy").EqualTo("reuse-state"));
         }
     }
 

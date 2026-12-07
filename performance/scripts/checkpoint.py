@@ -26,6 +26,7 @@ from typing import BinaryIO, Callable, Mapping, Sequence
 
 
 SCHEMA_VERSION = "1"
+SESSION_SCHEMA_VERSION = "2"
 SUPPORTED_HOSTS = {"Linux": "linux", "Windows": "windows"}
 SUPPORTED_ARCHITECTURES = {
     "amd64": "x64",
@@ -73,6 +74,18 @@ class RunSpec:
     name: str
     scenario_manifest: Path
     dataset_manifest: Path | None = None
+    fixture_scale: str | None = None
+    fixture_page_count: int | None = None
+    fixture_tagged_page_count: int | None = None
+    fixture_untagged_page_count: int | None = None
+    fixture_distinct_tag_count: int | None = None
+
+
+@dataclass(frozen=True)
+class FixtureInput:
+    archive_path: Path
+    descriptor_path: Path
+    descriptor: dict
 
 
 DownloadFunction = Callable[[str, BinaryIO], None]
@@ -91,6 +104,11 @@ RUN_SPECS = (
             "scenario-manifest-v1.dotnet-docs-en-pages-10000.extracted-archive.json"
         ),
         Path("performance/datasets/dotnet-docs-en/dataset-manifest.json"),
+        "pages-10000",
+        10000,
+        10000,
+        0,
+        34,
     ),
     RunSpec(
         "mdn-translated-content-ja",
@@ -100,6 +118,11 @@ RUN_SPECS = (
             "extracted-archive.json"
         ),
         Path("performance/datasets/mdn-translated-content-ja/dataset-manifest.json"),
+        "pages-10000",
+        10000,
+        10000,
+        0,
+        616,
     ),
 )
 
@@ -550,6 +573,94 @@ def verify_dataset(
     return prepared_root
 
 
+def materialize_tagged_fixture(
+    spec: RunSpec,
+    prepared_root: Path,
+    output_root: Path,
+    command: CommandFunction | None = None,
+) -> FixtureInput:
+    if spec.dataset_manifest is None or spec.fixture_scale is None:
+        raise WorkflowError(f"Run spec '{spec.name}' does not define a tagged fixture.")
+    executor = command or run_command
+    output_root.mkdir(parents=True, exist_ok=False)
+    archive_path = output_root / f"{spec.name}-{spec.fixture_scale}.cm2.zip"
+    descriptor_path = output_root / f"{spec.name}-{spec.fixture_scale}.fixture.json"
+    arguments = [
+        "dotnet",
+        "run",
+        "--configuration",
+        "Release",
+        "--no-build",
+        "--project",
+        str(DATASET_PROJECT),
+        "--",
+        "materialize-tagged-archive",
+        "--manifest",
+        str(REPOSITORY_ROOT / spec.dataset_manifest),
+        "--dataset-root",
+        str(prepared_root),
+        "--scale",
+        spec.fixture_scale,
+        "--output",
+        str(archive_path),
+        "--descriptor",
+        str(descriptor_path),
+    ]
+    result = executor(arguments, REPOSITORY_ROOT)
+    require_success(result, f"Tagged fixture materialization for {spec.name}")
+    if not archive_path.is_file() or not descriptor_path.is_file():
+        raise WorkflowError(f"Tagged fixture materialization for {spec.name} was incomplete.")
+    descriptor = read_json(descriptor_path, "Tagged fixture descriptor")
+    required = {
+        "schemaVersion",
+        "fixtureVersion",
+        "logicalId",
+        "datasetId",
+        "datasetVersion",
+        "preparedSha256",
+        "scaleId",
+        "pageCount",
+        "taggedPageCount",
+        "untaggedPageCount",
+        "distinctTagCount",
+        "archive",
+    }
+    require_exact_keys(descriptor, required, set(), "Tagged fixture descriptor")
+    if descriptor["schemaVersion"] != "1":
+        raise WorkflowError("Tagged fixture descriptor schemaVersion is not supported.")
+    if descriptor["fixtureVersion"] != "tagged-cm2-v1":
+        raise WorkflowError("Tagged fixture version is not supported.")
+    if not SHA256_PATTERN.fullmatch(require_text(descriptor["logicalId"], "logicalId")):
+        raise WorkflowError("Tagged fixture logicalId must be a lowercase SHA-256 value.")
+    expected_statistics = {
+        "scaleId": spec.fixture_scale,
+        "pageCount": spec.fixture_page_count,
+        "taggedPageCount": spec.fixture_tagged_page_count,
+        "untaggedPageCount": spec.fixture_untagged_page_count,
+        "distinctTagCount": spec.fixture_distinct_tag_count,
+    }
+    for field, expected in expected_statistics.items():
+        if descriptor[field] != expected:
+            raise WorkflowError(
+                f"Tagged fixture {field} mismatch for {spec.name}: "
+                f"expected {expected}, actual {descriptor[field]}."
+            )
+    archive = descriptor["archive"]
+    if not isinstance(archive, dict):
+        raise WorkflowError("Tagged fixture descriptor archive must be an object.")
+    require_exact_keys(
+        archive, {"fileName", "sha256"}, set(), "Tagged fixture archive"
+    )
+    if archive["fileName"] != archive_path.name:
+        raise WorkflowError("Tagged fixture archive file name does not match its descriptor.")
+    archive_sha256 = require_text(archive["sha256"], "archive.sha256")
+    if not SHA256_PATTERN.fullmatch(archive_sha256):
+        raise WorkflowError("Tagged fixture archive SHA-256 is invalid.")
+    if sha256_file(archive_path) != archive_sha256:
+        raise WorkflowError("Tagged fixture archive checksum does not match its descriptor.")
+    return FixtureInput(archive_path, descriptor_path, descriptor)
+
+
 def resolve_artifact_input(
     profile: Mapping[str, object],
     cache_root: Path,
@@ -756,6 +867,7 @@ def runner_arguments(
     cache_root: Path,
     power_mode_note: str | None,
     keep_temporary: bool,
+    fixture: FixtureInput | None = None,
 ) -> list[str]:
     arguments = runner_base_arguments(action)
     arguments.extend(
@@ -797,6 +909,15 @@ def runner_arguments(
                 repository_relative(manifest_path),
                 "--dataset-root",
                 str(dataset_prepared_root(manifest, cache_root)),
+            ]
+        )
+    if fixture is not None:
+        arguments.extend(
+            [
+                "--dataset-archive",
+                str(fixture.archive_path),
+                "--fixture-descriptor",
+                str(fixture.descriptor_path),
             ]
         )
     if power_mode_note:
@@ -878,7 +999,7 @@ def create_session_record(
     sdk_version: str,
 ) -> dict:
     return {
-        "schemaVersion": SCHEMA_VERSION,
+        "schemaVersion": SESSION_SCHEMA_VERSION,
         "sessionId": session_id,
         "roadmapId": arguments.roadmap_id,
         "description": arguments.description,
@@ -903,6 +1024,7 @@ def create_session_record(
             )
         },
         "inputs": session_input_records(profile_path),
+        "fixtures": [],
         "results": [],
         "failures": [],
     }
@@ -926,9 +1048,12 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
     artifact_input = resolve_artifact_input(
         profile, cache_root, arguments.artifact_input
     )
+    prepared_roots: dict[str, Path] = {}
     for spec in RUN_SPECS:
         if spec.dataset_manifest is not None:
-            verify_dataset(REPOSITORY_ROOT / spec.dataset_manifest, cache_root)
+            prepared_roots[spec.name] = verify_dataset(
+                REPOSITORY_ROOT / spec.dataset_manifest, cache_root
+            )
 
     build = run_command(
         [
@@ -969,6 +1094,39 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
             profile, artifact_input, work_root / "artifact"
         )
         verify_product_version(profile, executable)
+        fixtures: dict[str, FixtureInput] = {}
+        if profile["scenarioSupportLevel"] == "phase-14":
+            for spec in RUN_SPECS:
+                if spec.fixture_scale is None:
+                    continue
+                stage = f"fixture:{spec.name}"
+                fixture = materialize_tagged_fixture(
+                    spec,
+                    prepared_roots[spec.name],
+                    work_root / "fixtures" / spec.name,
+                )
+                fixtures[spec.name] = fixture
+                descriptor = fixture.descriptor
+                archive = descriptor["archive"]
+                assert isinstance(archive, dict)
+                session["fixtures"].append(
+                    {
+                        "result": spec.name,
+                        "kind": "tagged-cm2",
+                        "version": descriptor["fixtureVersion"],
+                        "logicalId": descriptor["logicalId"],
+                        "datasetId": descriptor["datasetId"],
+                        "datasetVersion": descriptor["datasetVersion"],
+                        "preparedSha256": descriptor["preparedSha256"],
+                        "scaleId": descriptor["scaleId"],
+                        "archiveSha256": archive["sha256"],
+                        "pageCount": descriptor["pageCount"],
+                        "taggedPageCount": descriptor["taggedPageCount"],
+                        "untaggedPageCount": descriptor["untaggedPageCount"],
+                        "distinctTagCount": descriptor["distinctTagCount"],
+                    }
+                )
+                write_json_new_or_replace(session_path, session)
         for spec in RUN_SPECS:
             stage = f"describe:{spec.name}"
             describe = run_command(
@@ -984,6 +1142,7 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
                     cache_root,
                     arguments.power_mode_note,
                     arguments.keep_temporary,
+                    fixtures.get(spec.name),
                 ),
                 REPOSITORY_ROOT,
             )
@@ -1004,6 +1163,7 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
                     cache_root,
                     arguments.power_mode_note,
                     arguments.keep_temporary,
+                    fixtures.get(spec.name),
                 ),
                 REPOSITORY_ROOT,
             )
@@ -1085,9 +1245,12 @@ def validate_session_record(session: Mapping[str, object]) -> None:
         "results",
         "failures",
     }
-    require_exact_keys(session, required, set(), "Checkpoint session")
-    if session["schemaVersion"] != SCHEMA_VERSION:
+    schema_version = session.get("schemaVersion")
+    if schema_version not in {"1", SESSION_SCHEMA_VERSION}:
         raise WorkflowError("Checkpoint session schemaVersion is not supported.")
+    if schema_version == SESSION_SCHEMA_VERSION:
+        required.add("fixtures")
+    require_exact_keys(session, required, set(), "Checkpoint session")
     require_text(session["sessionId"], "sessionId")
     roadmap_id = require_text(session["roadmapId"], "roadmapId")
     validate_roadmap_id(roadmap_id)
@@ -1137,16 +1300,19 @@ def validate_session_record(session: Mapping[str, object]) -> None:
         raise WorkflowError("artifact.sourceCommit must be a full lowercase Git commit SHA.")
 
     inputs = session["inputs"]
+    fixtures = session.get("fixtures", [])
     results = session["results"]
     failures = session["failures"]
     for name, collection in (
         ("inputs", inputs),
+        ("fixtures", fixtures),
         ("results", results),
         ("failures", failures),
     ):
         if not isinstance(collection, list):
             raise WorkflowError(f"Checkpoint session {name} must be an array.")
     assert isinstance(inputs, list)
+    assert isinstance(fixtures, list)
     assert isinstance(results, list)
     assert isinstance(failures, list)
     for item in inputs:
@@ -1164,6 +1330,52 @@ def validate_session_record(session: Mapping[str, object]) -> None:
         validate_relative_path(item["path"], "input.path")
         if not SHA256_PATTERN.fullmatch(require_text(item["sha256"], "input.sha256")):
             raise WorkflowError("input.sha256 must be a lowercase SHA-256 value.")
+    fixture_results = []
+    fixture_fields = {
+        "result",
+        "kind",
+        "version",
+        "logicalId",
+        "datasetId",
+        "datasetVersion",
+        "preparedSha256",
+        "scaleId",
+        "archiveSha256",
+        "pageCount",
+        "taggedPageCount",
+        "untaggedPageCount",
+        "distinctTagCount",
+    }
+    for item in fixtures:
+        if not isinstance(item, dict):
+            raise WorkflowError("Checkpoint fixture entry must be an object.")
+        require_exact_keys(item, fixture_fields, set(), "Checkpoint fixture entry")
+        fixture_results.append(require_text(item["result"], "fixture.result"))
+        if item["kind"] != "tagged-cm2" or item["version"] != "tagged-cm2-v1":
+            raise WorkflowError("Checkpoint fixture kind or version is not supported.")
+        for field in (
+            "logicalId",
+            "preparedSha256",
+            "archiveSha256",
+        ):
+            if not SHA256_PATTERN.fullmatch(require_text(item[field], f"fixture.{field}")):
+                raise WorkflowError(f"fixture.{field} must be a lowercase SHA-256 value.")
+        for field in ("datasetId", "datasetVersion", "scaleId"):
+            require_text(item[field], f"fixture.{field}")
+        for field in (
+            "pageCount",
+            "taggedPageCount",
+            "untaggedPageCount",
+            "distinctTagCount",
+        ):
+            if not isinstance(item[field], int) or item[field] < 0:
+                raise WorkflowError(f"fixture.{field} must be a non-negative integer.")
+        if item["pageCount"] <= 0:
+            raise WorkflowError("fixture.pageCount must be positive.")
+        if item["taggedPageCount"] + item["untaggedPageCount"] != item["pageCount"]:
+            raise WorkflowError("Checkpoint fixture page statistics are inconsistent.")
+    if len(fixture_results) != len(set(fixture_results)):
+        raise WorkflowError("Checkpoint fixture result names must be unique.")
     result_names = []
     for item in results:
         if not isinstance(item, dict):
@@ -1195,6 +1407,14 @@ def validate_session_record(session: Mapping[str, object]) -> None:
             raise WorkflowError("Valid checkpoint session does not contain every result.")
         if any(item["status"] != "valid" or not item["validated"] for item in results):
             raise WorkflowError("Valid checkpoint session contains an invalid result entry.")
+        support_level = artifact["scenarioSupportLevel"]
+        expected_fixture_results = (
+            [spec.name for spec in RUN_SPECS if spec.fixture_scale is not None]
+            if support_level == "phase-14"
+            else []
+        )
+        if fixture_results != expected_fixture_results:
+            raise WorkflowError("Valid checkpoint session has incorrect fixture identities.")
     for item in failures:
         if not isinstance(item, dict):
             raise WorkflowError("Checkpoint failure entry must be an object.")
@@ -1217,7 +1437,10 @@ def validate_report_inputs(session: Mapping[str, object], results: Sequence[dict
     expected_target = None
     expected_environment = None
     expected_runner = None
-    for result in results:
+    fixture_entries = session.get("fixtures", [])
+    assert isinstance(fixture_entries, list)
+    fixtures_by_result = {entry["result"]: entry for entry in fixture_entries}
+    for result, session_result in zip(results, session_results, strict=True):
         target = result.get("target")
         environment = result.get("environment")
         run = result.get("run")
@@ -1240,6 +1463,29 @@ def validate_report_inputs(session: Mapping[str, object], results: Sequence[dict
                 raise WorkflowError(f"Performance result target mismatch: {key}.")
         if environment.get("environmentLabel") != session["environmentLabel"]:
             raise WorkflowError("Performance result environment label mismatch.")
+        expected_fixture = fixtures_by_result.get(session_result["name"])
+        dataset = result.get("dataset")
+        actual_fixture = dataset.get("fixture") if isinstance(dataset, dict) else None
+        if expected_fixture is None and actual_fixture is not None:
+            raise WorkflowError("Performance result has an unexpected fixture identity.")
+        if expected_fixture is not None:
+            if not isinstance(actual_fixture, dict):
+                raise WorkflowError("Performance result fixture identity is missing.")
+            for session_key, result_key in (
+                ("kind", "kind"),
+                ("version", "version"),
+                ("logicalId", "logicalId"),
+                ("scaleId", "scaleId"),
+                ("archiveSha256", "archiveSha256"),
+                ("pageCount", "pageCount"),
+                ("taggedPageCount", "taggedPageCount"),
+                ("untaggedPageCount", "untaggedPageCount"),
+                ("distinctTagCount", "distinctTagCount"),
+            ):
+                if expected_fixture[session_key] != actual_fixture.get(result_key):
+                    raise WorkflowError(
+                        f"Performance result fixture mismatch: {result_key}."
+                    )
         target_identity = tuple(sorted(target.items()))
         environment_identity = json.dumps(environment, sort_keys=True)
         runner_identity = (run.get("runnerVersion"), run.get("runnerCommit"))
@@ -1368,6 +1614,30 @@ def render_report(session: Mapping[str, object], results: Sequence[dict]) -> str
             lines.append(
                 f"| {markdown(dataset['datasetId'])} | {markdown(dataset['datasetVersion'])} | "
                 f"{code(dataset['sourceRevision'])} | {code(dataset['preparedSha256'])} |"
+            )
+
+    fixtures = []
+    for result in results:
+        dataset = result.get("dataset")
+        if isinstance(dataset, dict) and isinstance(dataset.get("fixture"), dict):
+            fixtures.append((dataset, dataset["fixture"]))
+    if fixtures:
+        lines.extend(
+            [
+                "",
+                "## Tagged fixtures",
+                "",
+                "| Dataset | Kind / version | Logical ID | Scale | Archive SHA-256 | Pages | Tagged / untagged | Distinct tags |",
+                "| --- | --- | --- | --- | --- | ---: | ---: | ---: |",
+            ]
+        )
+        for dataset, fixture in fixtures:
+            lines.append(
+                f"| {markdown(dataset['datasetId'])} | {markdown(fixture['kind'])} / {markdown(fixture['version'])} | "
+                f"{code(fixture['logicalId'])} | {markdown(fixture['scaleId'])} | "
+                f"{code(fixture['archiveSha256'])} | {markdown(fixture['pageCount'])} | "
+                f"{markdown(fixture['taggedPageCount'])} / {markdown(fixture['untaggedPageCount'])} | "
+                f"{markdown(fixture['distinctTagCount'])} |"
             )
 
     lines.extend(

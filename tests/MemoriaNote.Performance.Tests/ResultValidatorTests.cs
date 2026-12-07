@@ -81,6 +81,54 @@ public sealed class ResultValidatorTests
             Has.Some.Contains("scenarioSupportLevel is required"));
     }
 
+    /// <summary>Verifies result version 2 requires and accepts complete fixture identity.</summary>
+    [Test]
+    public void Validate_VersionTwoFixture_IsValid()
+    {
+        var result = CreateValidResult();
+        result.SchemaVersion = PerformanceResultDocument.CurrentSchemaVersion;
+        result.Dataset = new DatasetIdentity
+        {
+            DatasetId = "test-dataset",
+            DatasetVersion = "1",
+            SourceRevision = "revision",
+            PreparedSha256 = new string('a', 64),
+            Fixture = new TaggedFixtureIdentity
+            {
+                Kind = "tagged-cm2",
+                Version = "tagged-cm2-v1",
+                LogicalId = new string('b', 64),
+                ScaleId = "pages-2",
+                ArchiveSha256 = new string('c', 64),
+                PageCount = 2,
+                TaggedPageCount = 1,
+                UntaggedPageCount = 1,
+                DistinctTagCount = 1
+            }
+        };
+
+        Assert.That(ResultValidator.Validate(result), Is.Empty);
+    }
+
+    /// <summary>Verifies fixture identity cannot be written into a legacy result.</summary>
+    [Test]
+    public void Validate_VersionOneFixture_IsRejected()
+    {
+        var result = CreateValidResult();
+        result.Dataset = new DatasetIdentity
+        {
+            DatasetId = "test-dataset",
+            DatasetVersion = "1",
+            SourceRevision = "revision",
+            PreparedSha256 = new string('a', 64),
+            Fixture = new TaggedFixtureIdentity()
+        };
+
+        Assert.That(
+            ResultValidator.Validate(result),
+            Has.Some.Contains("must be absent from result version 1"));
+    }
+
     internal static PerformanceResultDocument CreateValidResult()
     {
         var samples = Enumerable.Range(1, 20)

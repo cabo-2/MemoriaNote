@@ -200,6 +200,42 @@ internal static partial class ManifestValidators
         return issues;
     }
 
+    internal static IReadOnlyList<string> Validate(TaggedFixtureDescriptor descriptor)
+    {
+        ArgumentNullException.ThrowIfNull(descriptor);
+        var issues = new List<string>();
+        if (descriptor.SchemaVersion != TaggedFixtureDescriptor.CurrentSchemaVersion)
+            issues.Add("schemaVersion must be '1'.");
+        if (descriptor.FixtureVersion != TaggedFixtureDescriptor.CurrentFixtureVersion)
+            issues.Add("fixtureVersion must be 'tagged-cm2-v1'.");
+        ValidateSha256(descriptor.LogicalId, "logicalId", issues);
+        ValidateIdentifier(descriptor.DatasetId, "datasetId", issues);
+        ValidateIdentifier(descriptor.DatasetVersion, "datasetVersion", issues);
+        ValidateSha256(descriptor.PreparedSha256, "preparedSha256", issues);
+        ValidateIdentifier(descriptor.ScaleId, "scaleId", issues);
+        if (descriptor.PageCount <= 0)
+            issues.Add("pageCount must be positive.");
+        if (descriptor.TaggedPageCount < 0 || descriptor.UntaggedPageCount < 0)
+            issues.Add("tagged and untagged page counts cannot be negative.");
+        if (descriptor.TaggedPageCount + descriptor.UntaggedPageCount !=
+            descriptor.PageCount)
+        {
+            issues.Add("taggedPageCount plus untaggedPageCount must equal pageCount.");
+        }
+        if (descriptor.DistinctTagCount < 0)
+            issues.Add("distinctTagCount cannot be negative.");
+        if (string.IsNullOrWhiteSpace(descriptor.Archive.FileName) ||
+            descriptor.Archive.FileName.Contains('/') ||
+            descriptor.Archive.FileName.Contains('\\') ||
+            descriptor.Archive.FileName is "." or ".." ||
+            Path.GetFileName(descriptor.Archive.FileName) != descriptor.Archive.FileName)
+        {
+            issues.Add("archive.fileName must be a file name without a directory.");
+        }
+        ValidateSha256(descriptor.Archive.Sha256, "archive.sha256", issues);
+        return issues;
+    }
+
     static void ValidateCommand(
         ProcessCommandDefinition command,
         string path,
@@ -225,6 +261,8 @@ internal static partial class ManifestValidators
             issues.Add($"{path}.standardOutputContains cannot contain empty values.");
         if (expected.StandardErrorContains.Any(string.IsNullOrEmpty))
             issues.Add($"{path}.standardErrorContains cannot contain empty values.");
+        if (expected.StandardOutputLineCount < 0)
+            issues.Add($"{path}.standardOutputLineCount cannot be negative.");
         for (var index = 0; index < expected.FileSystemEntries.Count; index++)
         {
             var entry = expected.FileSystemEntries[index];
