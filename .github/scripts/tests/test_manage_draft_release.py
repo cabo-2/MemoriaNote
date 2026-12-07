@@ -189,6 +189,10 @@ class DraftPreparationTests(unittest.TestCase):
         self.assertIn("--draft", create)
         self.assertIn("--verify-tag", create)
         self.assertIn("--generate-notes", create)
+        notes = create[create.index("--notes") + 1]
+        self.assertIn("Page-tag and text-transfer artifact smoke", notes)
+        self.assertIn("Schema v2 and archive v1/CM2 compatibility", notes)
+        self.assertIn("v0.5 text-transfer compatibility mappings", notes)
         self.assertFalse(result["reused"])
 
     def test_prepare_reuses_draft_preserves_body_and_removes_old_checksum(self) -> None:

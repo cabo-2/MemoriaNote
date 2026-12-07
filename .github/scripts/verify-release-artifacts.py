@@ -371,6 +371,17 @@ def require_contains(result: CommandResult, value: str, stream: str = "stdout") 
         )
 
 
+def require_file_bytes(path: Path, expected: bytes, purpose: str) -> None:
+    try:
+        actual = path.read_bytes()
+    except OSError as error:
+        raise VerificationError(f"{purpose} could not be read from {path}: {error}") from error
+    if actual != expected:
+        raise VerificationError(
+            f"{purpose} at {path} did not contain the expected bytes"
+        )
+
+
 def run_artifact_smoke(
     executable: Path,
     rid: str,
@@ -419,7 +430,15 @@ def run_artifact_smoke(
     help_result = invoke("--help")
     require_exit_code(help_result, 0)
     require_empty_stderr(help_result)
-    for text in ("Usage: mn", "create", "notebooks", "completion"):
+    for text in (
+        "Usage: mn",
+        "create",
+        "notebooks",
+        "completion",
+        "tags",
+        "put",
+        "get",
+    ):
         require_contains(help_result, text)
 
     invalid = invoke("--artifact-smoke-invalid-option")
@@ -452,7 +471,17 @@ def run_artifact_smoke(
                 completion.standard_error,
             )
         )
-    for text in ("--workspace", "notebooks", "completion"):
+    for text in (
+        "--workspace",
+        "notebooks",
+        "completion",
+        "_mn_tags",
+        "_mn_put",
+        "_mn_get",
+        "--show-tags",
+        "--strip-extension",
+        "--append-txt",
+    ):
         require_contains(completion, text)
     application_data = Path(
         environment["MEMORIA_NOTE_APPLICATION_DATA_DIRECTORY"]
@@ -509,6 +538,10 @@ Path(sys.argv[-1]).write_text(
     new_page = invoke(
         "new",
         page_name,
+        "--tag",
+        "active",
+        "--tag",
+        "release-日本語",
         "--editor",
         sys.executable,
         f"--editor-arg={editor_helper}",
@@ -518,10 +551,12 @@ Path(sys.argv[-1]).write_text(
     require_empty_stderr(new_page)
     require_contains(new_page, f'Created page "{page_name}"')
 
-    listed = invoke("ls")
+    listed = invoke("ls", "--tag", "active", "--show-tags")
     require_exit_code(listed, 0)
     require_empty_stderr(listed)
     require_contains(listed, page_name)
+    require_contains(listed, "active")
+    require_contains(listed, "release-日本語")
 
     displayed = invoke("cat", page_name)
     require_exit_code(displayed, 0)
@@ -536,10 +571,153 @@ Path(sys.argv[-1]).write_text(
             )
         )
 
-    found = invoke("find", "Published", "--no-snippet")
+    found = invoke(
+        "find",
+        "Published",
+        "--name",
+        "Page*",
+        "--tag",
+        "active",
+        "--tag",
+        "release-*",
+        "--no-snippet",
+    )
     require_exit_code(found, 0)
     require_empty_stderr(found)
     require_contains(found, page_name)
+
+    tag_catalog = invoke("tags", "list", "--long")
+    require_exit_code(tag_catalog, 0)
+    require_empty_stderr(tag_catalog)
+    require_contains(tag_catalog, "active")
+    require_contains(tag_catalog, "release-日本語")
+
+    tag_add = invoke("tags", "add", "--tag", "verified", page_name)
+    require_exit_code(tag_add, 0)
+    require_empty_stderr(tag_add)
+    require_contains(tag_add, "changed; count=3")
+    page_tags = invoke("tags", "show", page_name)
+    require_exit_code(page_tags, 0)
+    require_empty_stderr(page_tags)
+    for label in ("active", "release-日本語", "verified"):
+        require_contains(page_tags, label)
+
+    put_source = root / "artifact input 日本語.md"
+    put_body = "Put artifact body 日本語\r\nsecond line\n"
+    put_source.write_bytes(put_body.encode("utf-8"))
+    put_page_name = "artifact-input.md"
+    put_result = invoke(
+        "put",
+        str(put_source),
+        "--name",
+        put_page_name,
+        "--tag",
+        "transfer",
+    )
+    require_exit_code(put_result, 0)
+    require_empty_stderr(put_result)
+    require_contains(put_result, "Put completed:")
+
+    get_destination = root / "artifact output 日本語.md"
+    get_result = invoke(
+        "get",
+        "--tag",
+        "transfer",
+        put_page_name,
+        str(get_destination),
+    )
+    require_exit_code(get_result, 0)
+    require_empty_stderr(get_result)
+    require_contains(get_result, "Get completed:")
+    require_file_bytes(
+        get_destination,
+        put_body.encode("utf-8"),
+        "single-file get output",
+    )
+
+    import_source = root / "multi extension import 日本語"
+    import_source.mkdir()
+    (import_source / "Imported.txt").write_text(
+        "imported text", encoding="utf-8", newline="\n"
+    )
+    (import_source / "Guide.md").write_text(
+        "imported markdown", encoding="utf-8", newline="\n"
+    )
+    imported = invoke(
+        "notebooks",
+        "import",
+        str(import_source),
+        "--extension",
+        ".txt",
+        "--extension",
+        ".md",
+    )
+    require_exit_code(imported, 0)
+    require_empty_stderr(imported)
+    require_contains(imported, "created=2")
+    imported_markdown = invoke("cat", "Guide.md")
+    require_exit_code(imported_markdown, 0)
+    require_empty_stderr(imported_markdown)
+    if imported_markdown.standard_output != b"imported markdown":
+        raise VerificationError(
+            format_command_failure(
+                imported_markdown.arguments,
+                "did not preserve an extension-aware imported page",
+                imported_markdown.standard_output,
+                imported_markdown.standard_error,
+            )
+        )
+
+    compatibility_source = root / "v0.5 compatibility import 日本語"
+    compatibility_source.mkdir()
+    (compatibility_source / "Legacy.md.txt").write_text(
+        "legacy mapping", encoding="utf-8", newline="\n"
+    )
+    compatibility_import = invoke(
+        "notebooks",
+        "import",
+        str(compatibility_source),
+        "--strip-extension",
+    )
+    require_exit_code(compatibility_import, 0)
+    require_empty_stderr(compatibility_import)
+    legacy_page = invoke("cat", "Legacy.md")
+    require_exit_code(legacy_page, 0)
+    require_empty_stderr(legacy_page)
+    if legacy_page.standard_output != b"legacy mapping":
+        raise VerificationError(
+            format_command_failure(
+                legacy_page.arguments,
+                "did not reproduce v0.5 import naming",
+                legacy_page.standard_output,
+                legacy_page.standard_error,
+            )
+        )
+
+    default_export = root / "default export 日本語"
+    exported = invoke("notebooks", "export", str(default_export))
+    require_exit_code(exported, 0)
+    require_empty_stderr(exported)
+    require_file_bytes(
+        default_export / "artifact-input.md",
+        put_body.encode("utf-8"),
+        "default extension-preserving export",
+    )
+
+    compatibility_export = root / "v0.5 compatibility export 日本語"
+    compatibility_exported = invoke(
+        "notebooks",
+        "export",
+        str(compatibility_export),
+        "--append-txt",
+    )
+    require_exit_code(compatibility_exported, 0)
+    require_empty_stderr(compatibility_exported)
+    require_file_bytes(
+        compatibility_export / "artifact-input.md.txt",
+        put_body.encode("utf-8"),
+        "v0.5-compatible append-txt export",
+    )
 
     checked = invoke("notebooks", "check", str(notebook_path))
     require_exit_code(checked, 0)
@@ -620,6 +798,18 @@ Path(sys.argv[-1]).write_text(
             )
         )
 
+    repaired_tags = invoke(
+        "tags",
+        "show",
+        page_name,
+        "--notebook",
+        repaired_path.stem,
+    )
+    require_exit_code(repaired_tags, 0)
+    require_empty_stderr(repaired_tags)
+    for label in ("active", "release-日本語", "verified"):
+        require_contains(repaired_tags, label)
+
     backup_path = workspace / "artifact backup 日本語.zip"
     backup = invoke("notebooks", "backup", str(backup_path))
     require_exit_code(backup, 0)
@@ -664,6 +854,20 @@ Path(sys.argv[-1]).write_text(
                 restored_page.standard_error,
             )
         )
+
+    restored_tags = invoke(
+        "--workspace",
+        str(restore_workspace),
+        "tags",
+        "show",
+        page_name,
+        "--notebook",
+        "restored",
+    )
+    require_exit_code(restored_tags, 0)
+    require_empty_stderr(restored_tags)
+    for label in ("active", "release-日本語", "verified"):
+        require_contains(restored_tags, label)
 
     stream_backup = invoke("notebooks", "backup")
     require_exit_code(stream_backup, 0)
