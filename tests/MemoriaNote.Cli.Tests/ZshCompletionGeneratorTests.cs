@@ -24,6 +24,9 @@ public sealed class ZshCompletionGeneratorTests
             Assert.That(script, Does.Contain("_mn_notebooks_repair()"));
             Assert.That(script, Does.Contain("_mn_put()"));
             Assert.That(script, Does.Contain("_mn_get()"));
+            Assert.That(script, Does.Contain("_mn_tags()"));
+            Assert.That(script, Does.Contain("_mn_tags_list()"));
+            Assert.That(script, Does.Contain("_mn_tags_add()"));
             Assert.That(
                 script,
                 Does.Contain("'(--workspace)--workspace[Use this directory as " +
@@ -47,6 +50,10 @@ public sealed class ZshCompletionGeneratorTests
                 GetFunction(script, "_mn_notebooks_import"),
                 Does.Contain("*--extension[Select this literal file suffix; " +
                     "may be repeated]:extension:"));
+            Assert.That(
+                GetFunction(script, "_mn_notebooks_import"),
+                Does.Contain("--strip-extension[Remove the selected extension " +
+                    "from each imported page name]"));
             Assert.That(
                 GetFunction(script, "_mn_notebooks_export"),
                 Does.Contain("--append-txt[Append .txt after every encoded " +
@@ -87,6 +94,27 @@ public sealed class ZshCompletionGeneratorTests
                 Does.Contain(
                     "'(--no-snippet)--no-snippet[Omit the matched body snippet " +
                     "from each result]'"));
+            Assert.That(
+                GetFunction(script, "_mn_ls"),
+                Does.Contain("*--tag[Require a tag-label MemoriaNote glob match; " +
+                    "quote shell metacharacters; may be repeated]:tag-pattern:"));
+            Assert.That(
+                GetFunction(script, "_mn_ls"),
+                Does.Contain("--show-tags[Append the canonical authoritative " +
+                    "page tag set]"));
+            Assert.That(
+                GetFunction(script, "_mn_get"),
+                Does.Contain("--untagged[Match only pages without tags]"));
+            Assert.That(
+                GetFunction(script, "_mn_put"),
+                Does.Contain("*--tag[Set a literal initial tag label; may be " +
+                    "repeated]:label:"));
+            Assert.That(
+                GetFunction(script, "_mn_tags_add"),
+                Does.Contain("*--tag[Use a literal tag label; may be repeated]:label:"));
+            Assert.That(
+                GetFunction(script, "_mn_tags_list"),
+                Does.Contain("'1:tag-pattern:'"));
             Assert.That(script, Does.Contain(":notebook:'"));
         }
     }

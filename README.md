@@ -21,13 +21,13 @@ together; `mn` depends on the platform-native SQLite library beside it.
 ### Linux
 
 Extract the archive into a versioned application directory and link the executable from a directory
-on `PATH`. For release `v0.5.0`:
+on `PATH`. For release `v0.6.0`:
 
 ```bash
-tar -xzf mn-v0.5.0-linux-x64.tar.gz
+tar -xzf mn-v0.6.0-linux-x64.tar.gz
 mkdir -p "$HOME/.local/lib/memoria-note" "$HOME/.local/bin"
-mv mn-v0.5.0-linux-x64 "$HOME/.local/lib/memoria-note/0.5.0"
-ln -s "$HOME/.local/lib/memoria-note/0.5.0/mn" "$HOME/.local/bin/mn"
+mv mn-v0.6.0-linux-x64 "$HOME/.local/lib/memoria-note/0.6.0"
+ln -s "$HOME/.local/lib/memoria-note/0.6.0/mn" "$HOME/.local/bin/mn"
 mn --version
 ```
 
@@ -35,8 +35,8 @@ Ensure `$HOME/.local/bin` is on `PATH` before running `mn`.
 
 ### Windows
 
-Extract `mn-v0.5.0-win-x64.zip` into a versioned directory such as
-`%LOCALAPPDATA%\Programs\MemoriaNote\0.5.0`, add that complete directory to the user `PATH`, open a
+Extract `mn-v0.6.0-win-x64.zip` into a versioned directory such as
+`%LOCALAPPDATA%\Programs\MemoriaNote\0.6.0`, add that complete directory to the user `PATH`, open a
 new terminal, and run:
 
 ```powershell
@@ -48,13 +48,13 @@ update, rollback, and uninstall instructions.
 
 ## Migrating format 1 notebooks
 
-Memoria Note `v0.3.0` introduced notebook format `2`, which remains the current format in `v0.5.0`.
+Memoria Note `v0.3.0` introduced notebook format `2`, which remains the current format in `v0.6.0`.
 Existing format `1` notebooks must be migrated to format `2` before use. See
 [Schema v1 to v2 migration](reference/migration/schema-v1-to-v2.md) for details.
 
 ## Check and repair notebooks
 
-Memoria Note `v0.5.0` can check a format `2` notebook without changing it and can rebuild safely
+Memoria Note `v0.6.0` can check a format `2` notebook without changing it and can rebuild safely
 readable authoritative data into a separate, fully validated notebook:
 
 ```bash
@@ -78,19 +78,35 @@ mn use work
 mn config editor setup
 ```
 
-Create, list, read, and edit a page:
+Create, classify, find, read, and edit a page:
 
 ```bash
-mn new meeting-notes
-mn ls
-mn find meeting
+mn new meeting-notes --tag project --tag active
+mn ls --tag project --show-tags
+mn find meeting --tag active
 mn cat meeting-notes
 mn edit meeting-notes
+mn tags add meeting-notes --tag review
 ```
 
 `mn create work` creates `work.mnote`; it does not select it automatically. The selection made by
 `mn use work` is stored in the workspace's `mn-workspace.toml`. Run `mn status` at any time to see
 the current workspace and notebook state.
+
+Transfer one strict-UTF-8 text file without replacing an existing page or file:
+
+```bash
+mn put README.md --tag imported
+mn get README.md exported-README.md
+```
+
+## Text import and export in v0.6.0
+
+`v0.6.0` preserves selected file extensions in imported page names and preserves portable page
+extensions on export. This changes the default flat-directory naming used by `v0.5.0`. Use
+`--strip-extension` when importing or `--append-txt` when exporting to request the old mapping. See
+the [user guide](reference/user-guide.md#backup-restore-and-data-transfer) for examples and
+compatibility details.
 
 ## zsh completion
 
@@ -138,7 +154,7 @@ dotnet test MemoriaNote.sln --no-build
 ```
 
 Repository builds are development builds and display a version such as
-`0.5.0-dev+1a2b3c4`. Release archives display the corresponding release version without the
+`0.6.0-dev+1a2b3c4`. Release archives display the corresponding release version without the
 development suffix.
 
 ## Release limits
