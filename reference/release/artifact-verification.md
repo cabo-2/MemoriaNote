@@ -162,28 +162,6 @@ runner procedure. A runtime-free manual target is required to confirm the Native
 experience. Native AOT removes the separately installed .NET runtime requirement but does not
 remove operating-system native library requirements.
 
-## Page organization and text transfer rehearsal
-
-Use the same extracted release executable for this rehearsal. Keep the notebook, archive, input,
-and output paths beneath a disposable directory.
-
-- [ ] Create a page with two initial tags, then verify `tags show`, `tags list --long`,
-      `ls --tag ... --show-tags`, and a body-plus-multiple-tag `find` query.
-- [ ] Add and remove a tag, verify the body is unchanged, and confirm a mismatched exact-target tag
-      precondition returns conflict without output or mutation.
-- [ ] Create a page with `put --tag`, publish it to a new file with `get --tag`, and compare the
-      exact BOM-free UTF-8 bytes. Confirm neither command replaces an existing target.
-- [ ] Import `.txt` and `.md` together and confirm the `v0.6.0` default keeps each selected
-      extension in the page name.
-- [ ] Export with the default mode and confirm portable extensions are preserved and extensionless
-      names receive `.txt`.
-- [ ] Import a `v0.5.0`-style export with `--strip-extension`, export with `--append-txt`, and
-      confirm both old name mappings are reproduced.
-- [ ] Back up and restore the tagged notebook as archive v1/CM2, then verify Page IDs, bodies,
-      tags, timestamps, and revisions remain available and `notebooks check` reports no issue.
-- [ ] Confirm schema v2 identity, archive v1/CM2, workspace configuration, and user configuration
-      versions did not change. No data migration is required for application rollback to `v0.5.0`.
-
 ## Install, update, and uninstall rehearsal
 
 Keep the complete extracted directory together. Copying only `mn` or `mn.exe`
