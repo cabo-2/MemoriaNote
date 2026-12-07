@@ -31,6 +31,8 @@ public sealed class CommandLineParserTests
             "--scenario-support-level", "test",
             "--environment-label", "local",
             "--output", "result.json",
+            "--dataset-archive", "fixture.zip",
+            "--fixture-descriptor", "fixture.json",
             "--scenario", "first",
             "--scenario", "second"
         ]);
@@ -39,6 +41,8 @@ public sealed class CommandLineParserTests
         {
             Assert.That(command.Options.ScenarioIds, Is.EqualTo(new[] { "first", "second" }));
             Assert.That(command.Options.ScenarioSupportLevel, Is.EqualTo("test"));
+            Assert.That(command.Options.DatasetArchivePath, Is.EqualTo("fixture.zip"));
+            Assert.That(command.Options.FixtureDescriptorPath, Is.EqualTo("fixture.json"));
         }
     }
 

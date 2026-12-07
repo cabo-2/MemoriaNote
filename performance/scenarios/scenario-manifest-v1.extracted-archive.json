@@ -5,7 +5,7 @@
       "scenarioId": "startup-version.extracted-archive",
       "scenarioVersion": "1",
       "description": "Starts the executable from a cleanly extracted distribution archive.",
-      "availability": ["v0.2.0", "phase-11", "phase-12"],
+      "availability": ["v0.2.0", "phase-11", "phase-12", "phase-14"],
       "artifactInputKind": "extracted-archive",
       "cacheMode": "process-cold",
       "arrange": [],

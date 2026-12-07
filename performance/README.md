@@ -35,6 +35,8 @@ the profile matching the host:
 | `v0.4.0` | Windows x64 | `performance/artifacts/v0.4.0-win-x64.json` |
 | `v0.5.0` | Linux x64 | `performance/artifacts/v0.5.0-linux-x64.json` |
 | `v0.5.0` | Windows x64 | `performance/artifacts/v0.5.0-win-x64.json` |
+| `v0.6.0` | Linux x64 | `performance/artifacts/v0.6.0-linux-x64.json` |
+| `v0.6.0` | Windows x64 | `performance/artifacts/v0.6.0-win-x64.json` |
 
 ## Generate release artifact profiles
 
@@ -42,18 +44,18 @@ After a release is published and its final assets are available, generate both h
 the repository root:
 
 ```console
-bash performance/scripts/generate-release-artifact-profiles.sh v0.5.0 phase-12 native-aot
+bash performance/scripts/generate-release-artifact-profiles.sh v0.6.0 phase-14 native-aot
 ```
 
 The script rejects drafts and prereleases, validates the remote tag commit and tagged product
 version, downloads the two archives and `SHA256SUMS`, and verifies both archive checksums. Downloads
-are stored under `performance/.cache/artifacts/v0.5.0/download/`; the generated profiles are stored
+are stored under `performance/.cache/artifacts/v0.6.0/download/`; the generated profiles are stored
 under `performance/artifacts/`.
 
 The second argument is the explicit scenario support level recorded in both generated profiles.
 It must match the `availability` value of scenarios supported by that release.
 The optional third argument records the deployment kind and defaults to `self-contained`; pass
-`native-aot` for Native AOT releases such as `v0.5.0`.
+`native-aot` for Native AOT releases such as `v0.6.0`.
 
 A matching cache or profile is reused without modification. Existing content that differs from the
 published release is an error and is never overwritten. The script supports later stable release
@@ -74,7 +76,7 @@ release archive:
 
 ```console
 python performance/scripts/checkpoint.py prepare \
-  --artifact-profile performance/artifacts/v0.3.0-linux-x64.json
+  --artifact-profile performance/artifacts/v0.6.0-linux-x64.json
 ```
 
 PowerShell accepts the same arguments when the command is entered on one line or written with its
@@ -94,15 +96,22 @@ Run the generic, English, and Japanese manifests as one checkpoint session:
 
 ```console
 python performance/scripts/checkpoint.py run \
-  --artifact-profile performance/artifacts/v0.3.0-linux-x64.json \
-  --roadmap-id ECLI-1180 \
-  --description "v0.3.0 schema v2 and search checkpoint" \
+  --artifact-profile performance/artifacts/v0.6.0-linux-x64.json \
+  --roadmap-id XCLI-1470 \
+  --description "v0.6.0 tagged performance checkpoint" \
   --environment-label linux-reference-1
 ```
 
 `run` is offline. It verifies both datasets and the archive, builds the already restored solution in
 `Release`, safely extracts the artifact into a new temporary directory, checks `mn --version`, and
 runs and validates every configured manifest.
+
+For the `phase-14` profile, `run` also materializes one tagged archive v1/CM2 fixture from each
+already verified 10,000-page prepared dataset. Fixture generation and `notebooks restore` are
+outside measured intervals. The archive is reused by all tagged scenarios for that dataset, while
+its descriptor, archive checksum, dataset identity, scale, and page/tag statistics are verified by
+the runner. Temporary fixture bytes are removed with the session work directory unless
+`--keep-temporary` is specified.
 
 Each artifact profile declares one scenario support level. Scenarios whose `availability` does not
 contain that level are skipped before arrange or measured commands start. The result and report
@@ -124,9 +133,10 @@ python performance/scripts/checkpoint.py report \
 The default report path is
 `performance/reports/<roadmap-id>/<session-id>.md`. The `performance/reports/` directory contains
 local generated output and is not tracked by Git. The English report contains the minimum
-environment, artifact, runner, manifest, dataset, and scenario summary fields that can be derived
-automatically. It excludes raw samples, command output, host names, user names, and machine-specific
-absolute paths. Result and report output paths must be new unless a different new path is selected.
+environment, artifact, runner, manifest, dataset, tagged fixture, and scenario summary fields that
+can be derived automatically. It excludes raw samples, command output, host names, user names, and
+machine-specific absolute paths. Result and report output paths must be new unless a different new
+path is selected.
 
 Use `--output <path>` when a different new report path is required. A reviewed report intended to
 become canonical documentation can therefore be generated explicitly outside the ignored directory.

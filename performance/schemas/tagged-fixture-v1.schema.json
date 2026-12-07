@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cabo-2/MemoriaNote/performance/schemas/tagged-fixture-v1.schema.json",
+  "title": "MemoriaNote tagged performance fixture descriptor version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "fixtureVersion",
+    "logicalId",
+    "datasetId",
+    "datasetVersion",
+    "preparedSha256",
+    "scaleId",
+    "pageCount",
+    "taggedPageCount",
+    "untaggedPageCount",
+    "distinctTagCount",
+    "archive"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1" },
+    "fixtureVersion": { "const": "tagged-cm2-v1" },
+    "logicalId": { "$ref": "#/$defs/sha256" },
+    "datasetId": { "$ref": "#/$defs/identifier" },
+    "datasetVersion": { "$ref": "#/$defs/identifier" },
+    "preparedSha256": { "$ref": "#/$defs/sha256" },
+    "scaleId": { "$ref": "#/$defs/identifier" },
+    "pageCount": { "type": "integer", "minimum": 1 },
+    "taggedPageCount": { "type": "integer", "minimum": 0 },
+    "untaggedPageCount": { "type": "integer", "minimum": 0 },
+    "distinctTagCount": { "type": "integer", "minimum": 0 },
+    "archive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fileName", "sha256"],
+      "properties": {
+        "fileName": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]*$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

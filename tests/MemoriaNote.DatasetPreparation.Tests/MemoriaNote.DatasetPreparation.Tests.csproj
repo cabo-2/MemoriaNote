@@ -26,5 +26,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../../tools/MemoriaNote.DatasetPreparation/MemoriaNote.DatasetPreparation.csproj" />
+    <ProjectReference Include="../../core/MemoriaNote.Core.csproj" />
   </ItemGroup>
 </Project>

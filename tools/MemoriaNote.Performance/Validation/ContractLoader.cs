@@ -12,6 +12,10 @@ internal static class ContractLoader
         JsonSchemaValidator.FromEmbeddedResource("dataset-manifest-v2.schema.json");
     static readonly JsonSchemaValidator ResultSchema =
         JsonSchemaValidator.FromEmbeddedResource("result-v1.schema.json");
+    static readonly JsonSchemaValidator ResultSchemaV2 =
+        JsonSchemaValidator.FromEmbeddedResource("result-v2.schema.json");
+    static readonly JsonSchemaValidator TaggedFixtureSchema =
+        JsonSchemaValidator.FromEmbeddedResource("tagged-fixture-v1.schema.json");
 
     internal static async Task<ScenarioManifestDocument> ReadScenarioManifestAsync(
         string path,
@@ -61,13 +65,33 @@ internal static class ContractLoader
         CancellationToken cancellationToken = default)
     {
         var bytes = await File.ReadAllBytesAsync(path, cancellationToken);
-        ThrowForSchemaIssues(path, ResultSchema.Validate(bytes));
+        ThrowForSchemaIssues(path, SelectResultSchema(bytes).Validate(bytes));
         return await ContractJson.ReadAsync<PerformanceResultDocument>(path, cancellationToken);
     }
 
     internal static IReadOnlyList<string> ValidateResultJson(ReadOnlyMemory<byte> bytes)
     {
-        return ResultSchema.Validate(bytes);
+        return SelectResultSchema(bytes).Validate(bytes);
+    }
+
+    internal static async Task<TaggedFixtureDescriptor> ReadTaggedFixtureDescriptorAsync(
+        string path,
+        CancellationToken cancellationToken = default)
+    {
+        var bytes = await File.ReadAllBytesAsync(path, cancellationToken);
+        ThrowForSchemaIssues(path, TaggedFixtureSchema.Validate(bytes));
+        var descriptor = await ContractJson.ReadAsync<TaggedFixtureDescriptor>(
+            path,
+            cancellationToken);
+        ThrowForSemanticIssues(path, ManifestValidators.Validate(descriptor));
+        return descriptor;
+    }
+
+    static JsonSchemaValidator SelectResultSchema(ReadOnlyMemory<byte> bytes)
+    {
+        return ReadSchemaVersion(bytes) == PerformanceResultDocument.CurrentSchemaVersion
+            ? ResultSchemaV2
+            : ResultSchema;
     }
 
     static void ThrowForSchemaIssues(string path, IReadOnlyList<string> issues)

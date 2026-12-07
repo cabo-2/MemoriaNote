@@ -4,6 +4,7 @@ using MemoriaNote.DatasetPreparation.CommandLine;
 using MemoriaNote.DatasetPreparation.Contracts;
 using MemoriaNote.DatasetPreparation.IO;
 using MemoriaNote.DatasetPreparation.Preparation;
+using MemoriaNote.DatasetPreparation.TaggedArchive;
 using MemoriaNote.DatasetPreparation.Transform;
 
 namespace MemoriaNote.DatasetPreparation;
@@ -38,6 +39,9 @@ internal sealed class DatasetApplication
                 case PrepareCommand prepare:
                     await PrepareAsync(prepare.Options, token);
                     return 0;
+                case MaterializeTaggedArchiveCommand materialize:
+                    await MaterializeTaggedArchiveAsync(materialize.Options, token);
+                    return 0;
                 default:
                     throw new InvalidOperationException("Unsupported dataset command.");
             }
@@ -54,9 +58,32 @@ internal sealed class DatasetApplication
         }
     }
 
+    async Task MaterializeTaggedArchiveAsync(
+        TaggedArchiveOptions options,
+        CancellationToken token)
+    {
+        var (manifest, _) = await ReadManifestAsync(
+            options.ManifestPath,
+            allowUnlocked: false,
+            token);
+        var descriptor = await new TaggedArchiveMaterializer().MaterializeAsync(
+            manifest,
+            Path.GetFullPath(options.DatasetRoot),
+            options.ScaleId,
+            Path.GetFullPath(options.OutputPath),
+            Path.GetFullPath(options.DescriptorPath),
+            token);
+        await _output.WriteLineAsync(
+            $"Materialized {descriptor.PageCount} tagged pages for " +
+            $"{descriptor.DatasetId} ({descriptor.LogicalId}).");
+    }
+
     async Task InventoryAsync(DatasetOptions options, CancellationToken token)
     {
-        var (manifest, manifestPath) = await ReadManifestAsync(options, allowUnlocked: false, token);
+        var (manifest, manifestPath) = await ReadManifestAsync(
+            options.ManifestPath,
+            allowUnlocked: false,
+            token);
         var sourceRoot = await ResolveSourceRootAsync(options, manifest, token);
         var transformer = DatasetTransformerFactory.Create(manifest.Transform.Name);
         var inventory = await transformer.InventoryAsync(sourceRoot, manifest, token);
@@ -82,7 +109,7 @@ internal sealed class DatasetApplication
     async Task PrepareAsync(DatasetOptions options, CancellationToken token)
     {
         var (manifest, manifestPath) = await ReadManifestAsync(
-            options,
+            options.ManifestPath,
             allowUnlocked: options.UpdateLock,
             token);
         var sourceRoot = await ResolveSourceRootAsync(options, manifest, token);
@@ -117,7 +144,10 @@ internal sealed class DatasetApplication
 
     async Task VerifyAsync(DatasetOptions options, CancellationToken token)
     {
-        var (manifest, _) = await ReadManifestAsync(options, allowUnlocked: false, token);
+        var (manifest, _) = await ReadManifestAsync(
+            options.ManifestPath,
+            allowUnlocked: false,
+            token);
         var datasetRoot = ResolveDatasetRoot(options, manifest);
         var actual = await TreeHasher.HashDirectoryAsync(datasetRoot, token);
         if (actual.Sha256 != manifest.Prepared.Sha256)
@@ -149,11 +179,11 @@ internal sealed class DatasetApplication
     }
 
     async Task<(DatasetManifest Manifest, string ManifestPath)> ReadManifestAsync(
-        DatasetOptions options,
+        string inputPath,
         bool allowUnlocked,
         CancellationToken token)
     {
-        var manifestPath = Path.GetFullPath(options.ManifestPath);
+        var manifestPath = Path.GetFullPath(inputPath);
         var manifest = await ManifestJson.ReadAsync(manifestPath, token);
         ManifestValidator.Validate(manifest, allowUnlocked);
         var manifestDirectory = Path.GetDirectoryName(manifestPath)!;
@@ -225,6 +255,9 @@ internal sealed class DatasetApplication
         "  prepare   --manifest <path> --cache-root <path> [--source-root <path>]\n" +
         "            [--dataset-root <path>] [--update-lock]\n" +
         "  verify    --manifest <path> --cache-root <path> [--dataset-root <path>]\n\n" +
+        "  materialize-tagged-archive --manifest <path> --dataset-root <path>\n" +
+        "            --scale <scale-id> --output <new-archive>\n" +
+        "            --descriptor <new-descriptor>\n\n" +
         "prepare may access the network only when the pinned Git source is absent.\n" +
-        "verify never downloads or transforms a dataset.";
+        "verify and materialize-tagged-archive never access the network.";
 }

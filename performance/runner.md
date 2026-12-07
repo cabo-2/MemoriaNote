@@ -49,6 +49,13 @@ Use repeated `--scenario <id>` options to select a subset. Dataset-backed scenar
 require `--dataset-manifest`; `--dataset-root` may override the manifest-relative prepared directory.
 The runner never downloads a missing dataset.
 
+Tagged scenarios additionally require `--dataset-archive` and `--fixture-descriptor`. The runner
+requires the pair together, validates the descriptor against the dataset ID, version, prepared
+checksum, scale, and page count, verifies the exact archive SHA-256, and expands
+`{datasetArchive}` only after those checks succeed. Fixture-backed runs emit result contract
+version 2 with the tagged fixture identity; non-fixture runs continue to emit version 1, and
+`validate-result` accepts both versions.
+
 `--scenario-support-level` is required. A scenario runs only when its `availability` contains the
 artifact level. Otherwise the runner records it as `skipped`, including the reason, without running
 its arrange or measured commands. Intentional skips do not invalidate the overall run.
@@ -66,12 +73,14 @@ declares the measured artifact input kind.
 - Every sample starts a new process.
 - One timeout, unexpected exit, or output mismatch invalidates the scenario; failed samples are not
   removed as outliers.
+- `standardOutputLineCount`, when present in a scenario expectation, validates the logical row count
+  for every warm-up and measured process without becoming a reported performance metric.
 - Valid results retain all raw samples and nearest-rank p50/p95 summaries.
 - Machine-specific absolute paths, command output, host names, and user names are not stored in the
   result.
 
 The checked-in `synthetic-small` dataset is for harness correctness only. Representative English and
-Japanese datasets and initial baselines belong to `ECLI-1010`.
+Japanese tag checkpoints belong to `XCLI-1470`.
 
 ## Prepared dataset identity
 
@@ -102,6 +111,12 @@ Each supported scenario creates a notebook and imports the 10,000 text files onc
 measured interval. The same closed notebook is reopened by a new CLI process for three unmeasured
 warm-ups and 30 measured invocations. The scenario contract applies one 600,000 ms timeout to both
 arrange and measured commands. One invalid warm-up or sample invalidates the scenario.
+
+For `phase-14`, the same manifests retain those import baselines and add seven tagged read
+scenarios per dataset: tag catalog, common tag, rare tag, two-tag AND, untagged, body plus tag, and
+tag projection. Their arrange step restores the verified archive into `benchmark.mnote` outside
+measurement. Each command runs with three warm-ups and 30 measurements against reused closed state,
+and validates its expected stdout line count.
 
 Use `describe` before `run` and inspect the manifest to confirm the dataset ID and scale,
 `warm-reopen` cache mode, `reuse-state` reset policy, repetitions, and timeout. Representative runs

@@ -5,7 +5,7 @@
       "scenarioId": "ls-pages-10000.dotnet-docs-en.extracted-archive",
       "scenarioVersion": "1",
       "description": "Lists all summaries from a notebook imported from the 10,000-page dotnet/docs corpus.",
-      "availability": ["v0.2.0", "phase-11", "phase-12"],
+      "availability": ["v0.2.0", "phase-11", "phase-12", "phase-14"],
       "artifactInputKind": "extracted-archive",
       "datasetId": "dotnet-docs-en",
       "scaleId": "pages-10000",
@@ -84,7 +84,7 @@
       "scenarioId": "ls-glob-all-pages-10000.dotnet-docs-en.extracted-archive",
       "scenarioVersion": "1",
       "description": "Lists all 10,000 English corpus pages through the positional match-all glob.",
-      "availability": ["phase-11", "phase-12"],
+      "availability": ["phase-11", "phase-12", "phase-14"],
       "artifactInputKind": "extracted-archive",
       "datasetId": "dotnet-docs-en",
       "scaleId": "pages-10000",
@@ -140,7 +140,7 @@
       "scenarioId": "ls-glob-no-match-pages-10000.dotnet-docs-en.extracted-archive",
       "scenarioVersion": "1",
       "description": "Runs a deterministic no-match positional glob against 10,000 English corpus pages.",
-      "availability": ["phase-11", "phase-12"],
+      "availability": ["phase-11", "phase-12", "phase-14"],
       "artifactInputKind": "extracted-archive",
       "datasetId": "dotnet-docs-en",
       "scaleId": "pages-10000",
@@ -196,7 +196,7 @@
       "scenarioId": "find-body-no-match-pages-10000.dotnet-docs-en.extracted-archive",
       "scenarioVersion": "1",
       "description": "Scans all 10,000 English corpus page bodies for a deterministic absent keyword.",
-      "availability": ["phase-11", "phase-12"],
+      "availability": ["phase-11", "phase-12", "phase-14"],
       "artifactInputKind": "extracted-archive",
       "datasetId": "dotnet-docs-en",
       "scaleId": "pages-10000",
@@ -242,6 +242,314 @@
         "standardErrorContains": [],
         "standardOutputEmpty": true,
         "standardErrorEmpty": true
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "tags-list-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Lists the distinct tag catalog restored from the tagged English CM2 fixture.",
+      "availability": ["phase-14"],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["Restore completed:", "pages=10000."],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
+          }
+        }
+      ],
+      "command": {
+        "arguments": ["--workspace", "{workspace}", "tags", "list", "--notebook", "benchmark", "--limit", "10000"],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": ["framework"],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 34
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "ls-common-tag-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Lists English corpus pages carrying the common framework tag.",
+      "availability": ["phase-14"],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["Restore completed:", "pages=10000."],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
+          }
+        }
+      ],
+      "command": {
+        "arguments": ["--workspace", "{workspace}", "ls", "--notebook", "benchmark", "--tag", "framework", "--limit", "10000"],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": ["framework/wcf/feature-details/security-protocols"],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 3957
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "ls-rare-tag-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Lists the single English corpus page carrying the get-started tag.",
+      "availability": ["phase-14"],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["Restore completed:", "pages=10000."],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
+          }
+        }
+      ],
+      "command": {
+        "arguments": ["--workspace", "{workspace}", "ls", "--notebook", "benchmark", "--tag", "get-started", "--limit", "10000"],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": ["ai/get-started-app-chat-template"],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 1
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "ls-tag-and-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Lists English corpus pages matching how-to and standard tags with AND semantics.",
+      "availability": ["phase-14"],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["Restore completed:", "pages=10000."],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
+          }
+        }
+      ],
+      "command": {
+        "arguments": ["--workspace", "{workspace}", "ls", "--notebook", "benchmark", "--tag", "how-to", "--tag", "standard", "--limit", "10000"],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": ["standard/datetime/access-utc-and-local"],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 141
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "ls-untagged-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Verifies the tagged English fixture contains no untagged pages.",
+      "availability": ["phase-14"],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["Restore completed:", "pages=10000."],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
+          }
+        }
+      ],
+      "command": {
+        "arguments": ["--workspace", "{workspace}", "ls", "--notebook", "benchmark", "--untagged", "--limit", "10000"],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": true,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 0
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "find-body-common-tag-no-match-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Combines an absent body keyword with the common framework tag.",
+      "availability": ["phase-14"],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["Restore completed:", "pages=10000."],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
+          }
+        }
+      ],
+      "command": {
+        "arguments": ["--workspace", "{workspace}", "find", "memoria-note-benchmark-no-match-7f3c2d91", "--notebook", "benchmark", "--tag", "framework"],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": true,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 0
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "ls-show-tags-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Lists all English corpus pages with authoritative tag projection.",
+      "availability": ["phase-14"],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["Restore completed:", "pages=10000."],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
+          }
+        }
+      ],
+      "command": {
+        "arguments": ["--workspace", "{workspace}", "ls", "--notebook", "benchmark", "--show-tags", "--limit", "10000"],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": ["framework/wcf/feature-details/security-protocols", "{\"framework\"}"],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 10000
       },
       "warmupCount": 3,
       "measurementCount": 30,

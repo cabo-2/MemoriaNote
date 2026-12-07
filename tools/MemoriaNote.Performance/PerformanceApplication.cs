@@ -176,6 +176,8 @@ internal sealed class PerformanceApplication
         "Optional:\n" +
         "  --dataset-manifest <path>\n" +
         "  --dataset-root <path>\n" +
+        "  --dataset-archive <path>\n" +
+        "  --fixture-descriptor <path>\n" +
         "  --archive <path>\n" +
         "  --configuration <name>\n" +
         "  --power-mode-note <text>\n" +

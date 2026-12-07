@@ -1,4 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
 using MemoriaNote.Performance.Contracts;
+using MemoriaNote.Performance.IO;
 using MemoriaNote.Performance.Runner;
 using MemoriaNote.Performance.Validation;
 
@@ -52,6 +55,26 @@ public sealed class PerformanceRunnerTests
             Assert.That(result.Failures, Has.Count.EqualTo(1));
             Assert.That(File.Exists(outputPath), Is.True);
         }
+    }
+
+    /// <summary>Verifies stdout line count is checked for every measured sample.</summary>
+    [Test]
+    public async Task RunAsync_OutputLineCountMismatch_WritesInvalidResult()
+    {
+        using var temporary = new TemporaryDirectory();
+        var manifestPath = await WriteManifestAsync(temporary.Path, "ok");
+        var manifest = await ContractLoader.ReadScenarioManifestAsync(manifestPath);
+        manifest.Scenarios[0].Expected.StandardOutputLineCount = 2;
+        File.Delete(manifestPath);
+        await ContractJson.WriteAsync(manifestPath, manifest);
+        var outputPath = System.IO.Path.Combine(temporary.Path, "line-count-result.json");
+
+        var result = await new PerformanceRunner().RunAsync(
+            Options(temporary.Path, manifestPath, outputPath));
+
+        Assert.That(
+            result.ScenarioResults.Single().Validation.Issues,
+            Has.Some.Contains("Expected 2 stdout lines, actual 1"));
     }
 
     /// <summary>Verifies post-process file state is checked outside the measured child process.</summary>
@@ -187,6 +210,90 @@ public sealed class PerformanceRunnerTests
         }
     }
 
+    /// <summary>Verifies a tagged archive is checked, expanded, and recorded as result v2.</summary>
+    [Test]
+    public async Task RunAsync_TaggedFixture_WritesVersionTwoIdentity()
+    {
+        using var temporary = new TemporaryDirectory();
+        var inputs = await WriteTaggedFixtureInputsAsync(temporary.Path);
+        var manifest = CreateManifest(inputs.ArchivePath);
+        manifest.Scenarios[0].DatasetId = "test-dataset";
+        manifest.Scenarios[0].ScaleId = "tiny";
+        manifest.Scenarios[0].Command.Arguments = ["success", "{datasetArchive}"];
+        var scenarioPath = System.IO.Path.Combine(temporary.Path, "tagged-scenario.json");
+        await ContractJson.WriteAsync(scenarioPath, manifest);
+        var outputPath = System.IO.Path.Combine(temporary.Path, "tagged-result.json");
+        var options = Options(temporary.Path, scenarioPath, outputPath) with
+        {
+            DatasetManifestPath = inputs.DatasetManifestPath,
+            DatasetRoot = inputs.PreparedDirectory,
+            DatasetArchivePath = inputs.ArchivePath,
+            FixtureDescriptorPath = inputs.DescriptorPath
+        };
+
+        var result = await new PerformanceRunner().RunAsync(options);
+        var reloaded = await ContractLoader.ReadResultAsync(outputPath);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.SchemaVersion, Is.EqualTo("2"));
+            Assert.That(result.Run.Status, Is.EqualTo("valid"));
+            Assert.That(result.Dataset!.Fixture!.Kind, Is.EqualTo("tagged-cm2"));
+            Assert.That(result.Dataset.Fixture.LogicalId, Is.EqualTo(inputs.LogicalId));
+            Assert.That(ResultValidator.Validate(reloaded), Is.Empty);
+        }
+    }
+
+    /// <summary>Verifies modified tagged archive bytes are rejected before measurement.</summary>
+    [Test]
+    public async Task RunAsync_TaggedFixtureChecksumMismatch_IsRejected()
+    {
+        using var temporary = new TemporaryDirectory();
+        var inputs = await WriteTaggedFixtureInputsAsync(temporary.Path);
+        await File.AppendAllTextAsync(inputs.ArchivePath, "modified");
+        var manifestPath = await WriteManifestAsync(temporary.Path, "ok");
+        var outputPath = System.IO.Path.Combine(temporary.Path, "result.json");
+        var options = Options(temporary.Path, manifestPath, outputPath) with
+        {
+            DatasetManifestPath = inputs.DatasetManifestPath,
+            DatasetRoot = inputs.PreparedDirectory,
+            DatasetArchivePath = inputs.ArchivePath,
+            FixtureDescriptorPath = inputs.DescriptorPath
+        };
+
+        var exception = await Assert.ThrowsAsync<ContractException>(
+            async () => await new PerformanceRunner().RunAsync(options));
+
+        Assert.That(exception!.Message, Does.Contain("archive checksum mismatch"));
+    }
+
+    /// <summary>Verifies descriptor dataset identity must match the prepared input.</summary>
+    [Test]
+    public async Task RunAsync_TaggedFixtureDatasetMismatch_IsRejected()
+    {
+        using var temporary = new TemporaryDirectory();
+        var inputs = await WriteTaggedFixtureInputsAsync(temporary.Path);
+        var descriptor = await ContractLoader.ReadTaggedFixtureDescriptorAsync(
+            inputs.DescriptorPath);
+        descriptor.DatasetId = "other-dataset";
+        File.Delete(inputs.DescriptorPath);
+        await ContractJson.WriteAsync(inputs.DescriptorPath, descriptor);
+        var manifestPath = await WriteManifestAsync(temporary.Path, "ok");
+        var outputPath = System.IO.Path.Combine(temporary.Path, "result.json");
+        var options = Options(temporary.Path, manifestPath, outputPath) with
+        {
+            DatasetManifestPath = inputs.DatasetManifestPath,
+            DatasetRoot = inputs.PreparedDirectory,
+            DatasetArchivePath = inputs.ArchivePath,
+            FixtureDescriptorPath = inputs.DescriptorPath
+        };
+
+        var exception = await Assert.ThrowsAsync<ContractException>(
+            async () => await new PerformanceRunner().RunAsync(options));
+
+        Assert.That(exception!.Message, Does.Contain("dataset ID"));
+    }
+
     static RunOptions Options(
         string temporaryRoot,
         string manifestPath,
@@ -250,4 +357,106 @@ public sealed class PerformanceRunnerTests
             ]
         };
     }
+
+    static async Task<TaggedInputs> WriteTaggedFixtureInputsAsync(string directory)
+    {
+        var preparedDirectory = System.IO.Path.Combine(directory, "prepared");
+        Directory.CreateDirectory(preparedDirectory);
+        await File.WriteAllTextAsync(
+            System.IO.Path.Combine(preparedDirectory, "page.txt"),
+            "body");
+        var preparedSha256 = await ContentHasher.HashDirectoryAsync(preparedDirectory);
+        var licensePath = System.IO.Path.Combine(directory, "LICENSE.md");
+        await File.WriteAllTextAsync(licensePath, "license");
+        var datasetPath = System.IO.Path.Combine(directory, "dataset.json");
+        await ContractJson.WriteAsync(
+            datasetPath,
+            new DatasetManifestDocument
+            {
+                SchemaVersion = "1",
+                DatasetId = "test-dataset",
+                DatasetVersion = "1",
+                Languages = ["en"],
+                Source = new DatasetSource
+                {
+                    Name = "test",
+                    Url = "https://example.invalid/dataset",
+                    Revision = "revision"
+                },
+                Licenses =
+                [
+                    new DatasetLicense
+                    {
+                        Expression = "MIT",
+                        AppliesTo = "prepared/**/*",
+                        LicenseFile = "LICENSE.md",
+                        Attribution = "test"
+                    }
+                ],
+                Selection = new DatasetSelection
+                {
+                    Description = "tiny",
+                    Scales = [new DatasetScale { ScaleId = "tiny", PageCount = 1 }]
+                },
+                Transform = new DatasetTransform { Name = "test", Version = "1" },
+                Prepared = new PreparedDataset
+                {
+                    RelativePath = "prepared",
+                    Sha256 = preparedSha256,
+                    PageCount = 1,
+                    TotalBytes = 4
+                }
+            });
+        var archivePath = System.IO.Path.Combine(directory, "fixture.cm2.zip");
+        await File.WriteAllBytesAsync(archivePath, "archive"u8.ToArray());
+        var descriptorPath = System.IO.Path.Combine(directory, "fixture.json");
+        var logicalId = CreateFixtureLogicalId(preparedSha256);
+        await ContractJson.WriteAsync(
+            descriptorPath,
+            new TaggedFixtureDescriptor
+            {
+                SchemaVersion = "1",
+                FixtureVersion = "tagged-cm2-v1",
+                LogicalId = logicalId,
+                DatasetId = "test-dataset",
+                DatasetVersion = "1",
+                PreparedSha256 = preparedSha256,
+                ScaleId = "tiny",
+                PageCount = 1,
+                TaggedPageCount = 1,
+                UntaggedPageCount = 0,
+                DistinctTagCount = 1,
+                Archive = new TaggedFixtureArchive
+                {
+                    FileName = "fixture.cm2.zip",
+                    Sha256 = await ContentHasher.HashFileAsync(archivePath)
+                }
+            });
+        return new TaggedInputs(
+            datasetPath,
+            preparedDirectory,
+            archivePath,
+            descriptorPath,
+            logicalId);
+    }
+
+    static string CreateFixtureLogicalId(string preparedSha256)
+    {
+        var framed = string.Join(
+            '\0',
+            "tagged-cm2-v1",
+            "test-dataset",
+            "1",
+            preparedSha256,
+            "tiny") + '\0';
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(framed)))
+            .ToLowerInvariant();
+    }
+
+    sealed record TaggedInputs(
+        string DatasetManifestPath,
+        string PreparedDirectory,
+        string ArchivePath,
+        string DescriptorPath,
+        string LogicalId);
 }

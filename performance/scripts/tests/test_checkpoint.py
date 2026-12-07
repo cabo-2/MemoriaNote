@@ -30,6 +30,12 @@ class ArtifactProfileTests(unittest.TestCase):
             ("v0.2.1-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
             ("v0.3.0-linux-x64.json", checkpoint.HostIdentity("linux", "x64")),
             ("v0.3.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
+            ("v0.4.0-linux-x64.json", checkpoint.HostIdentity("linux", "x64")),
+            ("v0.4.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
+            ("v0.5.0-linux-x64.json", checkpoint.HostIdentity("linux", "x64")),
+            ("v0.5.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
+            ("v0.6.0-linux-x64.json", checkpoint.HostIdentity("linux", "x64")),
+            ("v0.6.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
         )
         for file_name, host in cases:
             with self.subTest(file_name=file_name):
@@ -259,6 +265,62 @@ class DatasetPreparationTests(unittest.TestCase):
                 checkpoint.prepare_dataset(manifest_path, root / "cache", command=command)
             self.assertEqual([command_action(value) for value in commands], ["verify"])
 
+    def test_materializes_and_validates_tagged_fixture_once(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest_path = root / "dataset.json"
+            manifest_path.write_text("{}\n", encoding="utf-8")
+            prepared_root = root / "prepared"
+            prepared_root.mkdir()
+            spec = checkpoint.RunSpec(
+                "sample",
+                Path("scenario.json"),
+                Path("dataset.json"),
+                "pages-2",
+                2,
+                2,
+                0,
+                3,
+            )
+
+            def command(arguments, working_directory):
+                values = list(arguments)
+                archive_path = Path(values[values.index("--output") + 1])
+                descriptor_path = Path(values[values.index("--descriptor") + 1])
+                archive_path.write_bytes(b"fixture")
+                descriptor_path.write_text(
+                    json.dumps(
+                        {
+                            "schemaVersion": "1",
+                            "fixtureVersion": "tagged-cm2-v1",
+                            "logicalId": "1" * 64,
+                            "datasetId": "sample",
+                            "datasetVersion": "1",
+                            "preparedSha256": "2" * 64,
+                            "scaleId": "pages-2",
+                            "pageCount": 2,
+                            "taggedPageCount": 2,
+                            "untaggedPageCount": 0,
+                            "distinctTagCount": 3,
+                            "archive": {
+                                "fileName": archive_path.name,
+                                "sha256": hashlib.sha256(b"fixture").hexdigest(),
+                            },
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return checkpoint.CommandResult(0, "materialized\n", "")
+
+            with mock.patch.object(checkpoint, "REPOSITORY_ROOT", root):
+                fixture = checkpoint.materialize_tagged_fixture(
+                    spec, prepared_root, root / "fixture", command=command
+                )
+
+            self.assertEqual(fixture.archive_path.read_bytes(), b"fixture")
+            self.assertEqual(fixture.descriptor["logicalId"], "1" * 64)
+            self.assertEqual(fixture.descriptor["distinctTagCount"], 3)
+
 
 class PrepareWorkflowTests(unittest.TestCase):
     def test_restores_before_preparing_inputs(self) -> None:
@@ -348,6 +410,57 @@ class ReportTests(unittest.TestCase):
         second["environment"]["cpuModel"] = "Different CPU"
         with self.assertRaisesRegex(checkpoint.WorkflowError, "one identity"):
             checkpoint.render_report(session, [first, second, third])
+
+    def test_renders_tagged_fixture_identity(self) -> None:
+        session = sample_session()
+        session["schemaVersion"] = "2"
+        session["artifact"]["scenarioSupportLevel"] = "phase-14"
+        fixtures = []
+        results = [sample_result(), sample_result(), sample_result()]
+        for result in results:
+            result["target"]["scenarioSupportLevel"] = "phase-14"
+        for index, (name, dataset_id, distinct_tags) in enumerate(
+            (
+                ("dotnet-docs-en", "dotnet-docs-en", 34),
+                ("mdn-translated-content-ja", "mdn-translated-content-ja", 616),
+            ),
+            start=1,
+        ):
+            fixture = {
+                "kind": "tagged-cm2",
+                "version": "tagged-cm2-v1",
+                "logicalId": str(index) * 64,
+                "scaleId": "pages-10000",
+                "archiveSha256": str(index + 2) * 64,
+                "pageCount": 10000,
+                "taggedPageCount": 10000,
+                "untaggedPageCount": 0,
+                "distinctTagCount": distinct_tags,
+            }
+            results[index]["schemaVersion"] = "2"
+            results[index]["dataset"] = {
+                "datasetId": dataset_id,
+                "datasetVersion": "1",
+                "sourceRevision": "revision",
+                "preparedSha256": str(index + 4) * 64,
+                "fixture": fixture,
+            }
+            fixtures.append(
+                {
+                    "result": name,
+                    **fixture,
+                    "datasetId": dataset_id,
+                    "datasetVersion": "1",
+                    "preparedSha256": str(index + 4) * 64,
+                }
+            )
+        session["fixtures"] = fixtures
+
+        report = checkpoint.render_report(session, results)
+
+        self.assertIn("## Tagged fixtures", report)
+        self.assertIn("tagged-cm2-v1", report)
+        self.assertIn("| 10000 / 0 | 616 |", report)
 
 
 class WorkflowIntegrationTests(unittest.TestCase):

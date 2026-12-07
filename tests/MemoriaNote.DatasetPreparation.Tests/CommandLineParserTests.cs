@@ -37,4 +37,28 @@ public sealed class CommandLineParserTests
                 ["verify", "--manifest", "dataset.json", "--cache-root", "cache", "--update-lock"]),
             Throws.TypeOf<CommandLineException>());
     }
+
+    /// <summary>Verifies tagged archive materialization has an isolated offline option set.</summary>
+    [Test]
+    public void Parse_MaterializeTaggedArchive_ReturnsOptions()
+    {
+        var command = (MaterializeTaggedArchiveCommand)CommandLineParser.Parse(
+        [
+            "materialize-tagged-archive",
+            "--manifest", "dataset.json",
+            "--dataset-root", "prepared",
+            "--scale", "pages-10000",
+            "--output", "fixture.cm2.zip",
+            "--descriptor", "fixture.json"
+        ]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(command.Options.ManifestPath, Is.EqualTo("dataset.json"));
+            Assert.That(command.Options.DatasetRoot, Is.EqualTo("prepared"));
+            Assert.That(command.Options.ScaleId, Is.EqualTo("pages-10000"));
+            Assert.That(command.Options.OutputPath, Is.EqualTo("fixture.cm2.zip"));
+            Assert.That(command.Options.DescriptorPath, Is.EqualTo("fixture.json"));
+        }
+    }
 }

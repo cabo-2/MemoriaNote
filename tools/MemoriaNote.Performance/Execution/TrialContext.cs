@@ -10,6 +10,7 @@ internal sealed class TrialContext : IDisposable
         string parentDirectory,
         string name,
         string? datasetDirectory,
+        string? datasetArchivePath,
         bool keep)
     {
         RootDirectory = Path.Combine(parentDirectory, name);
@@ -19,6 +20,7 @@ internal sealed class TrialContext : IDisposable
         TemporaryDirectory = Path.Combine(RootDirectory, "temp");
         DotNetHomeDirectory = Path.Combine(RootDirectory, "dotnet-home");
         DatasetDirectory = datasetDirectory;
+        DatasetArchivePath = datasetArchivePath;
         _keep = keep;
 
         Directory.CreateDirectory(WorkingDirectory);
@@ -41,6 +43,8 @@ internal sealed class TrialContext : IDisposable
     internal string DotNetHomeDirectory { get; }
 
     internal string? DatasetDirectory { get; }
+
+    internal string? DatasetArchivePath { get; }
 
     internal ProcessExecutionRequest CreateRequest(
         string executablePath,
@@ -89,6 +93,18 @@ internal sealed class TrialContext : IDisposable
             expanded = expanded.Replace(
                 "{dataset}",
                 DatasetDirectory,
+                StringComparison.Ordinal);
+        }
+        if (expanded.Contains("{datasetArchive}", StringComparison.Ordinal))
+        {
+            if (DatasetArchivePath == null)
+            {
+                throw new InvalidOperationException(
+                    "The scenario used {datasetArchive} without a tagged fixture input.");
+            }
+            expanded = expanded.Replace(
+                "{datasetArchive}",
+                DatasetArchivePath,
                 StringComparison.Ordinal);
         }
         return expanded;
