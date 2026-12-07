@@ -10,4 +10,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MemoriaNote.DatasetPreparation.Tests" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../core/MemoriaNote.Core.csproj" />
+  </ItemGroup>
 </Project>
