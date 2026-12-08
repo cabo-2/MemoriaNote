@@ -34,38 +34,9 @@ namespace MemoriaNote.Cli.Operations
             return result.IsSuccess
                 ? InvocationResult<NotebookApplicationSession>.Succeeded(result.Value!)
                 : InvocationResult<NotebookApplicationSession>.Failed(
-                    MapFailure(result.Failure!, target));
-        }
-
-        private static InvocationFailure MapFailure(
-            NotebookFailure failure,
-            InvocationTargetContext target)
-        {
-            var category = failure.Category switch
-            {
-                NotebookFailureCategory.Validation =>
-                    InvocationFailureCategory.Validation,
-                NotebookFailureCategory.NotFound =>
-                    InvocationFailureCategory.NotFound,
-                NotebookFailureCategory.Conflict =>
-                    InvocationFailureCategory.Conflict,
-                NotebookFailureCategory.Format =>
-                    InvocationFailureCategory.Format,
-                NotebookFailureCategory.DerivedData =>
-                    InvocationFailureCategory.DerivedData,
-                NotebookFailureCategory.AccessOrBusy =>
-                    InvocationFailureCategory.AccessOrBusy,
-                NotebookFailureCategory.UnexpectedStorage =>
-                    InvocationFailureCategory.UnexpectedStorage,
-                NotebookFailureCategory.Timeout =>
-                    InvocationFailureCategory.Timeout,
-                _ => throw new ArgumentOutOfRangeException(nameof(failure))
-            };
-            return new InvocationFailure(
-                category,
-                failure.Code,
-                failure.Message,
-                target);
+                    InvocationFailureFactory.FromNotebookFailure(
+                        result.Failure!,
+                        target));
         }
     }
 }

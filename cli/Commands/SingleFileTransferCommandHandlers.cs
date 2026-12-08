@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
+using MemoriaNote.Cli.Operations;
 using MemoriaNote.Cli.Transfer;
 using MemoriaNote.Domain;
 
@@ -200,7 +201,7 @@ namespace MemoriaNote.Cli
                         notebookOption,
                         token)
                     .ConfigureAwait(false);
-                var resolution = await PageTargetCommandParser.ResolveAsync(
+                var resolution = await PageTargetResolver.ResolveAsync(
                         session.Pages,
                         selector,
                         tagFilter,
@@ -208,7 +209,7 @@ namespace MemoriaNote.Cli
                     .ConfigureAwait(false);
                 if (!resolution.IsSuccess)
                 {
-                    return PageTargetCommandParser.ToResolutionFailure(
+                    return HumanOperationFailureMapper.ToPageTargetResult(
                         resolution.Failure,
                         selector);
                 }

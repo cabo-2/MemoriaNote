@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using MemoriaNote.Application;
 using MemoriaNote.Domain;
 
 namespace MemoriaNote.Cli.Operations
@@ -114,5 +115,42 @@ namespace MemoriaNote.Cli.Operations
             "workspace.configuration_read";
         internal const string NotebookNameInvalid = "notebook.name_invalid";
         internal const string NotebookSelectionMissing = "notebook.selection_missing";
+    }
+
+    internal static class InvocationFailureFactory
+    {
+        internal static InvocationFailure FromNotebookFailure(
+            NotebookFailure failure,
+            InvocationTargetContext? target = null)
+        {
+            if (failure is null)
+                throw new ArgumentNullException(nameof(failure));
+
+            var category = failure.Category switch
+            {
+                NotebookFailureCategory.Validation =>
+                    InvocationFailureCategory.Validation,
+                NotebookFailureCategory.NotFound =>
+                    InvocationFailureCategory.NotFound,
+                NotebookFailureCategory.Conflict =>
+                    InvocationFailureCategory.Conflict,
+                NotebookFailureCategory.Format =>
+                    InvocationFailureCategory.Format,
+                NotebookFailureCategory.DerivedData =>
+                    InvocationFailureCategory.DerivedData,
+                NotebookFailureCategory.AccessOrBusy =>
+                    InvocationFailureCategory.AccessOrBusy,
+                NotebookFailureCategory.UnexpectedStorage =>
+                    InvocationFailureCategory.UnexpectedStorage,
+                NotebookFailureCategory.Timeout =>
+                    InvocationFailureCategory.Timeout,
+                _ => throw new ArgumentOutOfRangeException(nameof(failure))
+            };
+            return new InvocationFailure(
+                category,
+                failure.Code,
+                failure.Message,
+                target);
+        }
     }
 }

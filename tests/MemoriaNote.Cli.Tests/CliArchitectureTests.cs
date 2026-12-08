@@ -18,6 +18,16 @@ public sealed class CliArchitectureTests
         "ITerminalUi"
     };
 
+    static readonly string[] ForbiddenSharedOperationReferences =
+    {
+        "CliCommandResult",
+        "CliErrorKind",
+        "CliMessage",
+        "ConsoleCommandOutput",
+        "System.CommandLine",
+        "System.Text.Json"
+    };
+
     static readonly string[] RemovedFiles =
     {
         "cli/MemoriaNoteViewModel.cs",
@@ -100,6 +110,27 @@ public sealed class CliArchitectureTests
             Assert.That(openerSource, Does.Not.Contain("ValidateCurrentAsync"));
             Assert.That(openerSource, Does.Not.Contain("INotebookFormatValidator"));
         }
+    }
+
+    /// <summary>Verifies shared operations do not depend on presentation contracts.</summary>
+    [Test]
+    public void SharedOperationSources_DoNotReferencePresentationTypes()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var operationsDirectory = Path.Combine(repositoryRoot, "cli", "Operations");
+        var violations = Directory.EnumerateFiles(operationsDirectory, "*.cs")
+            .SelectMany(file => ForbiddenSharedOperationReferences
+                .Where(reference => File.ReadAllText(file).Contains(
+                    reference,
+                    StringComparison.Ordinal))
+                .Select(reference =>
+                    $"{Path.GetRelativePath(repositoryRoot, file)}: {reference}"))
+            .ToList();
+
+        Assert.That(
+            violations,
+            Is.Empty,
+            () => string.Join(Environment.NewLine, violations));
     }
 
     /// <summary>Verifies that production and CLI test projects omit removed packages.</summary>

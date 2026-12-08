@@ -3,6 +3,7 @@
 using System;
 using System.IO;
 using MemoriaNote.Cli.Operations;
+using MemoriaNote.Domain;
 
 namespace MemoriaNote.Cli
 {
@@ -56,6 +57,53 @@ namespace MemoriaNote.Cli
                     "Run 'mn notebooks migrate' to create a schema v2 notebook."),
                 _ => ToNotebookCategoryException(failure, notebookName)
             };
+        }
+
+        internal static CliCommandResult ToPageTargetResult(
+            InvocationFailure failure,
+            PageSelector selector)
+        {
+            if (failure is null)
+                throw new ArgumentNullException(nameof(failure));
+            if (selector is null)
+                throw new ArgumentNullException(nameof(selector));
+
+            return failure.Code switch
+            {
+                "page.not_found" => CliCommandResult.Failure(
+                    CliErrorKind.NotFound,
+                    selector.IsName
+                        ? "No page matched the supplied name."
+                        : "No page matched the supplied Page ID."),
+                "page.ambiguous_id_prefix" => CliCommandResult.Failure(
+                    CliErrorKind.Conflict,
+                    "The Page ID prefix matched more than one page. " +
+                    "Specify more characters."),
+                "page.tag_mismatch" => CliCommandResult.Failure(
+                    CliErrorKind.Conflict,
+                    "The page does not satisfy the requested tag conditions."),
+                _ => ToCliResult(failure)
+            };
+        }
+
+        internal static CliCommandResult ToCliResult(InvocationFailure failure)
+        {
+            if (failure is null)
+                throw new ArgumentNullException(nameof(failure));
+
+            var kind = failure.Category switch
+            {
+                InvocationFailureCategory.Validation => CliErrorKind.Validation,
+                InvocationFailureCategory.NotFound => CliErrorKind.NotFound,
+                InvocationFailureCategory.Conflict => CliErrorKind.Conflict,
+                InvocationFailureCategory.Format => CliErrorKind.Validation,
+                InvocationFailureCategory.DerivedData => CliErrorKind.Validation,
+                InvocationFailureCategory.AccessOrBusy => CliErrorKind.Storage,
+                InvocationFailureCategory.UnexpectedStorage => CliErrorKind.Storage,
+                InvocationFailureCategory.Timeout => CliErrorKind.Storage,
+                _ => CliErrorKind.Unexpected
+            };
+            return CliCommandResult.Failure(kind, failure.Detail!);
         }
 
         private static Exception ToNotebookCategoryException(
