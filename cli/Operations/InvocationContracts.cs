@@ -108,6 +108,10 @@ namespace MemoriaNote.Cli.Operations
             "workspace.configuration_invalid";
         internal const string WorkspaceConfigurationUnsupported =
             "workspace.configuration_unsupported";
+        internal const string WorkspaceConfigurationAccess =
+            "workspace.configuration_access";
+        internal const string WorkspaceConfigurationRead =
+            "workspace.configuration_read";
         internal const string NotebookNameInvalid = "notebook.name_invalid";
         internal const string NotebookSelectionMissing = "notebook.selection_missing";
     }
