@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
+using MemoriaNote.Cli.Operations;
 using MemoriaNote.Domain;
 using MemoriaNote.Cli.Editors;
 
@@ -293,14 +294,14 @@ namespace MemoriaNote.Cli
                     workspaceOption,
                     notebookOption,
                     token);
-                var resolution = await PageTargetCommandParser.ResolveAsync(
+                var resolution = await PageTargetResolver.ResolveAsync(
                     session.Pages,
                     selector,
                     tagFilter,
                     token);
                 if (!resolution.IsSuccess)
                 {
-                    return PageTargetCommandParser.ToResolutionFailure(
+                    return HumanOperationFailureMapper.ToPageTargetResult(
                         resolution.Failure,
                         selector);
                 }
@@ -720,14 +721,14 @@ namespace MemoriaNote.Cli
                     workspaceOption,
                     notebookOption,
                     token);
-                var resolution = await PageTargetCommandParser.ResolveAsync(
+                var resolution = await PageTargetResolver.ResolveAsync(
                     session.Pages,
                     selector,
                     tagFilter,
                     token);
                 if (!resolution.IsSuccess)
                 {
-                    return PageTargetCommandParser.ToResolutionFailure(
+                    return HumanOperationFailureMapper.ToPageTargetResult(
                         resolution.Failure,
                         selector);
                 }
@@ -814,14 +815,14 @@ namespace MemoriaNote.Cli
                     workspaceOption,
                     notebookOption,
                     token);
-                var resolution = await PageTargetCommandParser.ResolveAsync(
+                var resolution = await PageTargetResolver.ResolveAsync(
                     session.Pages,
                     selector,
                     tagFilter,
                     token);
                 if (!resolution.IsSuccess)
                 {
-                    return PageTargetCommandParser.ToResolutionFailure(
+                    return HumanOperationFailureMapper.ToPageTargetResult(
                         resolution.Failure,
                         selector);
                 }
@@ -921,14 +922,14 @@ namespace MemoriaNote.Cli
                     workspaceOption,
                     notebookOption,
                     token);
-                var resolution = await PageTargetCommandParser.ResolveAsync(
+                var resolution = await PageTargetResolver.ResolveAsync(
                     session.Pages,
                     selector,
                     tagFilter,
                     token);
                 if (!resolution.IsSuccess)
                 {
-                    return PageTargetCommandParser.ToResolutionFailure(
+                    return HumanOperationFailureMapper.ToPageTargetResult(
                         resolution.Failure,
                         selector);
                 }

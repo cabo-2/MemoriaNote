@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
+using MemoriaNote.Cli.Operations;
 
 namespace MemoriaNote.Cli
 {
@@ -92,10 +93,13 @@ namespace MemoriaNote.Cli
                     workspaceOption,
                     notebookOption,
                     token);
-                var result = await session.PageTags.ResolveAsync(selector, token);
+                var result = await PageTargetResolver.ResolveTagsAsync(
+                    session.PageTags,
+                    selector,
+                    token);
                 if (!result.IsSuccess)
                 {
-                    return PageTargetCommandParser.ToResolutionFailure(
+                    return HumanOperationFailureMapper.ToPageTargetResult(
                         result.Failure,
                         selector);
                 }
@@ -181,10 +185,13 @@ namespace MemoriaNote.Cli
                     workspaceOption,
                     notebookOption,
                     token);
-                var resolution = await session.PageTags.ResolveAsync(selector, token);
+                var resolution = await PageTargetResolver.ResolveTagsAsync(
+                    session.PageTags,
+                    selector,
+                    token);
                 if (!resolution.IsSuccess)
                 {
-                    return PageTargetCommandParser.ToResolutionFailure(
+                    return HumanOperationFailureMapper.ToPageTargetResult(
                         resolution.Failure,
                         selector);
                 }

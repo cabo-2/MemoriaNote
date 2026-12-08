@@ -18,6 +18,16 @@ public sealed class CliArchitectureTests
         "ITerminalUi"
     };
 
+    static readonly string[] ForbiddenSharedOperationReferences =
+    {
+        "CliCommandResult",
+        "CliErrorKind",
+        "CliMessage",
+        "ConsoleCommandOutput",
+        "System.CommandLine",
+        "System.Text.Json"
+    };
+
     static readonly string[] RemovedFiles =
     {
         "cli/MemoriaNoteViewModel.cs",
@@ -78,19 +88,49 @@ public sealed class CliArchitectureTests
     public void NotebookTargetResolver_UsesOnlyApplicationOpenValidation()
     {
         var repositoryRoot = FindRepositoryRoot();
-        var sourcePath = Path.Combine(
+        var resolverPath = Path.Combine(
             repositoryRoot,
             "cli",
-            "Commands",
-            "NotebookTargetSessionResolver.cs");
-        var source = File.ReadAllText(sourcePath);
+            "Operations",
+            "NotebookTargetResolver.cs");
+        var openerPath = Path.Combine(
+            repositoryRoot,
+            "cli",
+            "Operations",
+            "NotebookApplicationOpener.cs");
+        var resolverSource = File.ReadAllText(resolverPath);
+        var openerSource = File.ReadAllText(openerPath);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(source, Does.Contain("NotebookApplication.OpenAsync"));
-            Assert.That(source, Does.Not.Contain("ValidateCurrentAsync"));
-            Assert.That(source, Does.Not.Contain("INotebookFormatValidator"));
+            Assert.That(resolverSource, Does.Contain("_applicationOpener.OpenAsync"));
+            Assert.That(openerSource, Does.Contain("NotebookApplication.OpenAsync"));
+            Assert.That(resolverSource, Does.Not.Contain("ValidateCurrentAsync"));
+            Assert.That(resolverSource, Does.Not.Contain("INotebookFormatValidator"));
+            Assert.That(openerSource, Does.Not.Contain("ValidateCurrentAsync"));
+            Assert.That(openerSource, Does.Not.Contain("INotebookFormatValidator"));
         }
+    }
+
+    /// <summary>Verifies shared operations do not depend on presentation contracts.</summary>
+    [Test]
+    public void SharedOperationSources_DoNotReferencePresentationTypes()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var operationsDirectory = Path.Combine(repositoryRoot, "cli", "Operations");
+        var violations = Directory.EnumerateFiles(operationsDirectory, "*.cs")
+            .SelectMany(file => ForbiddenSharedOperationReferences
+                .Where(reference => File.ReadAllText(file).Contains(
+                    reference,
+                    StringComparison.Ordinal))
+                .Select(reference =>
+                    $"{Path.GetRelativePath(repositoryRoot, file)}: {reference}"))
+            .ToList();
+
+        Assert.That(
+            violations,
+            Is.Empty,
+            () => string.Join(Environment.NewLine, violations));
     }
 
     /// <summary>Verifies that production and CLI test projects omit removed packages.</summary>

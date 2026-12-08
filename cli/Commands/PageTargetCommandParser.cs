@@ -1,7 +1,4 @@
-using MemoriaNote.Application;
 using MemoriaNote.Domain;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace MemoriaNote.Cli
 {
@@ -61,46 +58,5 @@ namespace MemoriaNote.Cli
             return true;
         }
 
-        internal static Task<NotebookOperationResult<NotebookPage>> ResolveAsync(
-            INotebookPageApplication pages,
-            PageSelector selector,
-            NotebookPageTagFilter tagFilter,
-            CancellationToken cancellationToken)
-        {
-            return pages.ResolveAsync(selector, tagFilter, cancellationToken);
-        }
-
-        internal static Task<NotebookOperationResult<NotebookPage>> ResolveAsync(
-            INotebookPageApplication pages,
-            PageSelector selector,
-            CancellationToken cancellationToken)
-        {
-            return ResolveAsync(pages, selector, null, cancellationToken);
-        }
-
-        internal static CliCommandResult ToResolutionFailure(
-            NotebookFailure failure,
-            PageSelector selector)
-        {
-            if (failure == null)
-                throw new System.ArgumentNullException(nameof(failure));
-
-            return failure.Code switch
-            {
-                "page.not_found" => CliCommandResult.Failure(
-                    CliErrorKind.NotFound,
-                    selector.IsName
-                        ? "No page matched the supplied name."
-                        : "No page matched the supplied Page ID."),
-                "page.ambiguous_id_prefix" => CliCommandResult.Failure(
-                    CliErrorKind.Conflict,
-                    "The Page ID prefix matched more than one page. " +
-                    "Specify more characters."),
-                "page.tag_mismatch" => CliCommandResult.Failure(
-                    CliErrorKind.Conflict,
-                    "The page does not satisfy the requested tag conditions."),
-                _ => NotebookApplicationFailureMapper.ToCliResult(failure)
-            };
-        }
     }
 }

@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
+using MemoriaNote.Cli.Operations;
 using MemoriaNote.Persistence;
 
 namespace MemoriaNote.Cli
@@ -17,29 +18,24 @@ namespace MemoriaNote.Cli
 
     internal sealed class NotebookTargetSession : IAsyncDisposable
     {
-        readonly NotebookApplicationSession _application;
+        readonly ResolvedNotebookTarget _target;
 
-        internal NotebookTargetSession(
-            string databasePath,
-            NotebookApplicationSession application)
+        internal NotebookTargetSession(ResolvedNotebookTarget target)
         {
-            DatabasePath = databasePath ??
-                throw new ArgumentNullException(nameof(databasePath));
-            _application = application ??
-                throw new ArgumentNullException(nameof(application));
+            _target = target ?? throw new ArgumentNullException(nameof(target));
         }
 
-        internal string DatabasePath { get; }
+        internal string DatabasePath => _target.DatabasePath;
 
-        internal NotebookDescriptor Notebook => _application.Notebook;
+        internal NotebookDescriptor Notebook => _target.Notebook;
 
-        internal INotebookMetadataApplication Metadata => _application.Metadata;
+        internal INotebookMetadataApplication Metadata => _target.Metadata;
 
-        internal INotebookPageApplication Pages => _application.Pages;
+        internal INotebookPageApplication Pages => _target.Pages;
 
-        internal INotebookPageTagApplication PageTags => _application.PageTags;
+        internal INotebookPageTagApplication PageTags => _target.PageTags;
 
-        public ValueTask DisposeAsync() => _application.DisposeAsync();
+        public ValueTask DisposeAsync() => _target.DisposeAsync();
     }
 
     internal sealed class NotebookTargetConflictException : Exception
@@ -82,13 +78,18 @@ namespace MemoriaNote.Cli
 
     internal sealed class NotebookTargetSessionResolver : INotebookTargetSessionResolver
     {
-        readonly IWorkspaceConfigurationStore _workspaceConfigurationStore;
+        readonly NotebookTargetResolver _resolver;
 
         internal NotebookTargetSessionResolver(
             IWorkspaceConfigurationStore workspaceConfigurationStore)
         {
-            _workspaceConfigurationStore = workspaceConfigurationStore ??
+            if (workspaceConfigurationStore == null)
                 throw new ArgumentNullException(nameof(workspaceConfigurationStore));
+
+            _resolver = new NotebookTargetResolver(
+                new WorkspaceTargetResolver(),
+                workspaceConfigurationStore,
+                new NotebookApplicationOpener());
         }
 
         public async Task<NotebookTargetSession> ResolveAsync(
@@ -97,84 +98,18 @@ namespace MemoriaNote.Cli
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var workspacePath = WorkspacePathResolver.Resolve(workspaceOption);
-            var notebookPath = notebookOption == null
-                ? ResolveSelectedNotebookPath(workspacePath)
-                : ResolveExplicitNotebookPath(workspacePath, notebookOption);
-            var opened = await NotebookApplication.OpenAsync(
-                    new NotebookOpenRequest(notebookPath),
+            var resolved = await _resolver.ResolveAsync(
+                    new InvocationTargetRequest(
+                        Directory.GetCurrentDirectory(),
+                        workspaceOption,
+                        notebookOption),
                     cancellationToken)
                 .ConfigureAwait(false);
-            if (!opened.IsSuccess)
-                throw ToResolutionException(notebookPath, opened.Failure);
+            if (!resolved.IsSuccess)
+                throw HumanOperationFailureMapper.ToNotebookTargetException(
+                    resolved.Failure!);
 
-            return new NotebookTargetSession(notebookPath, opened.Value);
-        }
-
-        static Exception ToResolutionException(
-            string notebookPath,
-            NotebookFailure failure)
-        {
-            var fileName = Path.GetFileName(notebookPath);
-            return failure.Category switch
-            {
-                NotebookFailureCategory.NotFound => new NotebookTargetNotFoundException(
-                    $"The notebook file does not exist: {CliMessage.Quote(fileName)}."),
-                NotebookFailureCategory.Format when failure.Code == "format.legacy" =>
-                    new NotebookTargetValidationException(
-                        $"Notebook {CliMessage.Quote(fileName)} uses schema v1. " +
-                        "Run 'mn notebooks migrate' to create a schema v2 notebook."),
-                NotebookFailureCategory.Format => new NotebookTargetValidationException(
-                    $"Notebook {CliMessage.Quote(fileName)} is not a valid " +
-                    $"current-format notebook. {failure.Message}"),
-                NotebookFailureCategory.Validation => new NotebookTargetValidationException(
-                    failure.Message),
-                NotebookFailureCategory.AccessOrBusy or
-                    NotebookFailureCategory.UnexpectedStorage => new IOException(
-                        failure.Message),
-                _ => new InvalidOperationException(failure.Message)
-            };
-        }
-
-        static string ResolveExplicitNotebookPath(
-            string workspacePath,
-            string notebookOption)
-        {
-            var fileName = NotebookInputParser.Parse(notebookOption);
-            var notebookPath = Path.Combine(workspacePath, fileName.Value);
-            if (!File.Exists(notebookPath))
-            {
-                throw new NotebookTargetNotFoundException(
-                    $"The notebook file does not exist: {CliMessage.Quote(fileName.Value)}.");
-            }
-
-            return notebookPath;
-        }
-
-        string ResolveSelectedNotebookPath(string workspacePath)
-        {
-            var configuration = _workspaceConfigurationStore
-                .Load(workspacePath)
-                .Configuration;
-            if (configuration.CurrentNotebook == null)
-            {
-                throw new NotebookTargetConflictException(
-                    $"No notebook is selected in workspace '{workspacePath}'. " +
-                    "Select one with 'mn use <notebook>' or specify " +
-                    "'--notebook <notebook>' for this invocation.");
-            }
-
-            var notebookPath = Path.Combine(
-                workspacePath,
-                configuration.CurrentNotebook.Value);
-            if (!File.Exists(notebookPath))
-            {
-                throw new NotebookTargetNotFoundException(
-                    "The selected notebook file does not exist: " +
-                    $"{CliMessage.Quote(configuration.CurrentNotebook.Value)}.");
-            }
-
-            return notebookPath;
+            return new NotebookTargetSession(resolved.Value!);
         }
     }
 
