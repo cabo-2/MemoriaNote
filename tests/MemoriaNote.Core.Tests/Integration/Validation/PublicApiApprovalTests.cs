@@ -14,8 +14,10 @@ public sealed class PublicApiApprovalTests
     private static readonly HashSet<string> ApplicationTypeNames = new(StringComparer.Ordinal)
     {
         "INotebookMetadataApplication",
+        "INotebookPageCandidateApplication",
         "INotebookPageApplication",
         "INotebookPageTagApplication",
+        "INotebookPageTagReadApplication",
         "NotebookApplication",
         "NotebookApplicationSession",
         "NotebookCreateRequest",
@@ -36,6 +38,9 @@ public sealed class PublicApiApprovalTests
         "NotebookBodySearchSnippet",
         "NotebookBodySearchSort",
         "NotebookPage",
+        "NotebookPageCandidate",
+        "NotebookPageCandidatePrefixKind",
+        "NotebookPageCandidateQueryRequest",
         "NotebookPageCreateRequest",
         "NotebookPageQueryBatch",
         "NotebookPageQueryFilter",
@@ -51,9 +56,15 @@ public sealed class PublicApiApprovalTests
         "NotebookPageTagMutationResult",
         "NotebookPageTagSnapshot",
         "NotebookPageTagValidator",
+        "NotebookReadApplicationSession",
+        "NotebookTagCandidateQueryRequest",
         "NotebookTagCatalogEntry",
         "NotebookTagCatalogProjection",
-        "NotebookTagCatalogQueryRequest"
+        "NotebookTagCatalogQueryRequest",
+        "WorkspaceNotebookApplication",
+        "WorkspaceNotebookCandidate",
+        "WorkspaceNotebookCandidateQueryRequest",
+        "WorkspaceNotebookStatusKind"
     };
 
     /// <summary>Verifies the checked-in text baseline matches every intended public member.</summary>

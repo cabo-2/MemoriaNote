@@ -39,3 +39,33 @@ internal sealed class SchemaV2RepositoryProvider : IWritableNotebookRepositoryPr
 
     public INotebookPageTagWriter PageTagWriter => _pageTagRepository;
 }
+
+/// <summary>Supplies only operational read repositories for notebook format version 2.</summary>
+internal sealed class SchemaV2ReadRepositoryProvider : INotebookRepositoryProvider
+{
+    private static readonly NotebookRepositoryDescriptor SchemaDescriptor = new(
+        NotebookFormatVersion.Version2,
+        NotebookRepositoryCapabilities.OperationalRead);
+
+    private readonly SchemaV2MetadataRepository _metadataRepository = new();
+    private readonly SchemaV2PageRepository _pageRepository;
+    private readonly SchemaV2PageTagRepository _pageTagRepository;
+    private readonly SchemaV2BodySearchRepository _bodySearchRepository = new();
+
+    internal SchemaV2ReadRepositoryProvider(IClock clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        _pageRepository = new SchemaV2PageRepository(clock);
+        _pageTagRepository = new SchemaV2PageTagRepository(clock);
+    }
+
+    public NotebookRepositoryDescriptor Descriptor => SchemaDescriptor;
+
+    public INotebookMetadataReader MetadataReader => _metadataRepository;
+
+    public INotebookPageReader PageReader => _pageRepository;
+
+    public INotebookBodySearchReader BodySearchReader => _bodySearchRepository;
+
+    public INotebookPageTagReader PageTagReader => _pageTagRepository;
+}

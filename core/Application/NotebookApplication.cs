@@ -62,7 +62,36 @@ public static class NotebookApplication
         NotebookOpenRequest request,
         CancellationToken cancellationToken = default)
     {
+        return await OpenAsync(
+                request,
+                CreateSession,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Recognizes and validates a notebook for read-only candidate operations.</summary>
+    /// <param name="request">The notebook open request.</param>
+    /// <param name="cancellationToken">The token used to cancel the operation.</param>
+    /// <returns>A capability-limited read-only session or a classified failure.</returns>
+    public static async Task<NotebookOperationResult<NotebookReadApplicationSession>>
+        OpenReadOnlyAsync(
+            NotebookOpenRequest request,
+            CancellationToken cancellationToken = default)
+    {
+        return await OpenAsync(
+                request,
+                CreateReadSession,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private static async Task<NotebookOperationResult<TSession>> OpenAsync<TSession>(
+        NotebookOpenRequest request,
+        Func<string, TSession> sessionFactory,
+        CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(sessionFactory);
         cancellationToken.ThrowIfCancellationRequested();
 
         try
@@ -73,7 +102,7 @@ public static class NotebookApplication
             var recognitionFailure = FailureFor(recognition);
             if (recognitionFailure is not null)
             {
-                return NotebookOperationResult<NotebookApplicationSession>.Failed(
+                return NotebookOperationResult<TSession>.Failed(
                     recognitionFailure);
             }
 
@@ -83,12 +112,12 @@ public static class NotebookApplication
             var validationFailure = FailureFor(validation);
             if (validationFailure is not null)
             {
-                return NotebookOperationResult<NotebookApplicationSession>.Failed(
+                return NotebookOperationResult<TSession>.Failed(
                     validationFailure);
             }
 
-            return NotebookOperationResult<NotebookApplicationSession>.Succeeded(
-                CreateSession(request.DatabasePath));
+            return NotebookOperationResult<TSession>.Succeeded(
+                sessionFactory(request.DatabasePath));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -96,7 +125,7 @@ public static class NotebookApplication
         }
         catch (Exception exception) when (NotebookFailureFactory.IsClassifiable(exception))
         {
-            return NotebookOperationResult<NotebookApplicationSession>.Failed(
+            return NotebookOperationResult<TSession>.Failed(
                 NotebookFailureFactory.FromException(exception, "notebook.open"));
         }
     }
@@ -106,6 +135,15 @@ public static class NotebookApplication
         var notebookId = NotebookId.FromDatabasePath(databasePath);
         var provider = new SchemaV2RepositoryProvider(SystemClock.Instance);
         return new NotebookApplicationSession(
+            new NotebookDescriptor(notebookId, SchemaV2Format.UserVersion),
+            provider);
+    }
+
+    private static NotebookReadApplicationSession CreateReadSession(string databasePath)
+    {
+        var notebookId = NotebookId.FromDatabasePath(databasePath);
+        var provider = new SchemaV2ReadRepositoryProvider(SystemClock.Instance);
+        return new NotebookReadApplicationSession(
             new NotebookDescriptor(notebookId, SchemaV2Format.UserVersion),
             provider);
     }

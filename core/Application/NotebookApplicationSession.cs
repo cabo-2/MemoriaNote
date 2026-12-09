@@ -30,11 +30,16 @@ public sealed class NotebookApplicationSession : IAsyncDisposable
             provider.BodySearchReader,
             provider.PageWriter,
             _lifetime);
+        PageCandidates = new NotebookPageCandidateApplicationAdapter(
+            notebook.NotebookId,
+            provider.PageReader,
+            _lifetime);
         PageTags = new NotebookPageTagApplicationAdapter(
             notebook.NotebookId,
             provider.PageTagReader,
             provider.PageTagWriter,
             _lifetime);
+        PageTagReads = (INotebookPageTagReadApplication)PageTags;
     }
 
     /// <summary>Gets the validated notebook descriptor.</summary>
@@ -46,8 +51,14 @@ public sealed class NotebookApplicationSession : IAsyncDisposable
     /// <summary>Gets notebook page operations.</summary>
     public INotebookPageApplication Pages { get; }
 
+    /// <summary>Gets bounded body-free page candidate operations.</summary>
+    public INotebookPageCandidateApplication PageCandidates { get; }
+
     /// <summary>Gets body-free page-tag operations.</summary>
     public INotebookPageTagApplication PageTags { get; }
+
+    /// <summary>Gets read-only page-tag operations, including bounded candidates.</summary>
+    public INotebookPageTagReadApplication PageTagReads { get; }
 
     internal NotebookSessionLifetime Lifetime => _lifetime;
 

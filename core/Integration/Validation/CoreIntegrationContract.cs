@@ -8,11 +8,11 @@ using System.Runtime.Versioning;
 
 namespace MemoriaNote.Integration.Validation;
 
-/// <summary>Identifies revision 5 of the first-party Core validation integration contract.</summary>
+/// <summary>Identifies revision 6 of the first-party Core validation integration contract.</summary>
 public static class CoreIntegrationContract
 {
     /// <summary>The current validation integration contract revision.</summary>
-    public const int Revision = 5;
+    public const int Revision = 6;
 
     /// <summary>The deterministic body-search conformance corpus revision.</summary>
     public const int BodySearchConformanceCorpusRevision = 3;

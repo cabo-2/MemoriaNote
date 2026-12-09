@@ -111,7 +111,7 @@ public sealed class ExternalPackageConsumerTests
                 Is.EqualTo(descriptor.SourceCommit));
             Assert.That(
                 (string?)metadata.Element(ns + "tags"),
-                Does.Contain("integration-contract-v5"));
+                Does.Contain("integration-contract-v6"));
             Assert.That(dependencies, Has.None.EqualTo("mn"));
             Assert.That(dependencies, Has.None.Contains("SchemaLab"));
             Assert.That(
@@ -214,6 +214,18 @@ public sealed class ExternalPackageConsumerTests
             PageSelector.FromName("page"));
         if (!tagSnapshot.IsSuccess || tagSnapshot.Value?.Tags.Count != 1)
             return 27;
+        var pageCandidates = await session.PageCandidates.QueryAsync(
+            new NotebookPageCandidateQueryRequest(
+                "pa",
+                NotebookPageCandidatePrefixKind.Name,
+                tagFilter: null,
+                limit: 1,
+                TimeSpan.FromSeconds(1)));
+        if (!pageCandidates.IsSuccess ||
+            pageCandidates.Value?.Single().PageId != page.Value!.PageId)
+        {
+            return 30;
+        }
         var tagCatalog = await session.PageTags.QueryCatalogAsync(
             new NotebookTagCatalogQueryRequest(
                 projection: NotebookTagCatalogProjection.LabelWithUsageCount));
@@ -236,6 +248,30 @@ public sealed class ExternalPackageConsumerTests
         {
             return 29;
         }
+
+        var readOnly = await NotebookApplication.OpenReadOnlyAsync(
+            new NotebookOpenRequest(args[0]));
+        if (!readOnly.IsSuccess || readOnly.Value is null)
+            return 31;
+        await using (var readOnlySession = readOnly.Value)
+        {
+            var tagCandidates = await readOnlySession.PageTags.QueryCandidatesAsync(
+                new NotebookTagCandidateQueryRequest(
+                    "ex",
+                    limit: 1,
+                    TimeSpan.FromSeconds(1)));
+            if (!tagCandidates.IsSuccess ||
+                tagCandidates.Value?.Single().Label != "external")
+            {
+                return 32;
+            }
+        }
+
+        var notebookCandidates = await WorkspaceNotebookApplication.QueryCandidatesAsync(
+            Path.GetDirectoryName(args[0])!,
+            new WorkspaceNotebookCandidateQueryRequest("external", limit: 1));
+        if (notebookCandidates.Single().FileName.Value != "external.mnote")
+            return 33;
 
         var streamedQuery = await session.Pages.StartPageQueryAsync(
             new NotebookPageQueryRequest("p*", limit: 1));
