@@ -57,6 +57,20 @@ public sealed class CliArchitectureTests
         "core/WorkspaceSettings.cs"
     };
 
+    static readonly string[] RemovedTargetAdapterFiles =
+    {
+        "cli/Commands/NotebookTargetSessionResolver.cs",
+        "cli/Commands/WorkspacePathResolver.cs"
+    };
+
+    static readonly string[] ForbiddenHumanTargetAdapterReferences =
+    {
+        "INotebookTargetSessionResolver",
+        "NotebookTargetSessionResolver",
+        "NotebookTargetSession",
+        "WorkspacePathResolver"
+    };
+
     /// <summary>Verifies that production CLI source has no removed framework references.</summary>
     [Test]
     public void ProductionSources_DoNotReferenceRemovedTuiTypes()
@@ -131,6 +145,48 @@ public sealed class CliArchitectureTests
             violations,
             Is.Empty,
             () => string.Join(Environment.NewLine, violations));
+    }
+
+    /// <summary>
+    /// Verifies human handlers consume typed shared targets without legacy adapters.
+    /// </summary>
+    [Test]
+    public void HumanCommandSources_DoNotReferenceLegacyTargetAdapters()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var commandsDirectory = Path.Combine(repositoryRoot, "cli", "Commands");
+        var violations = Directory.EnumerateFiles(commandsDirectory, "*.cs")
+            .SelectMany(file => ForbiddenHumanTargetAdapterReferences
+                .Where(reference => File.ReadAllText(file).Contains(
+                    reference,
+                    StringComparison.Ordinal))
+                .Select(reference =>
+                    $"{Path.GetRelativePath(repositoryRoot, file)}: {reference}"))
+            .ToList();
+
+        Assert.That(
+            violations,
+            Is.Empty,
+            () => string.Join(Environment.NewLine, violations));
+    }
+
+    /// <summary>Verifies obsolete human target adapters are absent.</summary>
+    [Test]
+    public void RemovedTargetAdapterFiles_AreAbsent()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var remainingFiles = RemovedTargetAdapterFiles
+            .Select(relativePath => Path.Combine(
+                repositoryRoot,
+                relativePath.Replace('/', Path.DirectorySeparatorChar)))
+            .Where(File.Exists)
+            .Select(file => Path.GetRelativePath(repositoryRoot, file))
+            .ToList();
+
+        Assert.That(
+            remainingFiles,
+            Is.Empty,
+            () => string.Join(Environment.NewLine, remainingFiles));
     }
 
     /// <summary>Verifies read-only composition does not construct write workflow services.</summary>

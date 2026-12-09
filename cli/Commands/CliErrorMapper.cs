@@ -25,22 +25,6 @@ namespace MemoriaNote.Cli
                     exception);
             }
 
-            if (exception is NotebookTargetNotFoundException)
-            {
-                return CliCommandResult.Failure(
-                    CliErrorKind.NotFound,
-                    exception.Message,
-                    exception);
-            }
-
-            if (exception is NotebookTargetValidationException)
-            {
-                return CliCommandResult.Failure(
-                    CliErrorKind.Validation,
-                    exception.Message,
-                    exception);
-            }
-
             if (exception is CliValidationException)
             {
                 return CliCommandResult.Failure(
@@ -98,14 +82,6 @@ namespace MemoriaNote.Cli
                 return CliCommandResult.Failure(
                     CliErrorKind.Validation,
                     "The input data is invalid.",
-                    exception);
-            }
-
-            if (exception is NotebookTargetConflictException)
-            {
-                return CliCommandResult.Failure(
-                    CliErrorKind.Conflict,
-                    exception.Message,
                     exception);
             }
 
