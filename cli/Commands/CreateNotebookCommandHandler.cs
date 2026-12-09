@@ -60,8 +60,17 @@ namespace MemoriaNote.Cli
                         HumanInvocationTargetRequestFactory.Create(workspaceOption));
                     if (!workspace.IsSuccess)
                     {
+                        if (workspace.Failure!.Code ==
+                            InvocationFailureCodes.WorkspaceDirectoryMissing)
+                        {
+                            return CliCommandResult.Failure(
+                                CliErrorKind.NotFound,
+                                "The workspace directory does not exist: " +
+                                $"{CliMessage.Quote(workspace.Failure.Detail)}.");
+                        }
+
                         return HumanOperationFailureMapper.ToWorkspaceTargetResult(
-                            workspace.Failure!);
+                            workspace.Failure);
                     }
 
                     notebookPath = ResolveNotebookPath(

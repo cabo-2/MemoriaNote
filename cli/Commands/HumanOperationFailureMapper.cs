@@ -78,8 +78,7 @@ namespace MemoriaNote.Cli
                 InvocationFailureCodes.WorkspaceDirectoryMissing =>
                     CliCommandResult.Failure(
                         CliErrorKind.NotFound,
-                        "The workspace directory does not exist: " +
-                        $"{CliMessage.Quote(failure.Detail)}."),
+                        "A required file or directory was not found."),
                 _ => ToCliResult(failure)
             };
         }
