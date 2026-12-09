@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using MemoriaNote.Cli.Operations;
 using NUnit.Framework;
 
 namespace MemoriaNote.Cli.Tests;
@@ -24,6 +25,7 @@ public sealed class CreateNotebookCommandHandlerTests
         var migrator = new RecordingNotebookCreationService();
         var handler = new CreateNotebookCommandHandler(
             executor,
+            new WorkspaceTargetResolver(),
             migrator,
             output);
         using var cancellation = new CancellationTokenSource();

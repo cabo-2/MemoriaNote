@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
+using MemoriaNote.Cli.Operations;
 
 namespace MemoriaNote.Cli
 {
@@ -11,15 +12,19 @@ namespace MemoriaNote.Cli
         const string NotSelected = "(not selected)";
 
         readonly CliCommandExecutor _executor;
+        readonly WorkspaceTargetResolver _workspaceResolver;
         readonly WorkspaceStatusUseCase _status;
         readonly ICommandOutput _output;
 
         internal StatusCommandHandler(
             CliCommandExecutor executor,
+            WorkspaceTargetResolver workspaceResolver,
             WorkspaceStatusUseCase status,
             ICommandOutput output)
         {
             _executor = executor ?? throw new ArgumentNullException(nameof(executor));
+            _workspaceResolver = workspaceResolver ??
+                throw new ArgumentNullException(nameof(workspaceResolver));
             _status = status ?? throw new ArgumentNullException(nameof(status));
             _output = output ?? throw new ArgumentNullException(nameof(output));
         }
@@ -30,7 +35,15 @@ namespace MemoriaNote.Cli
         {
             return _executor.ExecuteAsync(async token =>
             {
-                var workspacePath = WorkspacePathResolver.Resolve(workspaceOption);
+                var workspace = _workspaceResolver.Resolve(
+                    HumanInvocationTargetRequestFactory.Create(workspaceOption));
+                if (!workspace.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToWorkspaceTargetResult(
+                        workspace.Failure!);
+                }
+
+                var workspacePath = workspace.Value!;
                 var status = await _status
                     .InspectAsync(workspacePath, token)
                     .ConfigureAwait(false);

@@ -7,6 +7,7 @@ using MemoriaNote.NotebookMaintenance;
 using MemoriaNote.Application;
 using MemoriaNote.Cli.UserConfig;
 using MemoriaNote.Cli.Transfer;
+using MemoriaNote.Cli.Operations;
 using MemoriaNote.Persistence;
 using MemoriaNote.Persistence.SchemaV2;
 using MemoriaNote.Transfer;
@@ -75,8 +76,11 @@ namespace MemoriaNote.Cli
             var transferRepository = new SchemaV2NotebookTransferRepository(clock);
             var notebookFormatValidator = new SchemaV2NotebookFormatValidator();
             var workspaceConfigurationStore = new WorkspaceConfigurationStore();
-            var notebookTargetResolver = new NotebookTargetSessionResolver(
-                workspaceConfigurationStore);
+            var workspaceTargetResolver = new WorkspaceTargetResolver();
+            var sharedNotebookTargetResolver = new NotebookTargetResolver(
+                workspaceTargetResolver,
+                workspaceConfigurationStore,
+                new NotebookApplicationOpener());
             var workspaceSelection = new WorkspaceSelectionUseCase(
                 notebookFormatValidator,
                 workspaceConfigurationStore);
@@ -137,18 +141,22 @@ namespace MemoriaNote.Cli
             var commandHandlers = new CliCommandHandlers(
                 new CreateNotebookCommandHandler(
                     executor,
+                    workspaceTargetResolver,
                     new CurrentNotebookCreationService(),
                     output),
                 new UseNotebookCommandHandler(
                     executor,
+                    workspaceTargetResolver,
                     workspaceSelection,
                     output),
                 new StatusCommandHandler(
                     executor,
+                    workspaceTargetResolver,
                     workspaceStatus,
                     output),
                 new NotebookListCommandHandler(
                     executor,
+                    workspaceTargetResolver,
                     workspaceNotebookList,
                     output),
                 new NotebookCheckCommandHandler(
@@ -161,12 +169,13 @@ namespace MemoriaNote.Cli
                     output),
                 new NotebookBackupCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     archiveV1BackupService,
                     binaryStandardOutput,
                     output),
                 new NotebookRestoreCommandHandler(
                     executor,
+                    workspaceTargetResolver,
                     archiveV1RestoreService,
                     binaryStandardInput,
                     output),
@@ -176,39 +185,39 @@ namespace MemoriaNote.Cli
                     output),
                 new NotebookImportCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     textPageImporter,
                     output),
                 new NotebookExportCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     textPageExporter,
                     output),
                 new NotebookMetadataCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     input,
                     output),
                 new EditCommandHandler(
                     executor,
                     editorOptionsProvider,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     externalEditor,
                     output),
                 new NewCommandHandler(
                     executor,
                     editorOptionsProvider,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     externalEditor,
                     output),
                 new PutCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     singleFileTextTransferFileSystem,
                     output),
                 new GetCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     singleFileTextTransferFileSystem,
                     output),
                 new UserConfigPathCommandHandler(
@@ -238,27 +247,27 @@ namespace MemoriaNote.Cli
                     output),
                 new ListCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     output),
                 new FindCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     output),
                 new TagsCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     output),
                 new CatCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     output),
                 new RenamePageCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     output),
                 new DeletePageCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     prompt,
                     output));
 

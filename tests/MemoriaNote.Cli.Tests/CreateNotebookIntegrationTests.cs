@@ -192,7 +192,14 @@ public sealed class CreateNotebookIntegrationTests
         {
             Assert.That(result.ExitCode, Is.EqualTo(3));
             Assert.That(result.StandardOutput, Is.Empty);
-            Assert.That(result.StandardError, Does.Contain("does not exist"));
+            Assert.That(
+                result.StandardError,
+                Is.EqualTo(
+                    "Error: The workspace directory does not exist: " +
+                    $"{CliMessage.Quote(Path.Combine(
+                        harness.WorkingDirectory,
+                        "missing"))}." +
+                    Environment.NewLine));
         }
     }
 

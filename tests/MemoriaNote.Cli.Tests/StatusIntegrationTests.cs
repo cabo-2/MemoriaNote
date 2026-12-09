@@ -56,6 +56,29 @@ public sealed class StatusIntegrationTests
         }
     }
 
+    /// <summary>Verifies missing workspace diagnostics remain byte-for-byte compatible.</summary>
+    [Test]
+    public async Task Execute_MissingWorkspace_PreservesProcessContract()
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync(
+            "--workspace",
+            "missing",
+            "status");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.NotFound));
+            Assert.That(result.StandardOutput, Is.Empty);
+            Assert.That(
+                result.StandardError,
+                Is.EqualTo(
+                    "Error: A required file or directory was not found." +
+                    Environment.NewLine));
+        }
+    }
+
     /// <summary>Verifies a current notebook reports its virtual location and ready state.</summary>
     [Test]
     public async Task Execute_SelectedNotebook_ReportsReadyState()

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
+using MemoriaNote.Cli.Operations;
 using MemoriaNote.Domain;
 
 namespace MemoriaNote.Cli
@@ -82,12 +83,12 @@ namespace MemoriaNote.Cli
         const int BatchSize = 20;
 
         readonly CliCommandExecutor _executor;
-        readonly INotebookTargetSessionResolver _targetResolver;
+        readonly NotebookTargetResolver _targetResolver;
         readonly ICommandOutput _output;
 
         internal FindCommandHandler(
             CliCommandExecutor executor,
-            INotebookTargetSessionResolver targetResolver,
+            NotebookTargetResolver targetResolver,
             ICommandOutput output)
         {
             _executor = executor ?? throw new ArgumentNullException(nameof(executor));
@@ -162,10 +163,18 @@ namespace MemoriaNote.Cli
                     out var tagFailure))
                     return tagFailure;
 
-                await using var resolved = await _targetResolver.ResolveAsync(
-                    workspaceOption,
-                    notebookOption,
+                var targetResult = await _targetResolver.ResolveAsync(
+                    HumanInvocationTargetRequestFactory.Create(
+                        workspaceOption,
+                        notebookOption),
                     token);
+                if (!targetResult.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        targetResult.Failure);
+                }
+
+                await using var resolved = targetResult.Value;
 
                 var effectiveLimit = limit ?? NotebookBodySearchRequest.DefaultLimit;
                 var request = new NotebookBodySearchRequest(

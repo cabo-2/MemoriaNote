@@ -1,4 +1,5 @@
 using MemoriaNote.Cli.Tests.Infrastructure;
+using MemoriaNote.Cli.Operations;
 using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
 
@@ -30,7 +31,10 @@ public sealed class BodySearchCommandHandlerTests
                 output,
                 new CliErrorMapper(),
                 NullLogger<CliCommandExecutor>.Instance),
-            new NotebookTargetSessionResolver(new WorkspaceConfigurationStore()),
+            new NotebookTargetResolver(
+                new WorkspaceTargetResolver(),
+                new WorkspaceConfigurationStore(),
+                new NotebookApplicationOpener()),
             output);
 
         var exitCode = await handler.ExecuteAsync(

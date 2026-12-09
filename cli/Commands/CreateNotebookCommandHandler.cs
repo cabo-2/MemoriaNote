@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
+using MemoriaNote.Cli.Operations;
 
 namespace MemoriaNote.Cli
 {
@@ -27,15 +28,19 @@ namespace MemoriaNote.Cli
     internal sealed class CreateNotebookCommandHandler
     {
         readonly CliCommandExecutor _executor;
+        readonly WorkspaceTargetResolver _workspaceResolver;
         readonly INotebookCreationService _createNotebook;
         readonly ICommandOutput _output;
 
         internal CreateNotebookCommandHandler(
             CliCommandExecutor executor,
+            WorkspaceTargetResolver workspaceResolver,
             INotebookCreationService createNotebook,
             ICommandOutput output)
         {
             _executor = executor ?? throw new ArgumentNullException(nameof(executor));
+            _workspaceResolver = workspaceResolver ??
+                throw new ArgumentNullException(nameof(workspaceResolver));
             _createNotebook = createNotebook ??
                 throw new ArgumentNullException(nameof(createNotebook));
             _output = output ?? throw new ArgumentNullException(nameof(output));
@@ -48,19 +53,29 @@ namespace MemoriaNote.Cli
         {
             return _executor.ExecuteAsync(async token =>
             {
-                string workspacePath;
                 string notebookPath;
                 try
                 {
-                    workspacePath = WorkspacePathResolver.Resolve(workspaceOption);
-                    notebookPath = ResolveNotebookPath(workspacePath, notebookFile);
-                }
-                catch (DirectoryNotFoundException exception)
-                {
-                    return CliCommandResult.Failure(
-                        CliErrorKind.NotFound,
-                        exception.Message,
-                        exception);
+                    var workspace = _workspaceResolver.Resolve(
+                        HumanInvocationTargetRequestFactory.Create(workspaceOption));
+                    if (!workspace.IsSuccess)
+                    {
+                        if (workspace.Failure!.Code ==
+                            InvocationFailureCodes.WorkspaceDirectoryMissing)
+                        {
+                            return CliCommandResult.Failure(
+                                CliErrorKind.NotFound,
+                                "The workspace directory does not exist: " +
+                                $"{CliMessage.Quote(workspace.Failure.Detail)}.");
+                        }
+
+                        return HumanOperationFailureMapper.ToWorkspaceTargetResult(
+                            workspace.Failure);
+                    }
+
+                    notebookPath = ResolveNotebookPath(
+                        workspace.Value!,
+                        notebookFile);
                 }
                 catch (ArgumentException exception)
                 {

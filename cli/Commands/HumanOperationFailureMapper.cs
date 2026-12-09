@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.IO;
 using MemoriaNote.Cli.Operations;
 using MemoriaNote.Domain;
 
@@ -9,7 +8,7 @@ namespace MemoriaNote.Cli
 {
     internal static class HumanOperationFailureMapper
     {
-        internal static Exception ToNotebookTargetException(
+        internal static CliCommandResult ToNotebookTargetResult(
             InvocationFailure failure)
         {
             if (failure is null)
@@ -18,44 +17,69 @@ namespace MemoriaNote.Cli
             var notebookName = failure.Target?.Notebook?.Value;
             return failure.Code switch
             {
-                InvocationFailureCodes.WorkspacePathInvalid =>
-                    new CliValidationException("The workspace path is invalid."),
-                InvocationFailureCodes.WorkspacePathNotDirectory =>
-                    new CliValidationException(
-                        "The workspace path is not a directory: " +
-                        $"{CliMessage.Quote(failure.Detail)}."),
+                InvocationFailureCodes.WorkspacePathInvalid or
+                InvocationFailureCodes.WorkspacePathNotDirectory or
                 InvocationFailureCodes.WorkspaceDirectoryMissing =>
-                    new DirectoryNotFoundException(
-                        "The workspace directory does not exist: " +
-                        $"{CliMessage.Quote(failure.Detail)}."),
+                    ToWorkspaceTargetResult(failure),
                 InvocationFailureCodes.WorkspaceConfigurationUnsupported =>
-                    new NotebookTargetValidationException(
-                        "The workspace configuration uses an unsupported format version. " +
-                        "Run 'mn status' for details."),
+                    CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "The workspace configuration uses an unsupported format " +
+                        "version. Run 'mn status' for details."),
                 InvocationFailureCodes.WorkspaceConfigurationInvalid =>
-                    new NotebookTargetValidationException(
+                    CliCommandResult.Failure(
+                        CliErrorKind.Validation,
                         "The workspace configuration is invalid. " +
                         "Run 'mn status' for details."),
                 InvocationFailureCodes.NotebookNameInvalid =>
-                    new NotebookTargetValidationException(
+                    CliCommandResult.Failure(
+                        CliErrorKind.Validation,
                         CliMessage.AsSentence(failure.Detail!)),
                 InvocationFailureCodes.NotebookSelectionMissing =>
-                    new NotebookTargetConflictException(
+                    CliCommandResult.Failure(
+                        CliErrorKind.Conflict,
                         $"No notebook is selected in workspace " +
                         $"'{failure.Target!.WorkspacePath}'. Select one with " +
                         "'mn use <notebook>' or specify '--notebook <notebook>' " +
                         "for this invocation."),
-                "notebook.missing" => new NotebookTargetNotFoundException(
+                "notebook.missing" => CliCommandResult.Failure(
+                    CliErrorKind.NotFound,
                     failure.Target?.NotebookSource ==
                         InvocationNotebookSource.SavedSelection
                         ? "The selected notebook file does not exist: " +
                             $"{CliMessage.Quote(notebookName)}."
                         : "The notebook file does not exist: " +
                             $"{CliMessage.Quote(notebookName)}."),
-                "format.legacy" => new NotebookTargetValidationException(
+                "format.legacy" => CliCommandResult.Failure(
+                    CliErrorKind.Validation,
                     $"Notebook {CliMessage.Quote(notebookName)} uses schema v1. " +
                     "Run 'mn notebooks migrate' to create a schema v2 notebook."),
-                _ => ToNotebookCategoryException(failure, notebookName)
+                _ => ToNotebookCategoryResult(failure, notebookName)
+            };
+        }
+
+        internal static CliCommandResult ToWorkspaceTargetResult(
+            InvocationFailure failure)
+        {
+            if (failure is null)
+                throw new ArgumentNullException(nameof(failure));
+
+            return failure.Code switch
+            {
+                InvocationFailureCodes.WorkspacePathInvalid =>
+                    CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "The workspace path is invalid."),
+                InvocationFailureCodes.WorkspacePathNotDirectory =>
+                    CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "The workspace path is not a directory: " +
+                        $"{CliMessage.Quote(failure.Detail)}."),
+                InvocationFailureCodes.WorkspaceDirectoryMissing =>
+                    CliCommandResult.Failure(
+                        CliErrorKind.NotFound,
+                        "A required file or directory was not found."),
+                _ => ToCliResult(failure)
             };
         }
 
@@ -106,23 +130,27 @@ namespace MemoriaNote.Cli
             return CliCommandResult.Failure(kind, failure.Detail!);
         }
 
-        private static Exception ToNotebookCategoryException(
+        private static CliCommandResult ToNotebookCategoryResult(
             InvocationFailure failure,
             string? notebookName)
         {
             return failure.Category switch
             {
-                InvocationFailureCategory.Format =>
-                    new NotebookTargetValidationException(
-                        $"Notebook {CliMessage.Quote(notebookName)} is not a valid " +
-                        $"current-format notebook. {failure.Detail}"),
-                InvocationFailureCategory.Validation =>
-                    new NotebookTargetValidationException(failure.Detail!),
+                InvocationFailureCategory.Format => CliCommandResult.Failure(
+                    CliErrorKind.Validation,
+                    $"Notebook {CliMessage.Quote(notebookName)} is not a valid " +
+                    $"current-format notebook. {failure.Detail}"),
+                InvocationFailureCategory.Validation => CliCommandResult.Failure(
+                    CliErrorKind.Validation,
+                    failure.Detail!),
                 InvocationFailureCategory.AccessOrBusy or
                     InvocationFailureCategory.UnexpectedStorage or
-                    InvocationFailureCategory.Timeout =>
-                    new IOException(failure.Detail),
-                _ => new InvalidOperationException(failure.Detail)
+                    InvocationFailureCategory.Timeout => CliCommandResult.Failure(
+                        CliErrorKind.Storage,
+                        "The command could not complete because of a storage error."),
+                _ => CliCommandResult.Failure(
+                    CliErrorKind.Unexpected,
+                    "An unexpected error occurred.")
             };
         }
     }
