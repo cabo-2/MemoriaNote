@@ -3,20 +3,21 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Archive;
+using MemoriaNote.Cli.Operations;
 
 namespace MemoriaNote.Cli
 {
     internal sealed class NotebookBackupCommandHandler
     {
         readonly CliCommandExecutor _executor;
-        readonly INotebookTargetSessionResolver _targetResolver;
+        readonly NotebookTargetResolver _targetResolver;
         readonly IArchiveV1BackupService _backupService;
         readonly IBinaryStandardOutput _binaryStandardOutput;
         readonly ICommandOutput _output;
 
         internal NotebookBackupCommandHandler(
             CliCommandExecutor executor,
-            INotebookTargetSessionResolver targetResolver,
+            NotebookTargetResolver targetResolver,
             IArchiveV1BackupService backupService,
             IBinaryStandardOutput binaryStandardOutput,
             ICommandOutput output)
@@ -72,11 +73,19 @@ namespace MemoriaNote.Cli
                     }
                 }
 
-                await using var session = await _targetResolver.ResolveAsync(
-                        workspaceOption,
-                        notebookOption,
+                var targetResult = await _targetResolver.ResolveAsync(
+                        HumanInvocationTargetRequestFactory.Create(
+                            workspaceOption,
+                            notebookOption),
                         token)
                     .ConfigureAwait(false);
+                if (!targetResult.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        targetResult.Failure);
+                }
+
+                await using var session = targetResult.Value;
                 var sourcePath = session.DatabasePath;
                 var result = writeToStandardOutput
                     ? await _backupService.BackupAsync(

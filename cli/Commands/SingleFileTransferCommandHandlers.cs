@@ -13,13 +13,13 @@ namespace MemoriaNote.Cli
     internal sealed class PutCommandHandler
     {
         readonly CliCommandExecutor _executor;
-        readonly INotebookTargetSessionResolver _targetResolver;
+        readonly NotebookTargetResolver _targetResolver;
         readonly ISingleFileTextTransferFileSystem _fileSystem;
         readonly ICommandOutput _output;
 
         internal PutCommandHandler(
             CliCommandExecutor executor,
-            INotebookTargetSessionResolver targetResolver,
+            NotebookTargetResolver targetResolver,
             ISingleFileTextTransferFileSystem fileSystem,
             ICommandOutput output)
         {
@@ -74,11 +74,19 @@ namespace MemoriaNote.Cli
                     return tagFailure;
                 }
 
-                await using var session = await _targetResolver.ResolveAsync(
-                        workspaceOption,
-                        notebookOption,
+                var targetResult = await _targetResolver.ResolveAsync(
+                        HumanInvocationTargetRequestFactory.Create(
+                            workspaceOption,
+                            notebookOption),
                         token)
                     .ConfigureAwait(false);
+                if (!targetResult.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        targetResult.Failure);
+                }
+
+                await using var session = targetResult.Value;
                 var read = await _fileSystem.ReadStrictUtf8Async(sourcePath, token)
                     .ConfigureAwait(false);
                 if (!read.IsSuccess)
@@ -131,13 +139,13 @@ namespace MemoriaNote.Cli
     internal sealed class GetCommandHandler
     {
         readonly CliCommandExecutor _executor;
-        readonly INotebookTargetSessionResolver _targetResolver;
+        readonly NotebookTargetResolver _targetResolver;
         readonly ISingleFileTextTransferFileSystem _fileSystem;
         readonly ICommandOutput _output;
 
         internal GetCommandHandler(
             CliCommandExecutor executor,
-            INotebookTargetSessionResolver targetResolver,
+            NotebookTargetResolver targetResolver,
             ISingleFileTextTransferFileSystem fileSystem,
             ICommandOutput output)
         {
@@ -196,11 +204,19 @@ namespace MemoriaNote.Cli
                 }
 
                 var selector = PageSelector.FromName(pageName);
-                await using var session = await _targetResolver.ResolveAsync(
-                        workspaceOption,
-                        notebookOption,
+                var targetResult = await _targetResolver.ResolveAsync(
+                        HumanInvocationTargetRequestFactory.Create(
+                            workspaceOption,
+                            notebookOption),
                         token)
                     .ConfigureAwait(false);
+                if (!targetResult.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        targetResult.Failure);
+                }
+
+                await using var session = targetResult.Value;
                 var resolution = await PageTargetResolver.ResolveAsync(
                         session.Pages,
                         selector,

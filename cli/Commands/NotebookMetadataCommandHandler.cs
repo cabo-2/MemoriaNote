@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
+using MemoriaNote.Cli.Operations;
 using MemoriaNote.Domain;
 
 namespace MemoriaNote.Cli
@@ -21,13 +22,13 @@ namespace MemoriaNote.Cli
     internal sealed class NotebookMetadataCommandHandler
     {
         readonly CliCommandExecutor _executor;
-        readonly INotebookTargetSessionResolver _targetResolver;
+        readonly NotebookTargetResolver _targetResolver;
         readonly ICommandInput _input;
         readonly ICommandOutput _output;
 
         internal NotebookMetadataCommandHandler(
             CliCommandExecutor executor,
-            INotebookTargetSessionResolver targetResolver,
+            NotebookTargetResolver targetResolver,
             ICommandInput input,
             ICommandOutput output)
         {
@@ -80,11 +81,19 @@ namespace MemoriaNote.Cli
                         "Redirect or pipe standard input when a metadata value is '-'.");
                 }
 
-                await using var session = await _targetResolver.ResolveAsync(
-                        workspaceOption,
-                        notebookOption,
+                var targetResult = await _targetResolver.ResolveAsync(
+                        HumanInvocationTargetRequestFactory.Create(
+                            workspaceOption,
+                            notebookOption),
                         token)
                     .ConfigureAwait(false);
+                if (!targetResult.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        targetResult.Failure);
+                }
+
+                await using var session = targetResult.Value;
                 var notebookFileName = Path.GetFileName(session.DatabasePath);
 
                 if (options.Length == 0)

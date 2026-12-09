@@ -85,7 +85,7 @@ namespace MemoriaNote.Cli
         }
 
         internal static async Task<CliCommandResult> ValidateWritableAsync(
-            NotebookTargetSession session,
+            ResolvedNotebookTarget session,
             PageOperationKind operation,
             CancellationToken cancellationToken)
         {
@@ -195,14 +195,14 @@ namespace MemoriaNote.Cli
     {
         readonly CliCommandExecutor _executor;
         readonly IEditorOptionsProvider _editorOptionsProvider;
-        readonly INotebookTargetSessionResolver _targetResolver;
+        readonly NotebookTargetResolver _targetResolver;
         readonly IExternalEditor _externalEditor;
         readonly ICommandOutput _output;
 
         internal EditCommandHandler(
             CliCommandExecutor executor,
             IEditorOptionsProvider editorOptionsProvider,
-            INotebookTargetSessionResolver targetResolver,
+            NotebookTargetResolver targetResolver,
             IExternalEditor externalEditor,
             ICommandOutput output)
         {
@@ -290,10 +290,18 @@ namespace MemoriaNote.Cli
                     ? _editorOptionsProvider.Load()
                     : EditorOptions.Missing;
 
-                await using var session = await _targetResolver.ResolveAsync(
-                    workspaceOption,
-                    notebookOption,
+                var targetResult = await _targetResolver.ResolveAsync(
+                    HumanInvocationTargetRequestFactory.Create(
+                        workspaceOption,
+                        notebookOption),
                     token);
+                if (!targetResult.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        targetResult.Failure);
+                }
+
+                await using var session = targetResult.Value;
                 var resolution = await PageTargetResolver.ResolveAsync(
                     session.Pages,
                     selector,
@@ -357,14 +365,14 @@ namespace MemoriaNote.Cli
     {
         readonly CliCommandExecutor _executor;
         readonly IEditorOptionsProvider _editorOptionsProvider;
-        readonly INotebookTargetSessionResolver _targetResolver;
+        readonly NotebookTargetResolver _targetResolver;
         readonly IExternalEditor _externalEditor;
         readonly ICommandOutput _output;
 
         internal NewCommandHandler(
             CliCommandExecutor executor,
             IEditorOptionsProvider editorOptionsProvider,
-            INotebookTargetSessionResolver targetResolver,
+            NotebookTargetResolver targetResolver,
             IExternalEditor externalEditor,
             ICommandOutput output)
         {
@@ -458,10 +466,18 @@ namespace MemoriaNote.Cli
                 if (nameFailure != null)
                     return nameFailure;
 
-                await using var session = await _targetResolver.ResolveAsync(
-                    workspaceOption,
-                    notebookOption,
+                var targetResult = await _targetResolver.ResolveAsync(
+                    HumanInvocationTargetRequestFactory.Create(
+                        workspaceOption,
+                        notebookOption),
                     token);
+                if (!targetResult.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        targetResult.Failure);
+                }
+
+                await using var session = targetResult.Value;
                 var existing = await session.Pages.GetByNameAsync(name, token)
                     .ConfigureAwait(false);
                 if (existing.IsSuccess)
@@ -760,12 +776,12 @@ namespace MemoriaNote.Cli
     internal sealed class RenamePageCommandHandler
     {
         readonly CliCommandExecutor _executor;
-        readonly INotebookTargetSessionResolver _targetResolver;
+        readonly NotebookTargetResolver _targetResolver;
         readonly ICommandOutput _output;
 
         internal RenamePageCommandHandler(
             CliCommandExecutor executor,
-            INotebookTargetSessionResolver targetResolver,
+            NotebookTargetResolver targetResolver,
             ICommandOutput output)
         {
             _executor = executor ?? throw new ArgumentNullException(nameof(executor));
@@ -827,10 +843,18 @@ namespace MemoriaNote.Cli
                 if (nameFailure != null)
                     return nameFailure;
 
-                await using var session = await _targetResolver.ResolveAsync(
-                    workspaceOption,
-                    notebookOption,
+                var targetResult = await _targetResolver.ResolveAsync(
+                    HumanInvocationTargetRequestFactory.Create(
+                        workspaceOption,
+                        notebookOption),
                     token);
+                if (!targetResult.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        targetResult.Failure);
+                }
+
+                await using var session = targetResult.Value;
                 var resolution = await PageTargetResolver.ResolveAsync(
                     session.Pages,
                     selector,
@@ -870,13 +894,13 @@ namespace MemoriaNote.Cli
     internal sealed class DeletePageCommandHandler
     {
         readonly CliCommandExecutor _executor;
-        readonly INotebookTargetSessionResolver _targetResolver;
+        readonly NotebookTargetResolver _targetResolver;
         readonly CommandPrompt _prompt;
         readonly ICommandOutput _output;
 
         internal DeletePageCommandHandler(
             CliCommandExecutor executor,
-            INotebookTargetSessionResolver targetResolver,
+            NotebookTargetResolver targetResolver,
             CommandPrompt prompt,
             ICommandOutput output)
         {
@@ -934,10 +958,18 @@ namespace MemoriaNote.Cli
                     out var tagFailure))
                     return tagFailure;
 
-                await using var session = await _targetResolver.ResolveAsync(
-                    workspaceOption,
-                    notebookOption,
+                var targetResult = await _targetResolver.ResolveAsync(
+                    HumanInvocationTargetRequestFactory.Create(
+                        workspaceOption,
+                        notebookOption),
                     token);
+                if (!targetResult.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        targetResult.Failure);
+                }
+
+                await using var session = targetResult.Value;
                 var resolution = await PageTargetResolver.ResolveAsync(
                     session.Pages,
                     selector,

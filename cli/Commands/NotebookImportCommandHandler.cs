@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using MemoriaNote.Cli.Operations;
 using MemoriaNote.Domain;
 using MemoriaNote.Transfer;
 
@@ -12,13 +13,13 @@ namespace MemoriaNote.Cli
     internal sealed class NotebookImportCommandHandler
     {
         readonly CliCommandExecutor _executor;
-        readonly INotebookTargetSessionResolver _targetResolver;
+        readonly NotebookTargetResolver _targetResolver;
         readonly TextPageImporter _importer;
         readonly ICommandOutput _output;
 
         internal NotebookImportCommandHandler(
             CliCommandExecutor executor,
-            INotebookTargetSessionResolver targetResolver,
+            NotebookTargetResolver targetResolver,
             TextPageImporter importer,
             ICommandOutput output)
         {
@@ -99,11 +100,19 @@ namespace MemoriaNote.Cli
                         $"{CliMessage.Quote(sourcePath)}.");
                 }
 
-                await using var session = await _targetResolver.ResolveAsync(
-                        workspaceOption,
-                        notebookOption,
+                var targetResult = await _targetResolver.ResolveAsync(
+                        HumanInvocationTargetRequestFactory.Create(
+                            workspaceOption,
+                            notebookOption),
                         token)
                     .ConfigureAwait(false);
+                if (!targetResult.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        targetResult.Failure);
+                }
+
+                await using var session = targetResult.Value;
                 var targetPath = session.DatabasePath;
                 var result = await _importer.ImportAsync(
                         new TextPageImportRequest(
