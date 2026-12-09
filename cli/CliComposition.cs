@@ -77,6 +77,10 @@ namespace MemoriaNote.Cli
             var notebookFormatValidator = new SchemaV2NotebookFormatValidator();
             var workspaceConfigurationStore = new WorkspaceConfigurationStore();
             var workspaceTargetResolver = new WorkspaceTargetResolver();
+            var sharedNotebookTargetResolver = new NotebookTargetResolver(
+                workspaceTargetResolver,
+                workspaceConfigurationStore,
+                new NotebookApplicationOpener());
             var notebookTargetResolver = new NotebookTargetSessionResolver(
                 workspaceConfigurationStore);
             var workspaceSelection = new WorkspaceSelectionUseCase(
@@ -245,19 +249,19 @@ namespace MemoriaNote.Cli
                     output),
                 new ListCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     output),
                 new FindCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     output),
                 new TagsCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     output),
                 new CatCommandHandler(
                     executor,
-                    notebookTargetResolver,
+                    sharedNotebookTargetResolver,
                     output),
                 new RenamePageCommandHandler(
                     executor,

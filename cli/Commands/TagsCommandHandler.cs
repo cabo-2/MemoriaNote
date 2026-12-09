@@ -11,12 +11,12 @@ namespace MemoriaNote.Cli
     internal sealed class TagsCommandHandler
     {
         readonly CliCommandExecutor _executor;
-        readonly INotebookTargetSessionResolver _targetResolver;
+        readonly NotebookTargetResolver _targetResolver;
         readonly ICommandOutput _output;
 
         internal TagsCommandHandler(
             CliCommandExecutor executor,
-            INotebookTargetSessionResolver targetResolver,
+            NotebookTargetResolver targetResolver,
             ICommandOutput output)
         {
             _executor = executor ?? throw new ArgumentNullException(nameof(executor));
@@ -51,11 +51,18 @@ namespace MemoriaNote.Cli
                         "Tag limit must be greater than zero.");
                 }
 
-                await using var session = await _targetResolver.ResolveAsync(
+                var resolved = await ResolveTargetAsync(
                     workspaceOption,
                     notebookOption,
                     token);
-                var result = await session.PageTags.QueryCatalogAsync(
+                if (!resolved.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        resolved.Failure);
+                }
+
+                await using var target = resolved.Value;
+                var result = await target.PageTags.QueryCatalogAsync(
                     new NotebookTagCatalogQueryRequest(
                         pattern,
                         longFormat
@@ -89,12 +96,19 @@ namespace MemoriaNote.Cli
                     return selectorFailure;
                 }
 
-                await using var session = await _targetResolver.ResolveAsync(
+                var resolved = await ResolveTargetAsync(
                     workspaceOption,
                     notebookOption,
                     token);
+                if (!resolved.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        resolved.Failure);
+                }
+
+                await using var target = resolved.Value;
                 var result = await PageTargetResolver.ResolveTagsAsync(
-                    session.PageTags,
+                    target.PageTags,
                     selector,
                     token);
                 if (!result.IsSuccess)
@@ -181,12 +195,19 @@ namespace MemoriaNote.Cli
                         "Specify at least one --tag <label> option.");
                 }
 
-                await using var session = await _targetResolver.ResolveAsync(
+                var resolved = await ResolveTargetAsync(
                     workspaceOption,
                     notebookOption,
                     token);
+                if (!resolved.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToNotebookTargetResult(
+                        resolved.Failure);
+                }
+
+                await using var target = resolved.Value;
                 var resolution = await PageTargetResolver.ResolveTagsAsync(
-                    session.PageTags,
+                    target.PageTags,
                     selector,
                     token);
                 if (!resolution.IsSuccess)
@@ -197,7 +218,7 @@ namespace MemoriaNote.Cli
                 }
 
                 var snapshot = resolution.Value;
-                var mutation = await session.PageTags.MutateAsync(
+                var mutation = await target.PageTags.MutateAsync(
                     snapshot.PageId,
                     snapshot.Revision,
                     new NotebookPageTagMutationRequest(kind, canonicalLabels),
@@ -217,5 +238,15 @@ namespace MemoriaNote.Cli
                 return CliCommandResult.Success();
             }, cancellationToken);
         }
+
+        private Task<InvocationResult<ResolvedNotebookTarget>> ResolveTargetAsync(
+            string workspaceOption,
+            string notebookOption,
+            CancellationToken cancellationToken) =>
+            _targetResolver.ResolveAsync(
+                HumanInvocationTargetRequestFactory.Create(
+                    workspaceOption,
+                    notebookOption),
+                cancellationToken);
     }
 }

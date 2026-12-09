@@ -9,6 +9,56 @@ namespace MemoriaNote.Cli
 {
     internal static class HumanOperationFailureMapper
     {
+        internal static CliCommandResult ToNotebookTargetResult(
+            InvocationFailure failure)
+        {
+            if (failure is null)
+                throw new ArgumentNullException(nameof(failure));
+
+            var notebookName = failure.Target?.Notebook?.Value;
+            return failure.Code switch
+            {
+                InvocationFailureCodes.WorkspacePathInvalid or
+                InvocationFailureCodes.WorkspacePathNotDirectory or
+                InvocationFailureCodes.WorkspaceDirectoryMissing =>
+                    ToWorkspaceTargetResult(failure),
+                InvocationFailureCodes.WorkspaceConfigurationUnsupported =>
+                    CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "The workspace configuration uses an unsupported format " +
+                        "version. Run 'mn status' for details."),
+                InvocationFailureCodes.WorkspaceConfigurationInvalid =>
+                    CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "The workspace configuration is invalid. " +
+                        "Run 'mn status' for details."),
+                InvocationFailureCodes.NotebookNameInvalid =>
+                    CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        CliMessage.AsSentence(failure.Detail!)),
+                InvocationFailureCodes.NotebookSelectionMissing =>
+                    CliCommandResult.Failure(
+                        CliErrorKind.Conflict,
+                        $"No notebook is selected in workspace " +
+                        $"'{failure.Target!.WorkspacePath}'. Select one with " +
+                        "'mn use <notebook>' or specify '--notebook <notebook>' " +
+                        "for this invocation."),
+                "notebook.missing" => CliCommandResult.Failure(
+                    CliErrorKind.NotFound,
+                    failure.Target?.NotebookSource ==
+                        InvocationNotebookSource.SavedSelection
+                        ? "The selected notebook file does not exist: " +
+                            $"{CliMessage.Quote(notebookName)}."
+                        : "The notebook file does not exist: " +
+                            $"{CliMessage.Quote(notebookName)}."),
+                "format.legacy" => CliCommandResult.Failure(
+                    CliErrorKind.Validation,
+                    $"Notebook {CliMessage.Quote(notebookName)} uses schema v1. " +
+                    "Run 'mn notebooks migrate' to create a schema v2 notebook."),
+                _ => ToNotebookCategoryResult(failure, notebookName)
+            };
+        }
+
         internal static CliCommandResult ToWorkspaceTargetResult(
             InvocationFailure failure)
         {
@@ -149,6 +199,30 @@ namespace MemoriaNote.Cli
                     InvocationFailureCategory.Timeout =>
                     new IOException(failure.Detail),
                 _ => new InvalidOperationException(failure.Detail)
+            };
+        }
+
+        private static CliCommandResult ToNotebookCategoryResult(
+            InvocationFailure failure,
+            string? notebookName)
+        {
+            return failure.Category switch
+            {
+                InvocationFailureCategory.Format => CliCommandResult.Failure(
+                    CliErrorKind.Validation,
+                    $"Notebook {CliMessage.Quote(notebookName)} is not a valid " +
+                    $"current-format notebook. {failure.Detail}"),
+                InvocationFailureCategory.Validation => CliCommandResult.Failure(
+                    CliErrorKind.Validation,
+                    failure.Detail!),
+                InvocationFailureCategory.AccessOrBusy or
+                    InvocationFailureCategory.UnexpectedStorage or
+                    InvocationFailureCategory.Timeout => CliCommandResult.Failure(
+                        CliErrorKind.Storage,
+                        "The command could not complete because of a storage error."),
+                _ => CliCommandResult.Failure(
+                    CliErrorKind.Unexpected,
+                    "An unexpected error occurred.")
             };
         }
     }
