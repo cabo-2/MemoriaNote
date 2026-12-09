@@ -259,6 +259,82 @@ internal sealed class SchemaV2PageRepository :
         }
     }
 
+    public async Task<IReadOnlyList<RepositoryPageCandidate>> QueryCandidatesAsync(
+        NotebookId notebookId,
+        RepositoryPageCandidateQuery query,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(notebookId);
+        ArgumentNullException.ThrowIfNull(query);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await using var connection = await SqliteConnectionFactory.OpenAsync(
+                notebookId.Locator,
+                SqliteOpenMode.ReadOnly,
+                cancellationToken)
+            .ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        var statement = new StringBuilder("SELECT p.PageId, p.Name FROM Pages AS p");
+        var hasPredicate = false;
+        if (query.Prefix.Length > 0)
+        {
+            var storagePrefix = query.PrefixKind == RepositoryPageCandidatePrefixKind.PageId
+                ? ToStoragePageIdCandidatePrefix(query.Prefix)
+                : query.Prefix;
+            var upperBound = SchemaV2BinaryPrefix.Next(storagePrefix);
+            SchemaV2PageFilterSql.AppendPrefix(statement, ref hasPredicate);
+            var column = query.PrefixKind == RepositoryPageCandidatePrefixKind.PageId
+                ? "p.PageId"
+                : "p.Name";
+            statement.Append(column).Append(" >= $candidateLower COLLATE BINARY");
+            command.Parameters.AddWithValue("$candidateLower", storagePrefix);
+            if (upperBound is not null)
+            {
+                statement.Append(" AND ").Append(column)
+                    .Append(" < $candidateUpper COLLATE BINARY");
+                command.Parameters.AddWithValue("$candidateUpper", upperBound);
+            }
+        }
+
+        SchemaV2PageFilterSql.AppendTags(
+            statement,
+            command,
+            "p",
+            query.TagFilter,
+            ref hasPredicate);
+        statement.Append(query.PrefixKind == RepositoryPageCandidatePrefixKind.PageId
+            ? " ORDER BY p.PageId COLLATE BINARY"
+            : " ORDER BY p.Name COLLATE BINARY, p.PageId COLLATE BINARY");
+        statement.Append(" LIMIT $candidateLimit;");
+        command.Parameters.AddWithValue("$candidateLimit", query.Limit);
+        command.CommandText = statement.ToString();
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var candidates = new List<RepositoryPageCandidate>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            candidates.Add(new RepositoryPageCandidate(
+                PageId.FromUuid(reader.GetString(0)),
+                reader.GetString(1)));
+        }
+
+        return candidates.AsReadOnly();
+    }
+
+    private static string ToStoragePageIdCandidatePrefix(string normalizedPrefix)
+    {
+        var builder = new StringBuilder(normalizedPrefix.Length + 4);
+        for (var index = 0; index < normalizedPrefix.Length; index++)
+        {
+            if (index is 8 or 12 or 16 or 20)
+                builder.Append('-');
+            builder.Append(normalizedPrefix[index]);
+        }
+
+        return builder.ToString();
+    }
+
     public async Task<RepositoryPageWriteResult> CreateAsync(
         NotebookId notebookId,
         RepositoryPageCreateRequest request,

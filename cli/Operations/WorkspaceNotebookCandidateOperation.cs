@@ -19,19 +19,14 @@ internal interface IWorkspaceNotebookCandidateSource
 
 internal sealed class WorkspaceNotebookCandidateSource : IWorkspaceNotebookCandidateSource
 {
-    private readonly WorkspaceNotebookCandidateUseCase _useCase;
-
-    internal WorkspaceNotebookCandidateSource(
-        WorkspaceNotebookCandidateUseCase useCase)
-    {
-        _useCase = useCase ?? throw new ArgumentNullException(nameof(useCase));
-    }
-
     public Task<IReadOnlyList<WorkspaceNotebookCandidate>> QueryAsync(
         string workspacePath,
         WorkspaceNotebookCandidateQueryRequest request,
         CancellationToken cancellationToken) =>
-        _useCase.QueryAsync(workspacePath, request, cancellationToken);
+        WorkspaceNotebookApplication.QueryCandidatesAsync(
+            workspacePath,
+            request,
+            cancellationToken);
 }
 
 internal sealed class WorkspaceNotebookCandidateOperation

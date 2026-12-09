@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Domain;
 using MemoriaNote.Persistence;
+using MemoriaNote.Persistence.SchemaV2;
 
 namespace MemoriaNote.Application;
 
@@ -67,24 +68,32 @@ public sealed class WorkspaceNotebookCandidate
 }
 
 /// <summary>Queries validated live notebook candidates without changing workspace state.</summary>
-public sealed class WorkspaceNotebookCandidateUseCase
+public static class WorkspaceNotebookApplication
+{
+    /// <summary>Returns bounded live notebook candidates in ordinal leaf-name order.</summary>
+    /// <param name="workspacePath">The resolved workspace directory.</param>
+    /// <param name="request">The prefix and hard result limit.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    public static Task<IReadOnlyList<WorkspaceNotebookCandidate>> QueryCandidatesAsync(
+        string workspacePath,
+        WorkspaceNotebookCandidateQueryRequest request,
+        CancellationToken cancellationToken = default) =>
+        new WorkspaceNotebookCandidateUseCase(new SchemaV2NotebookFormatValidator())
+            .QueryAsync(workspacePath, request, cancellationToken);
+}
+
+internal sealed class WorkspaceNotebookCandidateUseCase
 {
     private readonly INotebookFormatValidator _notebookFormatValidator;
 
-    /// <summary>Initializes a workspace notebook candidate query use case.</summary>
-    /// <param name="notebookFormatValidator">The live-notebook validator.</param>
-    public WorkspaceNotebookCandidateUseCase(
+    internal WorkspaceNotebookCandidateUseCase(
         INotebookFormatValidator notebookFormatValidator)
     {
         _notebookFormatValidator = notebookFormatValidator ??
             throw new ArgumentNullException(nameof(notebookFormatValidator));
     }
 
-    /// <summary>Returns bounded live notebook candidates in ordinal leaf-name order.</summary>
-    /// <param name="workspacePath">The resolved workspace directory.</param>
-    /// <param name="request">The prefix and hard result limit.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    public async Task<IReadOnlyList<WorkspaceNotebookCandidate>> QueryAsync(
+    internal async Task<IReadOnlyList<WorkspaceNotebookCandidate>> QueryAsync(
         string workspacePath,
         WorkspaceNotebookCandidateQueryRequest request,
         CancellationToken cancellationToken = default)

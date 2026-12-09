@@ -90,3 +90,39 @@ internal sealed class RepositoryPageQueryBatch
 
     internal bool IsCompleted { get; }
 }
+
+internal enum RepositoryPageCandidatePrefixKind
+{
+    Name,
+    PageId
+}
+
+internal sealed class RepositoryPageCandidateQuery
+{
+    internal RepositoryPageCandidateQuery(
+        string prefix,
+        RepositoryPageCandidatePrefixKind prefixKind,
+        PageTagFilter? tagFilter,
+        int limit)
+    {
+        Prefix = prefix ?? throw new ArgumentNullException(nameof(prefix));
+        if (!Enum.IsDefined(prefixKind))
+            throw new ArgumentOutOfRangeException(nameof(prefixKind));
+        if (limit <= 0)
+            throw new ArgumentOutOfRangeException(nameof(limit));
+
+        PrefixKind = prefixKind;
+        TagFilter = tagFilter;
+        Limit = limit;
+    }
+
+    internal string Prefix { get; }
+
+    internal RepositoryPageCandidatePrefixKind PrefixKind { get; }
+
+    internal PageTagFilter? TagFilter { get; }
+
+    internal int Limit { get; }
+}
+
+internal sealed record RepositoryPageCandidate(PageId PageId, string Name);

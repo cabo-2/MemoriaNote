@@ -67,6 +67,23 @@ internal sealed class RepositoryTagCatalogQuery
 /// <summary>Represents one repository tag catalog entry.</summary>
 internal sealed record RepositoryTagCatalogEntry(string Label, int? UsageCount);
 
+/// <summary>Describes one bounded literal-prefix tag candidate query.</summary>
+internal sealed class RepositoryTagCandidateQuery
+{
+    internal RepositoryTagCandidateQuery(string prefix, int limit)
+    {
+        Prefix = prefix ?? throw new ArgumentNullException(nameof(prefix));
+        if (limit <= 0)
+            throw new ArgumentOutOfRangeException(nameof(limit));
+
+        Limit = limit;
+    }
+
+    internal string Prefix { get; }
+
+    internal int Limit { get; }
+}
+
 /// <summary>Contains one consistent mutation preflight snapshot.</summary>
 internal sealed record RepositoryPageTagMutationState(
     RepositoryPageTagSnapshot? Snapshot,

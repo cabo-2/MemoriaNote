@@ -8,10 +8,10 @@
     <Description>First-party Memoria Note Core application and validation integration surfaces.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-    <PackageTags>memoria-note;core;integration-contract-v5</PackageTags>
+    <PackageTags>memoria-note;core;integration-contract-v6</PackageTags>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/cabo-2/MemoriaNote</RepositoryUrl>
-    <MemoriaNoteIntegrationContractRevision>4</MemoriaNoteIntegrationContractRevision>
+    <MemoriaNoteIntegrationContractRevision>6</MemoriaNoteIntegrationContractRevision>
   </PropertyGroup>
 
   <ItemGroup>

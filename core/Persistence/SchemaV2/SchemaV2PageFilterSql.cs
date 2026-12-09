@@ -31,6 +31,20 @@ internal static class SchemaV2PageFilterSql
                 SqliteGlobPatternCompiler.Compile(namePattern));
         }
 
+        AppendTags(statement, command, pageAlias, tagFilter, ref hasPredicate);
+    }
+
+    internal static void AppendTags(
+        StringBuilder statement,
+        SqliteCommand command,
+        string pageAlias,
+        PageTagFilter? tagFilter,
+        ref bool hasPredicate)
+    {
+        ArgumentNullException.ThrowIfNull(statement);
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pageAlias);
+
         if (tagFilter is null)
             return;
         if (tagFilter.Untagged)
@@ -67,7 +81,7 @@ internal static class SchemaV2PageFilterSql
         }
     }
 
-    private static void AppendPrefix(StringBuilder statement, ref bool hasPredicate)
+    internal static void AppendPrefix(StringBuilder statement, ref bool hasPredicate)
     {
         statement.Append(hasPredicate ? " AND " : " WHERE ");
         hasPredicate = true;

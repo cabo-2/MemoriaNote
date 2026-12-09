@@ -16,20 +16,31 @@ public interface MemoriaNote.Application.INotebookPageApplication
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<bool>> DeleteAsync(MemoriaNote.Domain.PageId pageId, long expectedRevision, System.Threading.CancellationToken cancellationToken = default)
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<int>> CountAsync(System.Threading.CancellationToken cancellationToken = default)
 
+public interface MemoriaNote.Application.INotebookPageCandidateApplication
+  method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<System.Collections.Generic.IReadOnlyList<MemoriaNote.Application.NotebookPageCandidate>>> QueryAsync(MemoriaNote.Application.NotebookPageCandidateQueryRequest request, System.Threading.CancellationToken cancellationToken = default)
+
 public interface MemoriaNote.Application.INotebookPageTagApplication
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPageTagMutationResult>> MutateAsync(MemoriaNote.Domain.PageId pageId, long expectedRevision, MemoriaNote.Application.NotebookPageTagMutationRequest request, System.Threading.CancellationToken cancellationToken = default)
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPageTagSnapshot>> ResolveAsync(MemoriaNote.Domain.PageSelector selector, System.Threading.CancellationToken cancellationToken = default)
   method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<System.Collections.Generic.IReadOnlyList<MemoriaNote.Application.NotebookTagCatalogEntry>>> QueryCatalogAsync(MemoriaNote.Application.NotebookTagCatalogQueryRequest request, System.Threading.CancellationToken cancellationToken = default)
 
+public interface MemoriaNote.Application.INotebookPageTagReadApplication
+  method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookPageTagSnapshot>> ResolveAsync(MemoriaNote.Domain.PageSelector selector, System.Threading.CancellationToken cancellationToken = default)
+  method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<System.Collections.Generic.IReadOnlyList<MemoriaNote.Application.NotebookTagCatalogEntry>>> QueryCandidatesAsync(MemoriaNote.Application.NotebookTagCandidateQueryRequest request, System.Threading.CancellationToken cancellationToken = default)
+  method System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<System.Collections.Generic.IReadOnlyList<MemoriaNote.Application.NotebookTagCatalogEntry>>> QueryCatalogAsync(MemoriaNote.Application.NotebookTagCatalogQueryRequest request, System.Threading.CancellationToken cancellationToken = default)
+
 public static class MemoriaNote.Application.NotebookApplication
   method static System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookApplicationSession>> CreateAsync(MemoriaNote.Application.NotebookCreateRequest request, System.Threading.CancellationToken cancellationToken = default)
   method static System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookApplicationSession>> OpenAsync(MemoriaNote.Application.NotebookOpenRequest request, System.Threading.CancellationToken cancellationToken = default)
+  method static System.Threading.Tasks.Task<MemoriaNote.Application.NotebookOperationResult<MemoriaNote.Application.NotebookReadApplicationSession>> OpenReadOnlyAsync(MemoriaNote.Application.NotebookOpenRequest request, System.Threading.CancellationToken cancellationToken = default)
 
 public sealed class MemoriaNote.Application.NotebookApplicationSession
   method System.Threading.Tasks.ValueTask DisposeAsync()
   property MemoriaNote.Application.INotebookMetadataApplication Metadata { get; }
   property MemoriaNote.Application.INotebookPageApplication Pages { get; }
+  property MemoriaNote.Application.INotebookPageCandidateApplication PageCandidates { get; }
   property MemoriaNote.Application.INotebookPageTagApplication PageTags { get; }
+  property MemoriaNote.Application.INotebookPageTagReadApplication PageTagReads { get; }
   property MemoriaNote.Application.NotebookDescriptor Notebook { get; }
 
 public sealed class MemoriaNote.Application.NotebookBodySearchBatch
@@ -140,6 +151,23 @@ public sealed class MemoriaNote.Application.NotebookPage
   property string Name { get; }
   property string Text { get; }
 
+public sealed class MemoriaNote.Application.NotebookPageCandidate
+  property MemoriaNote.Domain.PageId PageId { get; }
+  property string Name { get; }
+
+public enum MemoriaNote.Application.NotebookPageCandidatePrefixKind
+  value Name = 0
+  value PageId = 1
+
+public sealed class MemoriaNote.Application.NotebookPageCandidateQueryRequest
+  constructor (string prefix, MemoriaNote.Application.NotebookPageCandidatePrefixKind prefixKind, MemoriaNote.Application.NotebookPageTagFilter tagFilter, int limit, System.TimeSpan deadline)
+  field int MaximumLimit = 100
+  property MemoriaNote.Application.NotebookPageCandidatePrefixKind PrefixKind { get; }
+  property MemoriaNote.Application.NotebookPageTagFilter TagFilter { get; }
+  property System.TimeSpan Deadline { get; }
+  property int Limit { get; }
+  property string Prefix { get; }
+
 public sealed class MemoriaNote.Application.NotebookPageCreateRequest
   constructor (string name, string text, System.Collections.Generic.IReadOnlyList<string> tags)
   property System.Collections.Generic.IReadOnlyList<string> Tags { get; }
@@ -224,6 +252,19 @@ public static class MemoriaNote.Application.NotebookPageTagValidator
   method static MemoriaNote.Application.NotebookOperationResult<System.Collections.Generic.IReadOnlyList<string>> ValidateLabels(System.Collections.Generic.IReadOnlyList<string> labels)
   method static MemoriaNote.Application.NotebookOperationResult<string> ValidatePattern(string pattern)
 
+public sealed class MemoriaNote.Application.NotebookReadApplicationSession
+  method System.Threading.Tasks.ValueTask DisposeAsync()
+  property MemoriaNote.Application.INotebookPageCandidateApplication PageCandidates { get; }
+  property MemoriaNote.Application.INotebookPageTagReadApplication PageTags { get; }
+  property MemoriaNote.Application.NotebookDescriptor Notebook { get; }
+
+public sealed class MemoriaNote.Application.NotebookTagCandidateQueryRequest
+  constructor (string prefix, int limit, System.TimeSpan deadline)
+  field int MaximumLimit = 100
+  property System.TimeSpan Deadline { get; }
+  property int Limit { get; }
+  property string Prefix { get; }
+
 public sealed class MemoriaNote.Application.NotebookTagCatalogEntry
   property int? UsageCount { get; }
   property string Label { get; }
@@ -238,9 +279,29 @@ public sealed class MemoriaNote.Application.NotebookTagCatalogQueryRequest
   property int? Limit { get; }
   property string Pattern { get; }
 
+public static class MemoriaNote.Application.WorkspaceNotebookApplication
+  method static System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<MemoriaNote.Application.WorkspaceNotebookCandidate>> QueryCandidatesAsync(string workspacePath, MemoriaNote.Application.WorkspaceNotebookCandidateQueryRequest request, System.Threading.CancellationToken cancellationToken = default)
+
+public sealed class MemoriaNote.Application.WorkspaceNotebookCandidate
+  property MemoriaNote.Application.WorkspaceNotebookStatusKind Status { get; }
+  property MemoriaNote.Domain.NotebookFileName FileName { get; }
+
+public sealed class MemoriaNote.Application.WorkspaceNotebookCandidateQueryRequest
+  constructor (string prefix, int limit = 100)
+  field int MaximumLimit = 100
+  property int Limit { get; }
+  property string Prefix { get; }
+
+public enum MemoriaNote.Application.WorkspaceNotebookStatusKind
+  value Invalid = 3
+  value Missing = 2
+  value ReadOnly = 1
+  value Ready = 0
+  value Unsupported = 4
+
 public static class MemoriaNote.Integration.Validation.CoreIntegrationContract
   field int BodySearchConformanceCorpusRevision = 3
-  field int Revision = 5
+  field int Revision = 6
   field string PackageId = "MemoriaNote.Core"
   method static MemoriaNote.Integration.Validation.CoreIntegrationDescriptor GetDescriptor()
 

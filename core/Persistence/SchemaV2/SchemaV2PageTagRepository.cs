@@ -155,6 +155,47 @@ internal sealed class SchemaV2PageTagRepository :
         return entries.AsReadOnly();
     }
 
+    public async Task<IReadOnlyList<RepositoryTagCatalogEntry>> QueryTagCandidatesAsync(
+        NotebookId notebookId,
+        RepositoryTagCandidateQuery query,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(notebookId);
+        ArgumentNullException.ThrowIfNull(query);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await using var connection = await SqliteConnectionFactory.OpenAsync(
+                notebookId.Locator,
+                SqliteOpenMode.ReadOnly,
+                cancellationToken)
+            .ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        var statement = new StringBuilder("SELECT Label FROM PageTags");
+        if (query.Prefix.Length > 0)
+        {
+            var upperBound = SchemaV2BinaryPrefix.Next(query.Prefix);
+            statement.Append(" WHERE Label >= $candidateLower COLLATE BINARY");
+            command.Parameters.AddWithValue("$candidateLower", query.Prefix);
+            if (upperBound is not null)
+            {
+                statement.Append(" AND Label < $candidateUpper COLLATE BINARY");
+                command.Parameters.AddWithValue("$candidateUpper", upperBound);
+            }
+        }
+        statement.Append(
+            " GROUP BY Label COLLATE BINARY ORDER BY Label COLLATE BINARY " +
+            "LIMIT $candidateLimit;");
+        command.Parameters.AddWithValue("$candidateLimit", query.Limit);
+        command.CommandText = statement.ToString();
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var entries = new List<RepositoryTagCatalogEntry>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            entries.Add(new RepositoryTagCatalogEntry(reader.GetString(0), UsageCount: null));
+        return entries.AsReadOnly();
+    }
+
     public async Task<RepositoryPageTagMutationState> ReadTagMutationStateAsync(
         NotebookId notebookId,
         PageId pageId,

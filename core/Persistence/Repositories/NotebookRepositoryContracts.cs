@@ -108,6 +108,11 @@ internal interface INotebookPageReader
         NotebookId notebookId,
         RepositoryPageQuery query,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<RepositoryPageCandidate>> QueryCandidatesAsync(
+        NotebookId notebookId,
+        RepositoryPageCandidateQuery query,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>Reads bounded page-summary batches from one provider query.</summary>
@@ -140,6 +145,11 @@ internal interface INotebookPageTagReader
     Task<IReadOnlyList<RepositoryTagCatalogEntry>> QueryTagCatalogAsync(
         NotebookId notebookId,
         RepositoryTagCatalogQuery query,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<RepositoryTagCatalogEntry>> QueryTagCandidatesAsync(
+        NotebookId notebookId,
+        RepositoryTagCandidateQuery query,
         CancellationToken cancellationToken);
 
     Task<RepositoryPageTagMutationState> ReadTagMutationStateAsync(
