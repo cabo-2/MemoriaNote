@@ -133,6 +133,33 @@ public sealed class CliArchitectureTests
             () => string.Join(Environment.NewLine, violations));
     }
 
+    /// <summary>Verifies read-only composition does not construct write workflow services.</summary>
+    [Test]
+    public void ReadOnlyComposition_DoesNotReferenceNormalOrWriteCapableServices()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var sourcePath = Path.Combine(
+            repositoryRoot,
+            "cli",
+            "Operations",
+            "ReadOnlyOperationComposition.cs");
+        var source = File.ReadAllText(sourcePath);
+        var forbidden = new[]
+        {
+            "CliComposition",
+            "TemporaryFileStore",
+            "ILogger",
+            "ExternalEditor",
+            "NotebookApplicationSession",
+            "INotebookPageWriter",
+            "INotebookPageTagWriter"
+        };
+
+        Assert.That(
+            forbidden.Where(source.Contains),
+            Is.Empty);
+    }
+
     /// <summary>Verifies that production and CLI test projects omit removed packages.</summary>
     [Test]
     public void Projects_DoNotReferenceRemovedPackages()
