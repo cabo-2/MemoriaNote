@@ -7,6 +7,7 @@ using MemoriaNote.NotebookMaintenance;
 using MemoriaNote.Application;
 using MemoriaNote.Cli.UserConfig;
 using MemoriaNote.Cli.Transfer;
+using MemoriaNote.Cli.Operations;
 using MemoriaNote.Persistence;
 using MemoriaNote.Persistence.SchemaV2;
 using MemoriaNote.Transfer;
@@ -75,6 +76,7 @@ namespace MemoriaNote.Cli
             var transferRepository = new SchemaV2NotebookTransferRepository(clock);
             var notebookFormatValidator = new SchemaV2NotebookFormatValidator();
             var workspaceConfigurationStore = new WorkspaceConfigurationStore();
+            var workspaceTargetResolver = new WorkspaceTargetResolver();
             var notebookTargetResolver = new NotebookTargetSessionResolver(
                 workspaceConfigurationStore);
             var workspaceSelection = new WorkspaceSelectionUseCase(
@@ -137,18 +139,22 @@ namespace MemoriaNote.Cli
             var commandHandlers = new CliCommandHandlers(
                 new CreateNotebookCommandHandler(
                     executor,
+                    workspaceTargetResolver,
                     new CurrentNotebookCreationService(),
                     output),
                 new UseNotebookCommandHandler(
                     executor,
+                    workspaceTargetResolver,
                     workspaceSelection,
                     output),
                 new StatusCommandHandler(
                     executor,
+                    workspaceTargetResolver,
                     workspaceStatus,
                     output),
                 new NotebookListCommandHandler(
                     executor,
+                    workspaceTargetResolver,
                     workspaceNotebookList,
                     output),
                 new NotebookCheckCommandHandler(
@@ -167,6 +173,7 @@ namespace MemoriaNote.Cli
                     output),
                 new NotebookRestoreCommandHandler(
                     executor,
+                    workspaceTargetResolver,
                     archiveV1RestoreService,
                     binaryStandardInput,
                     output),

@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
+using MemoriaNote.Cli.Operations;
 using MemoriaNote.Persistence;
 
 namespace MemoriaNote.Cli
@@ -10,15 +11,19 @@ namespace MemoriaNote.Cli
     internal sealed class UseNotebookCommandHandler
     {
         readonly CliCommandExecutor _executor;
+        readonly WorkspaceTargetResolver _workspaceResolver;
         readonly WorkspaceSelectionUseCase _selection;
         readonly ICommandOutput _output;
 
         internal UseNotebookCommandHandler(
             CliCommandExecutor executor,
+            WorkspaceTargetResolver workspaceResolver,
             WorkspaceSelectionUseCase selection,
             ICommandOutput output)
         {
             _executor = executor ?? throw new ArgumentNullException(nameof(executor));
+            _workspaceResolver = workspaceResolver ??
+                throw new ArgumentNullException(nameof(workspaceResolver));
             _selection = selection ?? throw new ArgumentNullException(nameof(selection));
             _output = output ?? throw new ArgumentNullException(nameof(output));
         }
@@ -39,7 +44,15 @@ namespace MemoriaNote.Cli
                         "Specify exactly one of <notebook> or --root.");
                 }
 
-                var workspacePath = WorkspacePathResolver.Resolve(workspaceOption);
+                var workspace = _workspaceResolver.Resolve(
+                    HumanInvocationTargetRequestFactory.Create(workspaceOption));
+                if (!workspace.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToWorkspaceTargetResult(
+                        workspace.Failure!);
+                }
+
+                var workspacePath = workspace.Value!;
                 if (root)
                 {
                     _selection.SelectRoot(workspacePath);

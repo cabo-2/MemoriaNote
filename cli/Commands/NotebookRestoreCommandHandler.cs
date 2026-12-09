@@ -3,23 +3,28 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Archive;
+using MemoriaNote.Cli.Operations;
 
 namespace MemoriaNote.Cli
 {
     internal sealed class NotebookRestoreCommandHandler
     {
         readonly CliCommandExecutor _executor;
+        readonly WorkspaceTargetResolver _workspaceResolver;
         readonly IArchiveV1RestoreService _restoreService;
         readonly IBinaryStandardInput _binaryStandardInput;
         readonly ICommandOutput _output;
 
         internal NotebookRestoreCommandHandler(
             CliCommandExecutor executor,
+            WorkspaceTargetResolver workspaceResolver,
             IArchiveV1RestoreService restoreService,
             IBinaryStandardInput binaryStandardInput,
             ICommandOutput output)
         {
             _executor = executor ?? throw new ArgumentNullException(nameof(executor));
+            _workspaceResolver = workspaceResolver ??
+                throw new ArgumentNullException(nameof(workspaceResolver));
             _restoreService = restoreService ??
                 throw new ArgumentNullException(nameof(restoreService));
             _binaryStandardInput = binaryStandardInput ??
@@ -36,7 +41,15 @@ namespace MemoriaNote.Cli
         {
             return _executor.ExecuteAsync(async token =>
             {
-                var workspacePath = WorkspacePathResolver.Resolve(workspaceOption);
+                var workspace = _workspaceResolver.Resolve(
+                    HumanInvocationTargetRequestFactory.Create(workspaceOption));
+                if (!workspace.IsSuccess)
+                {
+                    return HumanOperationFailureMapper.ToWorkspaceTargetResult(
+                        workspace.Failure!);
+                }
+
+                var workspacePath = workspace.Value!;
                 var targetFileName = NotebookInputParser.Parse(target);
                 var destinationPath = Path.Combine(workspacePath, targetFileName.Value);
                 if (File.Exists(destinationPath) || Directory.Exists(destinationPath))

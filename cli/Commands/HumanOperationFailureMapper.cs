@@ -9,6 +9,32 @@ namespace MemoriaNote.Cli
 {
     internal static class HumanOperationFailureMapper
     {
+        internal static CliCommandResult ToWorkspaceTargetResult(
+            InvocationFailure failure)
+        {
+            if (failure is null)
+                throw new ArgumentNullException(nameof(failure));
+
+            return failure.Code switch
+            {
+                InvocationFailureCodes.WorkspacePathInvalid =>
+                    CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "The workspace path is invalid."),
+                InvocationFailureCodes.WorkspacePathNotDirectory =>
+                    CliCommandResult.Failure(
+                        CliErrorKind.Validation,
+                        "The workspace path is not a directory: " +
+                        $"{CliMessage.Quote(failure.Detail)}."),
+                InvocationFailureCodes.WorkspaceDirectoryMissing =>
+                    CliCommandResult.Failure(
+                        CliErrorKind.NotFound,
+                        "The workspace directory does not exist: " +
+                        $"{CliMessage.Quote(failure.Detail)}."),
+                _ => ToCliResult(failure)
+            };
+        }
+
         internal static Exception ToNotebookTargetException(
             InvocationFailure failure)
         {
