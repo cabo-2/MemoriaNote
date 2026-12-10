@@ -49,8 +49,8 @@ internal sealed class ApiV1DocumentWriter
                 typeInfo,
                 cancellationToken)
             .ConfigureAwait(false);
-        await spool.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
-        await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+        await spool.CopyToAsync(output, CancellationToken.None).ConfigureAwait(false);
+        await output.FlushAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     internal async Task WriteAsync<TData>(
@@ -80,17 +80,17 @@ internal sealed class ApiV1DocumentWriter
         var buffer = new char[4096];
         while (true)
         {
-            var read = await reader.ReadAsync(buffer, cancellationToken)
+            var read = await reader.ReadAsync(buffer, CancellationToken.None)
                 .ConfigureAwait(false);
             if (read == 0)
                 break;
 
             await output.WriteAsync(
                     buffer.AsMemory(0, read),
-                    cancellationToken)
+                    CancellationToken.None)
                 .ConfigureAwait(false);
         }
-        await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+        await output.FlushAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     private async Task<ApiV1DocumentSpool> CreateSpoolAsync<TData>(

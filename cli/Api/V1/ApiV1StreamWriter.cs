@@ -31,8 +31,8 @@ internal sealed class ApiV1StreamWriter<TData>
         _output = output ?? throw new ArgumentNullException(nameof(output));
         if (!output.CanWrite)
             throw new ArgumentException("The API output stream must be writable.", nameof(output));
-        if (!ApiV1OperationCatalog.IsValidToken(operation))
-            throw new ArgumentException("A valid dotted operation token is required.", nameof(operation));
+        if (!ApiV1OperationCatalog.IsCovered(operation))
+            throw new ArgumentException("A covered API v1 operation is required.", nameof(operation));
 
         _operation = operation;
         _itemTypeInfo = itemTypeInfo ?? throw new ArgumentNullException(nameof(itemTypeInfo));
@@ -110,8 +110,8 @@ internal sealed class ApiV1StreamWriter<TData>
             .ConfigureAwait(false);
         await line.WriteAsync(LineFeed, cancellationToken).ConfigureAwait(false);
         line.Position = 0;
-        await line.CopyToAsync(_output, cancellationToken).ConfigureAwait(false);
-        await _output.FlushAsync(cancellationToken).ConfigureAwait(false);
+        await line.CopyToAsync(_output, CancellationToken.None).ConfigureAwait(false);
+        await _output.FlushAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     private void ThrowIfTerminalWritten()

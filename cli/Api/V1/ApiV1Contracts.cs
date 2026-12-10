@@ -165,7 +165,9 @@ internal sealed class ApiV1Response<TData>
         Outcome = outcome;
         ExitStatus = (int)exitStatus;
         Data = data;
-        Warnings = warnings ?? Array.Empty<ApiV1Warning>();
+        Warnings = warnings is null
+            ? Array.Empty<ApiV1Warning>()
+            : Array.AsReadOnly([.. warnings]);
         Error = error;
     }
 
@@ -200,8 +202,8 @@ internal sealed class ApiV1Response<TData>
         ApiV1ExitStatus exitStatus,
         ApiV1Error? error)
     {
-        if (!ApiV1OperationCatalog.IsValidToken(operation))
-            throw new ArgumentException("A valid dotted operation token is required.", nameof(operation));
+        if (!ApiV1OperationCatalog.IsCovered(operation))
+            throw new ArgumentException("A covered API v1 operation is required.", nameof(operation));
 
         var expectedOutcome = exitStatus switch
         {
@@ -239,8 +241,8 @@ internal sealed class ApiV1StreamItem<TData>
 {
     internal ApiV1StreamItem(string operation, long sequence, TData data)
     {
-        if (!ApiV1OperationCatalog.IsValidToken(operation))
-            throw new ArgumentException("A valid dotted operation token is required.", nameof(operation));
+        if (!ApiV1OperationCatalog.IsCovered(operation))
+            throw new ArgumentException("A covered API v1 operation is required.", nameof(operation));
         if (sequence <= 0)
             throw new ArgumentOutOfRangeException(nameof(sequence));
 
@@ -294,7 +296,9 @@ internal sealed class ApiV1StreamResult
         ExitStatus = (int)exitStatus;
         EmittedCount = emittedCount;
         HasMore = hasMore;
-        Warnings = warnings ?? Array.Empty<ApiV1Warning>();
+        Warnings = warnings is null
+            ? Array.Empty<ApiV1Warning>()
+            : Array.AsReadOnly([.. warnings]);
         Error = error;
     }
 

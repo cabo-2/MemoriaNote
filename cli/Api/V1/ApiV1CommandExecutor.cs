@@ -68,12 +68,30 @@ internal sealed class ApiV1CommandExecutor
                 cancellationToken.IsCancellationRequested);
         }
 
-        await _writer.WriteAsync(
-                output,
-                response,
-                typeInfo,
-                CancellationToken.None)
-            .ConfigureAwait(false);
+        try
+        {
+            await _writer.WriteAsync(
+                    output,
+                    response,
+                    typeInfo,
+                    response.Outcome == ApiV1Outcome.Canceled
+                        ? CancellationToken.None
+                        : cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            response = MapFailure<TData>(
+                operation,
+                new OperationCanceledException(cancellationToken),
+                cancellationRequested: true);
+            await _writer.WriteAsync(
+                    output,
+                    response,
+                    typeInfo,
+                    CancellationToken.None)
+                .ConfigureAwait(false);
+        }
         return response.ExitStatus;
     }
 

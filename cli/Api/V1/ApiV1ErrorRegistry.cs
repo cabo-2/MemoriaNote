@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 
 namespace MemoriaNote.Cli.Api.V1;
 
@@ -118,6 +119,6 @@ internal static class ApiV1ErrorRegistry
             }
         }
 
-        return result;
+        return new ReadOnlyDictionary<string, ApiV1ErrorDefinition>(result);
     }
 }

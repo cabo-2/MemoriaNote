@@ -48,6 +48,35 @@ public sealed class ApiV1CommandExecutorTests
         Assert.That(exit, Is.EqualTo(130));
     }
 
+    /// <summary>Verifies cancellation before private serialization replaces success.</summary>
+    [Test]
+    public async Task ExecuteAsync_CanceledAfterBody_ReturnsCanceledWithoutSuccessDocument()
+    {
+        using var fixture = new ExecutorFixture();
+        using var cancellation = new CancellationTokenSource();
+
+        var exit = await fixture.ExecuteAsync(
+            _ =>
+            {
+                cancellation.Cancel();
+                return Task.FromResult(new ApiV1Response<ApiV1EmptyData>(
+                    ApiV1OperationCatalog.WorkspaceStatus,
+                    ApiV1Outcome.Success,
+                    ApiV1ExitStatus.Success,
+                    new ApiV1EmptyData()));
+            },
+            cancellation.Token);
+
+        AssertFailure(fixture.Output.ToString(), "canceled", 130, "operation.canceled");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exit, Is.EqualTo(130));
+            Assert.That(
+                fixture.Output.ToString().Count(character => character == '\n'),
+                Is.EqualTo(1));
+        }
+    }
+
     /// <summary>Verifies predictable infrastructure exceptions use common classifications.</summary>
     [TestCase(typeof(IOException), 5, "storage.failure")]
     [TestCase(typeof(TimeoutException), 5, "operation.timeout")]
