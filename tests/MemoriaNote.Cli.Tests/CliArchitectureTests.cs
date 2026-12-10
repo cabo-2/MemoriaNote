@@ -71,6 +71,18 @@ public sealed class CliArchitectureTests
         "WorkspacePathResolver"
     };
 
+    static readonly string[] ForbiddenApiFoundationReferences =
+    {
+        "CliComposition",
+        "CliCommandHandlers",
+        "CliCommandResult",
+        "ConsoleCommandOutput",
+        "CommandPrompt",
+        "ExternalEditor",
+        "UserConfiguration",
+        "UserConfig"
+    };
+
     /// <summary>Verifies that production CLI source has no removed framework references.</summary>
     [Test]
     public void ProductionSources_DoNotReferenceRemovedTuiTypes()
@@ -214,6 +226,30 @@ public sealed class CliArchitectureTests
         Assert.That(
             forbidden.Where(source.Contains),
             Is.Empty);
+    }
+
+    /// <summary>Verifies API framing does not require human or user-configuration services.</summary>
+    [Test]
+    public void ApiFoundation_DoesNotReferenceHumanOrUserConfigurationServices()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var apiDirectory = Path.Combine(repositoryRoot, "cli", "Api");
+        var violations = Directory.EnumerateFiles(
+                apiDirectory,
+                "*.cs",
+                SearchOption.AllDirectories)
+            .SelectMany(file => ForbiddenApiFoundationReferences
+                .Where(reference => File.ReadAllText(file).Contains(
+                    reference,
+                    StringComparison.Ordinal))
+                .Select(reference =>
+                    $"{Path.GetRelativePath(repositoryRoot, file)}: {reference}"))
+            .ToList();
+
+        Assert.That(
+            violations,
+            Is.Empty,
+            () => string.Join(Environment.NewLine, violations));
     }
 
     /// <summary>Verifies that production and CLI test projects omit removed packages.</summary>

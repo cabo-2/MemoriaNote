@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.CommandLine;
 using System.CommandLine.Help;
 using System.CommandLine.Parsing;
 using System.Linq;
 using MemoriaNote.Application;
+using MemoriaNote.Cli.Api.V1;
 
 namespace MemoriaNote.Cli
 {
@@ -17,7 +19,9 @@ namespace MemoriaNote.Cli
         const string WorkspaceDescription =
             "Use this directory as the workspace for this invocation";
 
-        internal static CliCommandTree Create(Func<CliCommandHandlers> getHandlers)
+        internal static CliCommandTree Create(
+            Func<CliCommandHandlers> getHandlers,
+            IEnumerable<ApiV1OperationRegistration> apiV1Operations = null)
         {
             if (getHandlers == null)
                 throw new ArgumentNullException(nameof(getHandlers));
@@ -106,12 +110,22 @@ namespace MemoriaNote.Cli
                 rootWorkspace,
                 metadata));
 
+            var apiV1Registry = new ApiV1OperationRegistry();
+            root.Subcommands.Add(ApiV1CommandTreeFactory.Create(
+                metadata,
+                apiV1Operations ?? Array.Empty<ApiV1OperationRegistration>(),
+                apiV1Registry));
+
             var parserConfiguration = new ParserConfiguration
             {
                 EnablePosixBundling = false,
                 ResponseFileTokenReplacer = null
             };
-            return new CliCommandTree(root, parserConfiguration, metadata);
+            return new CliCommandTree(
+                root,
+                parserConfiguration,
+                metadata,
+                apiV1Registry);
         }
 
         static Command CreateCreateCommand(

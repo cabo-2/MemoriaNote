@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.CommandLine;
+using MemoriaNote.Cli.Api.V1;
 
 namespace MemoriaNote.Cli
 {
@@ -10,13 +11,16 @@ namespace MemoriaNote.Cli
         internal CliCommandTree(
             RootCommand rootCommand,
             ParserConfiguration parserConfiguration,
-            CliCommandMetadata metadata)
+            CliCommandMetadata metadata,
+            ApiV1OperationRegistry apiV1Operations)
         {
             RootCommand = rootCommand ??
                 throw new ArgumentNullException(nameof(rootCommand));
             ParserConfiguration = parserConfiguration ??
                 throw new ArgumentNullException(nameof(parserConfiguration));
             Metadata = metadata ?? throw new ArgumentNullException(nameof(metadata));
+            ApiV1Operations = apiV1Operations ??
+                throw new ArgumentNullException(nameof(apiV1Operations));
         }
 
         internal RootCommand RootCommand { get; }
@@ -24,6 +28,8 @@ namespace MemoriaNote.Cli
         internal ParserConfiguration ParserConfiguration { get; }
 
         internal CliCommandMetadata Metadata { get; }
+
+        internal ApiV1OperationRegistry ApiV1Operations { get; }
     }
 
     internal enum CliCompletionKind
