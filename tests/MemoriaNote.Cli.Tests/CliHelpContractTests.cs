@@ -29,6 +29,8 @@ public sealed class CliHelpContractTests
         "new",
         "put",
         "get",
+        "api",
+        "api v1",
         "config",
         "config path",
         "config show",

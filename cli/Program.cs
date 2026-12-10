@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using MemoriaNote.Cli.Api.V1;
 
 namespace MemoriaNote.Cli
 {
@@ -44,6 +45,23 @@ namespace MemoriaNote.Cli
                             tree.Metadata,
                             Console.Out);
                         return (int)CliExitCode.Success;
+                    }
+
+                    if (tree.ApiV1Operations.TryGetOperation(
+                        parseResult.CommandResult.Command,
+                        out _))
+                    {
+                        using var apiComposition =
+                            ApiV1BootstrapComposition.CreateDefault();
+                        var apiExit = await apiComposition.ParseErrorResponder
+                            .TryWriteAsync(
+                                parseResult,
+                                tree.ApiV1Operations,
+                                Console.Out,
+                                cancellation.Token)
+                            .ConfigureAwait(false);
+                        if (apiExit.HasValue)
+                            return apiExit.Value;
                     }
 
                     WriteParseErrors(parseResult, Console.Error);

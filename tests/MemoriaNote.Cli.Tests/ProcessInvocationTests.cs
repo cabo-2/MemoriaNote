@@ -69,6 +69,7 @@ public sealed class ProcessInvocationTests
 
         var visibleCommands = new[]
         {
+            "api",
             "cat",
             "completion",
             "config",

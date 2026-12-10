@@ -19,6 +19,11 @@ public sealed class ZshCompletionGeneratorTests
                 script,
                 Does.Contain(
                     "'completion:Generate static shell completion scripts'"));
+            Assert.That(
+                script,
+                Does.Contain("'api:Run a versioned machine-readable CLI operation'"));
+            Assert.That(script, Does.Contain("_mn_api()"));
+            Assert.That(script, Does.Contain("_mn_api_v1()"));
             Assert.That(script, Does.Contain("_mn_notebooks_import()"));
             Assert.That(script, Does.Contain("_mn_notebooks_check()"));
             Assert.That(script, Does.Contain("_mn_notebooks_repair()"));
