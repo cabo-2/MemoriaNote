@@ -530,7 +530,10 @@ public interface INotebookPageApplication
         NotebookPageCreateRequest request,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Replaces all mutable page values when the expected revision is current.</summary>
+    /// <summary>
+    /// Replaces all mutable page values when the expected revision is current, or returns the
+    /// unchanged page without advancing its revision when all resulting values already match.
+    /// </summary>
     Task<NotebookOperationResult<NotebookPage>> ReplaceAsync(
         PageId pageId,
         long expectedRevision,

@@ -868,6 +868,21 @@ namespace MemoriaNote.Cli.Commands
                 }
 
                 var page = resolution.Value;
+                if (string.Equals(page.Name, newName, StringComparison.Ordinal))
+                {
+                    var writableFailure = await PageCommandFailureMapper.ValidateWritableAsync(
+                        session,
+                        PageOperationKind.Rename,
+                        token);
+                    if (writableFailure != null)
+                        return writableFailure;
+
+                    return CliCommandResult.Failure(
+                        CliErrorKind.Conflict,
+                        $"The page is already named {CliMessage.Quote(page.Name)}. " +
+                        "Specify a different name.");
+                }
+
                 var renameResult = await session.Pages.ReplaceAsync(
                     page.PageId,
                     page.Revision,

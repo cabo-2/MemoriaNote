@@ -133,20 +133,25 @@ public sealed class PageRenameIntegrationTests
             "rename",
             "Source",
             "Source");
+        var unchangedSource = await repository.FindPageAsync(
+            notebookPath,
+            source.Guid,
+            CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.Conflict));
             Assert.That(result.StandardOutput, Is.Empty);
             Assert.That(result.StandardError, Does.Contain("already exists"));
-            Assert.That(unchangedName.ExitCode, Is.Zero);
-            Assert.That(unchangedName.StandardOutput, Does.Contain("Renamed page"));
-            Assert.That(unchangedName.StandardError, Is.Empty);
+            Assert.That(unchangedName.ExitCode, Is.EqualTo((int)CliExitCode.Conflict));
+            Assert.That(unchangedName.StandardOutput, Is.Empty);
+            Assert.That(unchangedName.StandardError, Does.Contain(
+                "The page is already named \"Source\". Specify a different name."));
+            Assert.That(unchangedSource, Is.Not.Null);
+            Assert.That(unchangedSource!.Revision, Is.EqualTo(source.Revision));
+            Assert.That(unchangedSource.UpdateTime, Is.EqualTo(source.UpdateTime));
             Assert.That(
-                (await repository.FindPageAsync(
-                    notebookPath,
-                    source.Guid,
-                    CancellationToken.None))?.Name,
+                unchangedSource.Name,
                 Is.EqualTo("Source"));
             Assert.That(
                 (await repository.FindPageAsync(

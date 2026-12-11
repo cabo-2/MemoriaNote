@@ -107,6 +107,63 @@ public sealed class SchemaV2PageRepositoryTests
         }
     }
 
+    /// <summary>Verifies identical replacements preserve revision and update time.</summary>
+    [Test]
+    public async Task Update_IdenticalValuesDoesNotAdvanceRevision()
+    {
+        using var database = await TestDatabase.CreateAsync("identical-update");
+        var clock = new FixedClock(
+            new DateTimeOffset(2026, 10, 30, 1, 2, 3, TimeSpan.Zero));
+        var repository = new SchemaV2PageRepository(clock);
+        var created = await repository.CreateAsync(
+            database.NotebookId,
+            new RepositoryPageCreateRequest(
+                "alpha",
+                "body",
+                ["日本語", "alpha"]),
+            CancellationToken.None);
+
+        clock.UtcNow = clock.UtcNow.AddMinutes(1);
+        var unchanged = await repository.UpdateAsync(
+            database.NotebookId,
+            created.Page.PageId,
+            created.Page.Revision,
+            new RepositoryPageUpdateRequest(
+                "alpha",
+                "body",
+                ["alpha", "日本語", "alpha"]),
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unchanged.Status, Is.EqualTo(RepositoryPageWriteStatus.Success));
+            Assert.That(unchanged.Page.Revision, Is.EqualTo(created.Page.Revision));
+            Assert.That(unchanged.Page.UpdateTimeUtc, Is.EqualTo(created.Page.UpdateTimeUtc));
+            Assert.That(unchanged.Page.Tags, Is.EqualTo(created.Page.Tags));
+        }
+
+        var updated = await repository.UpdateAsync(
+            database.NotebookId,
+            created.Page.PageId,
+            created.Page.Revision,
+            new RepositoryPageUpdateRequest("bravo", "updated body", ["reviewed"]),
+            CancellationToken.None);
+        var staleUnchanged = await repository.UpdateAsync(
+            database.NotebookId,
+            created.Page.PageId,
+            created.Page.Revision,
+            new RepositoryPageUpdateRequest("bravo", "updated body", ["reviewed"]),
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(updated.Status, Is.EqualTo(RepositoryPageWriteStatus.Success));
+            Assert.That(updated.Page.Revision, Is.EqualTo(created.Page.Revision + 1));
+            Assert.That(staleUnchanged.Status,
+                Is.EqualTo(RepositoryPageWriteStatus.RevisionConflict));
+        }
+    }
+
     /// <summary>Verifies duplicate names and stale revisions are classified without writes.</summary>
     [Test]
     public async Task Writes_ClassifyNameRevisionAndMissingConflicts()

@@ -102,6 +102,32 @@ public sealed class NotebookApplicationTests
                 Assert.That(replaced.Value.Text, Is.EqualTo("updated body"));
             }
 
+            var unchanged = await session.Pages.ReplaceAsync(
+                replaced.Value.PageId,
+                replaced.Value.Revision,
+                new NotebookPageReplaceRequest(
+                    replaced.Value.Name,
+                    replaced.Value.Text,
+                    ["reviewed", "reviewed"]));
+            Assert.That(unchanged.IsSuccess, Is.True);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(unchanged.Value!.Revision, Is.EqualTo(replaced.Value.Revision));
+                Assert.That(unchanged.Value.UpdateTimeUtc, Is.EqualTo(replaced.Value.UpdateTimeUtc));
+            }
+
+            var staleUnchanged = await session.Pages.ReplaceAsync(
+                replaced.Value.PageId,
+                expectedRevision: 1,
+                new NotebookPageReplaceRequest(
+                    replaced.Value.Name,
+                    replaced.Value.Text,
+                    replaced.Value.Tags));
+            AssertFailure(
+                staleUnchanged,
+                NotebookFailureCategory.Conflict,
+                "page.revision_conflict");
+
             var stale = await session.Pages.DeleteAsync(
                 first.Value.PageId,
                 expectedRevision: 1);

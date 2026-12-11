@@ -457,7 +457,12 @@ internal sealed class SchemaV2PageRepository :
                     Tags = $tags,
                     Text = $text
                 WHERE PageId = $pageId COLLATE BINARY
-                  AND Revision = $expectedRevision;
+                  AND Revision = $expectedRevision
+                  AND (
+                      Name <> $name COLLATE BINARY
+                      OR Tags <> $tags COLLATE BINARY
+                      OR Text <> $text COLLATE BINARY
+                  );
                 """;
             command.Parameters.AddWithValue("$name", request.Name);
             command.Parameters.AddWithValue("$updateTime", timestamp);
@@ -487,17 +492,24 @@ internal sealed class SchemaV2PageRepository :
 
         if (changed == 0)
         {
-            var exists = await PageExistsAsync(
+            var current = await ReadByIdAsync(
+                    notebookId,
                     connection,
                     transaction,
                     pageIdText,
                     cancellationToken)
                 .ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return RepositoryPageWriteResult.Failed(
-                exists
-                    ? RepositoryPageWriteStatus.RevisionConflict
-                    : RepositoryPageWriteStatus.NotFound);
+            if (current == null)
+            {
+                return RepositoryPageWriteResult.Failed(
+                    RepositoryPageWriteStatus.NotFound);
+            }
+
+            return current.Revision == expectedRevision
+                ? RepositoryPageWriteResult.Succeeded(current)
+                : RepositoryPageWriteResult.Failed(
+                    RepositoryPageWriteStatus.RevisionConflict);
         }
 
         var page = await ReadByIdAsync(
