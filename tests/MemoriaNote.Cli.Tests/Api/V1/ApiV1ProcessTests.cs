@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MemoriaNote.Cli.Tests.Infrastructure;
 using NUnit.Framework;
 
@@ -33,9 +34,41 @@ public sealed class ApiV1ProcessTests
         }
     }
 
+    /// <summary>Verifies the status leaf writes one complete JSON document.</summary>
+    [Test]
+    public async Task WorkspaceStatus_AtRoot_WritesVersionedJson()
+    {
+        using var harness = new CliProcessHarness();
+
+        var result = await harness.RunAsync("api", "v1", "workspace.status");
+
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        var root = document.RootElement;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutputBytes[0], Is.EqualTo((byte)'{'));
+            Assert.That(result.StandardOutputBytes[^1], Is.EqualTo((byte)'\n'));
+            Assert.That(root.GetProperty("operation").GetString(),
+                Is.EqualTo("workspace.status"));
+            Assert.That(root.GetProperty("outcome").GetString(), Is.EqualTo("success"));
+            Assert.That(root.GetProperty("data").GetProperty("workspacePath").GetString(),
+                Is.EqualTo(harness.WorkingDirectory));
+            Assert.That(root.GetProperty("data").GetProperty("status").GetString(),
+                Is.EqualTo("root"));
+            Assert.That(root.GetProperty("data").GetProperty("formatVersion").ValueKind,
+                Is.EqualTo(JsonValueKind.Null));
+            Assert.That(File.Exists(harness.UserConfigurationPath), Is.False);
+            Assert.That(
+                Directory.EnumerateFileSystemEntries(harness.WorkingDirectory),
+                Is.Empty);
+        }
+    }
+
     /// <summary>Verifies unimplemented and malformed leaves cannot claim JSON framing.</summary>
     [TestCase("api v2 workspace.status")]
-    [TestCase("api v1 workspace.status")]
+    [TestCase("api v1 pages.get")]
     [TestCase("api v1 workspace status")]
     public async Task UnknownBoundary_WritesNoJsonBytesAndReturnsValidation(
         string arguments)

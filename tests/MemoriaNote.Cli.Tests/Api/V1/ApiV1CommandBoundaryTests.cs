@@ -11,7 +11,7 @@ namespace MemoriaNote.Cli.Tests.Api.V1;
 [TestFixture]
 public sealed class ApiV1CommandBoundaryTests
 {
-    /// <summary>Verifies XCLI-1600 exposes the namespace without public operations.</summary>
+    /// <summary>Verifies an empty registration set still exposes only the namespace.</summary>
     [Test]
     public void ProductionTree_HasApiNamespaceAndNoRegisteredLeaves()
     {
@@ -170,7 +170,7 @@ public sealed class ApiV1CommandBoundaryTests
     [TestCase("api")]
     [TestCase("api v1")]
     [TestCase("api v2")]
-    [TestCase("api v1 workspace.status")]
+    [TestCase("api v1 pages.get")]
     [TestCase("api v1 pages list")]
     [Category("CliIntegration")]
     [NonParallelizable]

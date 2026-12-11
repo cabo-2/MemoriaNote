@@ -1,4 +1,5 @@
 using System.Text;
+using MemoriaNote.Cli.Api.V1;
 using NUnit.Framework;
 
 namespace MemoriaNote.Cli.Tests;
@@ -24,6 +25,20 @@ public sealed class ZshCompletionGeneratorTests
                 Does.Contain("'api:Run a versioned machine-readable CLI operation'"));
             Assert.That(script, Does.Contain("_mn_api()"));
             Assert.That(script, Does.Contain("_mn_api_v1()"));
+            Assert.That(
+                script,
+                Does.Contain("_mn_api_v1_workspace_x002e_status()"));
+            Assert.That(
+                script,
+                Does.Contain("_mn_api_v1_notebooks_x002e_list()"));
+            Assert.That(
+                GetFunction(script, "_mn_api_v1"),
+                Does.Contain("'workspace.status:Inspect workspace and selected " +
+                    "notebook status'"));
+            Assert.That(
+                GetFunction(script, "_mn_api_v1_workspace_x002e_status"),
+                Does.Contain("--workspace[Use this directory as the workspace " +
+                    "for this invocation]:directory:_directories"));
             Assert.That(script, Does.Contain("_mn_notebooks_import()"));
             Assert.That(script, Does.Contain("_mn_notebooks_check()"));
             Assert.That(script, Does.Contain("_mn_notebooks_repair()"));
@@ -214,7 +229,10 @@ public sealed class ZshCompletionGeneratorTests
     {
         var tree = CliCommandTreeFactory.Create(
             () => throw new InvalidOperationException(
-                "Completion generation must not create command handlers."));
+                "Completion generation must not create command handlers."),
+            ApiV1WorkspaceNotebookCommandFactory.Create(
+                () => throw new InvalidOperationException(
+                    "Completion generation must not create API operations.")));
         return ZshCompletionGenerator.Generate(
             tree.RootCommand,
             tree.Metadata);

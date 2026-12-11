@@ -50,7 +50,8 @@ namespace MemoriaNote.Application
             WorkspaceStatusKind status,
             WorkspaceStatusSubject subject,
             string detail,
-            string unsupportedFormatVersion = null)
+            string unsupportedFormatVersion = null,
+            int? formatVersion = null)
         {
             WorkspacePath = workspacePath ??
                 throw new ArgumentNullException(nameof(workspacePath));
@@ -60,6 +61,7 @@ namespace MemoriaNote.Application
             Subject = subject;
             Detail = detail;
             UnsupportedFormatVersion = unsupportedFormatVersion;
+            FormatVersion = formatVersion;
         }
 
         /// <summary>Gets the resolved physical workspace path.</summary>
@@ -84,6 +86,9 @@ namespace MemoriaNote.Application
 
         /// <summary>Gets an unsupported format version when one was recognized.</summary>
         public string UnsupportedFormatVersion { get; }
+
+        /// <summary>Gets the supported notebook format version when one was validated.</summary>
+        public int? FormatVersion { get; }
     }
 
     /// <summary>Inspects workspace selection state without changing persisted data.</summary>
@@ -182,7 +187,8 @@ namespace MemoriaNote.Application
                     WorkspaceStatusSubject.Notebook,
                     metadata.IsReadOnly
                         ? "Read operations are available, but changes are not allowed."
-                        : null);
+                        : null,
+                    formatVersion: metadata.FormatVersion);
             }
             catch (UnsupportedNotebookFormatVersionException exception)
             {

@@ -15,6 +15,7 @@ namespace MemoriaNote.Cli
         public static async Task<int> Main(string[] args)
         {
             var composition = new Lazy<CliComposition>(CliComposition.CreateDefault);
+            var apiComposition = new Lazy<ApiV1Composition>(ApiV1Composition.CreateDefault);
             var originalOutputEncoding = Console.OutputEncoding;
             Console.OutputEncoding = new UTF8Encoding(
                 encoderShouldEmitUTF8Identifier: false);
@@ -28,7 +29,9 @@ namespace MemoriaNote.Cli
             try
             {
                 var tree = CliCommandTreeFactory.Create(
-                    () => composition.Value.CommandHandlers);
+                    () => composition.Value.CommandHandlers,
+                    ApiV1WorkspaceNotebookCommandFactory.Create(
+                        () => apiComposition.Value.WorkspaceNotebookOperations));
                 var parseResult = tree.RootCommand.Parse(
                     args,
                     tree.ParserConfiguration);
@@ -51,9 +54,9 @@ namespace MemoriaNote.Cli
                         parseResult.CommandResult.Command,
                         out _))
                     {
-                        using var apiComposition =
+                        using var apiBootstrapComposition =
                             ApiV1BootstrapComposition.CreateDefault();
-                        var apiExit = await apiComposition.ParseErrorResponder
+                        var apiExit = await apiBootstrapComposition.ParseErrorResponder
                             .TryWriteAsync(
                                 parseResult,
                                 tree.ApiV1Operations,
@@ -84,6 +87,8 @@ namespace MemoriaNote.Cli
                 Console.CancelKeyPress -= cancelHandler;
                 if (composition.IsValueCreated)
                     composition.Value.Dispose();
+                if (apiComposition.IsValueCreated)
+                    apiComposition.Value.Dispose();
                 Console.OutputEncoding = originalOutputEncoding;
             }
         }
