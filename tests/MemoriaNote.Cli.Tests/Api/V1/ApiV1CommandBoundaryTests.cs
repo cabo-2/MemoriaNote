@@ -29,6 +29,35 @@ public sealed class ApiV1CommandBoundaryTests
         }
     }
 
+    /// <summary>Verifies XCLI-1610 registers exactly its six full-literal leaves.</summary>
+    [Test]
+    public void WorkspaceNotebookFactory_RegistersSixDottedOperations()
+    {
+        var registrations = ApiV1WorkspaceNotebookCommandFactory.Create(
+            () => throw new InvalidOperationException("Operations must remain lazy."));
+        var tree = CreateTree([.. registrations]);
+        var api = tree.RootCommand.Subcommands.Single(command => command.Name == "api");
+        var v1 = api.Subcommands.Single(command => command.Name == "v1");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tree.ApiV1Operations.Count, Is.EqualTo(6));
+            Assert.That(
+                v1.Subcommands.Select(command => command.Name),
+                Is.EqualTo(new[]
+                {
+                    "workspace.status",
+                    "notebooks.list",
+                    "notebooks.create",
+                    "notebooks.select",
+                    "notebooks.metadata.get",
+                    "notebooks.metadata.update"
+                }));
+            Assert.That(v1.Subcommands.Any(command => command.Name == "notebooks"),
+                Is.False);
+        }
+    }
+
     /// <summary>Verifies one full literal leaf is registered without resource groups.</summary>
     [Test]
     public void RegisteredLeaf_UsesTheExactDottedOperationToken()
@@ -147,6 +176,12 @@ public sealed class ApiV1CommandBoundaryTests
     /// <summary>Verifies public API namespace help is human-readable and side-effect free.</summary>
     [TestCase("api")]
     [TestCase("api v1")]
+    [TestCase("api v1 workspace.status")]
+    [TestCase("api v1 notebooks.list")]
+    [TestCase("api v1 notebooks.create")]
+    [TestCase("api v1 notebooks.select")]
+    [TestCase("api v1 notebooks.metadata.get")]
+    [TestCase("api v1 notebooks.metadata.update")]
     [Category("CliIntegration")]
     [NonParallelizable]
     public async Task ProductionNamespaceHelp_IsHumanReadable(string commandPath)

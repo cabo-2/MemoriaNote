@@ -32,6 +32,18 @@ public sealed class ZshCompletionGeneratorTests
                 script,
                 Does.Contain("_mn_api_v1_notebooks_x002e_list()"));
             Assert.That(
+                script,
+                Does.Contain("_mn_api_v1_notebooks_x002e_create()"));
+            Assert.That(
+                script,
+                Does.Contain("_mn_api_v1_notebooks_x002e_select()"));
+            Assert.That(
+                script,
+                Does.Contain("_mn_api_v1_notebooks_x002e_metadata_x002e_get()"));
+            Assert.That(
+                script,
+                Does.Contain("_mn_api_v1_notebooks_x002e_metadata_x002e_update()"));
+            Assert.That(
                 GetFunction(script, "_mn_api_v1"),
                 Does.Contain("'workspace.status:Inspect workspace and selected " +
                     "notebook status'"));
@@ -39,6 +51,12 @@ public sealed class ZshCompletionGeneratorTests
                 GetFunction(script, "_mn_api_v1_workspace_x002e_status"),
                 Does.Contain("--workspace[Use this directory as the workspace " +
                     "for this invocation]:directory:_directories"));
+            Assert.That(
+                GetFunction(
+                    script,
+                    "_mn_api_v1_notebooks_x002e_metadata_x002e_update"),
+                Does.Contain("--read-only[Set whether the notebook is read-only]" +
+                    ":true|false:(true false)"));
             Assert.That(script, Does.Contain("_mn_notebooks_import()"));
             Assert.That(script, Does.Contain("_mn_notebooks_check()"));
             Assert.That(script, Does.Contain("_mn_notebooks_repair()"));

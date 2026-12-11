@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.CommandLine;
+using System.Linq;
 
 namespace MemoriaNote.Cli.Api.V1;
 
@@ -40,6 +41,20 @@ internal static class ApiV1WorkspaceNotebookCommandFactory
                 ApiV1OperationCatalog.NotebooksSelect,
                 "Select a workspace notebook or the workspace root",
                 (command, metadata) => ConfigureNotebookSelect(
+                    command,
+                    metadata,
+                    getOperations)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.NotebooksMetadataGet,
+                "Read managed and extension notebook metadata",
+                (command, metadata) => ConfigureMetadataGet(
+                    command,
+                    metadata,
+                    getOperations)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.NotebooksMetadataUpdate,
+                "Atomically update one notebook metadata field",
+                (command, metadata) => ConfigureMetadataUpdate(
                     command,
                     metadata,
                     getOperations))
@@ -139,11 +154,103 @@ internal static class ApiV1WorkspaceNotebookCommandFactory
                 cancellationToken));
     }
 
+    private static void ConfigureMetadataGet(
+        Command command,
+        CliCommandMetadata metadata,
+        Func<ApiV1WorkspaceNotebookOperations> getOperations)
+    {
+        var workspace = WorkspaceOption();
+        var notebook = NotebookOption();
+        command.Options.Add(workspace);
+        command.Options.Add(notebook);
+        SetWorkspaceCompletion(metadata, workspace);
+        command.SetAction((result, cancellationToken) =>
+            getOperations().GetNotebookMetadataAsync(
+                result.GetValue(workspace),
+                result.GetValue(notebook),
+                result.InvocationConfiguration.Output,
+                cancellationToken));
+    }
+
+    private static void ConfigureMetadataUpdate(
+        Command command,
+        CliCommandMetadata metadata,
+        Func<ApiV1WorkspaceNotebookOperations> getOperations)
+    {
+        var workspace = WorkspaceOption();
+        var notebook = NotebookOption();
+        var title = MetadataOption("--title", "title", "Set the notebook title");
+        var description = MetadataOption(
+            "--description",
+            "description",
+            "Set the notebook description");
+        var author = MetadataOption("--author", "author", "Set the notebook author");
+        var tag = MetadataOption("--tag", "tag", "Set the notebook metadata tag");
+        var readOnly = MetadataOption(
+            "--read-only",
+            "true|false",
+            "Set whether the notebook is read-only");
+        command.Options.Add(workspace);
+        command.Options.Add(notebook);
+        command.Options.Add(title);
+        command.Options.Add(description);
+        command.Options.Add(author);
+        command.Options.Add(tag);
+        command.Options.Add(readOnly);
+        SetWorkspaceCompletion(metadata, workspace);
+        metadata.SetCompletion(
+            readOnly,
+            new CliCompletionHint(CliCompletionKind.Values, "true", "false"));
+        command.Validators.Add(result =>
+        {
+            var specifiedCount = new[]
+            {
+                result.GetValue(title),
+                result.GetValue(description),
+                result.GetValue(author),
+                result.GetValue(tag),
+                result.GetValue(readOnly)
+            }.Count(value => value is not null);
+            if (specifiedCount != 1)
+                result.AddError("Specify exactly one metadata update option.");
+        });
+        command.SetAction((result, cancellationToken) =>
+            getOperations().UpdateNotebookMetadataAsync(
+                result.GetValue(workspace),
+                result.GetValue(notebook),
+                result.GetValue(title),
+                result.GetValue(description),
+                result.GetValue(author),
+                result.GetValue(tag),
+                result.GetValue(readOnly),
+                result.InvocationConfiguration.Output,
+                cancellationToken));
+    }
+
     private static Option<string> WorkspaceOption() =>
         new("--workspace")
         {
             Description = "Use this directory as the workspace for this invocation",
             HelpName = "directory",
+            Arity = ArgumentArity.ExactlyOne
+        };
+
+    private static Option<string> NotebookOption() =>
+        new("--notebook")
+        {
+            Description = "Use this workspace-root notebook; .mnote is optional",
+            HelpName = "notebook",
+            Arity = ArgumentArity.ExactlyOne
+        };
+
+    private static Option<string> MetadataOption(
+        string name,
+        string helpName,
+        string description) =>
+        new(name)
+        {
+            Description = description,
+            HelpName = helpName,
             Arity = ArgumentArity.ExactlyOne
         };
 

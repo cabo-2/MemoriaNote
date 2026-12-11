@@ -200,6 +200,16 @@ namespace MemoriaNote.Application
                     exception.Message,
                     exception.FormatVersion);
             }
+            catch (LegacyNotebookFormatException exception)
+            {
+                return NotebookFailure(
+                    normalizedWorkspacePath,
+                    virtualLocation,
+                    currentNotebook,
+                    WorkspaceStatusKind.Invalid,
+                    exception.Message,
+                    formatVersion: exception.FormatVersion);
+            }
             catch (FileNotFoundException)
             {
                 return NotebookFailure(
@@ -242,7 +252,8 @@ namespace MemoriaNote.Application
             NotebookFileName currentNotebook,
             WorkspaceStatusKind status,
             string detail,
-            string unsupportedFormatVersion = null)
+            string unsupportedFormatVersion = null,
+            int? formatVersion = null)
         {
             return new WorkspaceStatusResult(
                 workspacePath,
@@ -251,7 +262,8 @@ namespace MemoriaNote.Application
                 status,
                 WorkspaceStatusSubject.Notebook,
                 detail,
-                unsupportedFormatVersion);
+                unsupportedFormatVersion,
+                formatVersion);
         }
     }
 }

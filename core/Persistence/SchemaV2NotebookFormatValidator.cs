@@ -29,9 +29,7 @@ public sealed class SchemaV2NotebookFormatValidator : INotebookFormatValidator
                     $"The notebook file does not exist: {fullPath}",
                     fullPath);
             case NotebookFormatClassification.Legacy:
-                throw new InvalidDataException(
-                    "The notebook uses schema v1. Run 'mn notebooks migrate' " +
-                    "to create a schema v2 notebook.");
+                throw new LegacyNotebookFormatException();
             case NotebookFormatClassification.Unsupported:
                 throw new UnsupportedNotebookFormatVersionException(
                     recognition.DetectedVersion ?? "unknown");

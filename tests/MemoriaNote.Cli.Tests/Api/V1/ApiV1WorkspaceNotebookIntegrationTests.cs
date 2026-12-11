@@ -141,6 +141,33 @@ public sealed class ApiV1WorkspaceNotebookIntegrationTests
         }
     }
 
+    /// <summary>Verifies a missing workspace uses workspace-specific typed details.</summary>
+    [Test]
+    public async Task WorkspaceStatus_MissingWorkspaceReturnsNormalizedDetails()
+    {
+        using var harness = new CliInProcessHarness();
+        var expectedPath = Path.Combine(harness.WorkingDirectory, "absent");
+
+        var result = await harness.RunAsync(
+            "api",
+            "v1",
+            "workspace.status",
+            "--workspace",
+            "absent");
+
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        var error = document.RootElement.GetProperty("error");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)ApiV1ExitStatus.NotFound));
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(error.GetProperty("code").GetString(),
+                Is.EqualTo("workspace.not_found"));
+            Assert.That(error.GetProperty("details").GetProperty("workspacePath").GetString(),
+                Is.EqualTo(expectedPath));
+        }
+    }
+
     /// <summary>Verifies create publishes a descriptor without changing selection.</summary>
     [Test]
     public async Task NotebooksCreate_CreatesNotebookWithoutWorkspaceSelection()
@@ -306,6 +333,50 @@ public sealed class ApiV1WorkspaceNotebookIntegrationTests
         }
     }
 
+    /// <summary>Verifies legacy notebook selection has a stable format classification.</summary>
+    [Test]
+    public async Task NotebooksSelect_LegacyNotebookReturnsVersionedValidation()
+    {
+        using var harness = new CliInProcessHarness();
+        var notebookPath = Path.Combine(harness.WorkingDirectory, "legacy.mnote");
+        using (var legacy = new TemporaryNotebookDatabase())
+            legacy.CreateNotebook("legacy", "Legacy", notebookPath);
+
+        var result = await harness.RunAsync(
+            "api", "v1", "notebooks.select", "legacy");
+        var listed = await harness.RunAsync(
+            "api", "v1", "notebooks.list");
+        var humanListed = await harness.RunAsync(
+            "notebooks", "list", "--long");
+
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        using var listedDocument = JsonDocument.Parse(listed.StandardOutput);
+        var error = document.RootElement.GetProperty("error");
+        var entry = listedDocument.RootElement.GetProperty("data")
+            .GetProperty("entries")[0];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)ApiV1ExitStatus.Validation));
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(error.GetProperty("code").GetString(),
+                Is.EqualTo("notebook.legacy_format"));
+            Assert.That(error.GetProperty("details").GetProperty("path").GetString(),
+                Is.EqualTo(notebookPath));
+            Assert.That(error.GetProperty("details").GetProperty("formatVersion").GetInt64(),
+                Is.EqualTo(1));
+            Assert.That(listed.ExitCode, Is.Zero, listed.StandardError);
+            Assert.That(entry.GetProperty("status").GetString(), Is.EqualTo("invalid"));
+            Assert.That(entry.GetProperty("formatVersion").GetInt64(), Is.EqualTo(1));
+            Assert.That(humanListed.ExitCode, Is.Zero, humanListed.StandardError);
+            Assert.That(
+                humanListed.StandardOutput,
+                Does.Match(@"invalid\s+file\s+-\s+legacy\.mnote"));
+            Assert.That(
+                File.Exists(Path.Combine(harness.WorkingDirectory, "mn-workspace.toml")),
+                Is.False);
+        }
+    }
+
     /// <summary>Verifies select requires exactly one target through JSON validation.</summary>
     [TestCase("api v1 notebooks.select")]
     [TestCase("api v1 notebooks.select work --root")]
@@ -324,6 +395,230 @@ public sealed class ApiV1WorkspaceNotebookIntegrationTests
             Assert.That(
                 document.RootElement.GetProperty("error").GetProperty("code").GetString(),
                 Is.EqualTo("request.invalid"));
+        }
+    }
+
+    /// <summary>Verifies metadata get separates managed and extension values.</summary>
+    [Test]
+    public async Task MetadataGet_ReturnsLosslessManagedAndOrdinalExtensions()
+    {
+        using var harness = new CliInProcessHarness();
+        var notebookPath = Path.Combine(harness.WorkingDirectory, "meta.mnote");
+        Assert.That((await harness.RunAsync(
+            "api", "v1", "notebooks.create", "meta")).ExitCode, Is.Zero);
+        Assert.That((await harness.RunAsync(
+            "api", "v1", "notebooks.select", "meta")).ExitCode, Is.Zero);
+        await SchemaV2TestNotebook.UpdateMetadataAsync(
+            notebookPath,
+            new Dictionary<string, string?>
+            {
+                ["Title"] = "API title",
+                ["z-extension"] = "z-value",
+                ["A-extension"] = null
+            });
+
+        var result = await harness.RunAsync(
+            "api", "v1", "notebooks.metadata.get");
+
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        var data = document.RootElement.GetProperty("data");
+        var extensions = data.GetProperty("extensions");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(data.GetProperty("notebook").GetProperty("name").GetString(),
+                Is.EqualTo("meta.mnote"));
+            Assert.That(data.GetProperty("notebook").GetProperty("path").GetString(),
+                Is.EqualTo(notebookPath));
+            Assert.That(data.GetProperty("managed").GetProperty("title").GetString(),
+                Is.EqualTo("API title"));
+            Assert.That(data.GetProperty("managed").GetProperty("readOnly").GetBoolean(),
+                Is.False);
+            Assert.That(extensions.GetArrayLength(), Is.EqualTo(2));
+            Assert.That(extensions[0].GetProperty("key").GetString(),
+                Is.EqualTo("A-extension"));
+            Assert.That(extensions[0].GetProperty("value").ValueKind,
+                Is.EqualTo(JsonValueKind.Null));
+            Assert.That(extensions[1].GetProperty("key").GetString(),
+                Is.EqualTo("z-extension"));
+            Assert.That(extensions[1].GetProperty("value").GetString(),
+                Is.EqualTo("z-value"));
+        }
+    }
+
+    /// <summary>Verifies an explicit notebook does not read workspace selection state.</summary>
+    [Test]
+    public async Task MetadataGet_ExplicitNotebookIgnoresSavedSelection()
+    {
+        using var harness = new CliInProcessHarness();
+        Assert.That((await harness.RunAsync(
+            "api", "v1", "notebooks.create", "selected")).ExitCode, Is.Zero);
+        Assert.That((await harness.RunAsync(
+            "api", "v1", "notebooks.create", "explicit")).ExitCode, Is.Zero);
+        Assert.That((await harness.RunAsync(
+            "api", "v1", "notebooks.select", "selected")).ExitCode, Is.Zero);
+        File.Delete(Path.Combine(harness.WorkingDirectory, "selected.mnote"));
+        await File.WriteAllTextAsync(
+            Path.Combine(harness.WorkingDirectory, "mn-workspace.toml"),
+            "invalid = [");
+
+        var result = await harness.RunAsync(
+            "api",
+            "v1",
+            "notebooks.metadata.get",
+            "--notebook",
+            "explicit");
+
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(
+                document.RootElement.GetProperty("data").GetProperty("notebook")
+                    .GetProperty("name").GetString(),
+                Is.EqualTo("explicit.mnote"));
+        }
+    }
+
+    /// <summary>Verifies omitted notebook requires a saved selection.</summary>
+    [Test]
+    public async Task MetadataGet_WithoutSelection_ReturnsTypedConflict()
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync(
+            "api", "v1", "notebooks.metadata.get");
+
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)ApiV1ExitStatus.Conflict));
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(
+                document.RootElement.GetProperty("error").GetProperty("code").GetString(),
+                Is.EqualTo("workspace.selection_missing"));
+            Assert.That(
+                document.RootElement.GetProperty("error").GetProperty("details")
+                    .GetProperty("workspacePath").GetString(),
+                Is.EqualTo(harness.WorkingDirectory));
+        }
+    }
+
+    /// <summary>Verifies update treats '-' literally and reports raw before/after values.</summary>
+    [Test]
+    public async Task MetadataUpdate_LiteralDashReportsChangedAndNoChange()
+    {
+        using var harness = new CliInProcessHarness();
+        var notebookPath = Path.Combine(harness.WorkingDirectory, "update.mnote");
+        Assert.That((await harness.RunAsync(
+            "api", "v1", "notebooks.create", "update")).ExitCode, Is.Zero);
+        Assert.That((await harness.RunAsync(
+            "api", "v1", "notebooks.select", "update")).ExitCode, Is.Zero);
+
+        var changed = await harness.RunAsync(
+            "api", "v1", "notebooks.metadata.update", "--title", "-");
+        var unchanged = await harness.RunAsync(
+            "api", "v1", "notebooks.metadata.update", "--title", "-");
+
+        using var changedDocument = JsonDocument.Parse(changed.StandardOutput);
+        using var unchangedDocument = JsonDocument.Parse(unchanged.StandardOutput);
+        var changedData = changedDocument.RootElement.GetProperty("data");
+        var unchangedData = unchangedDocument.RootElement.GetProperty("data");
+        var metadata = await SchemaV2TestNotebook.GetMetadataAsync(notebookPath);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changed.ExitCode, Is.Zero, changed.StandardError);
+            Assert.That(changedData.GetProperty("field").GetString(), Is.EqualTo("title"));
+            Assert.That(changedData.GetProperty("before").GetString(), Is.EqualTo("update"));
+            Assert.That(changedData.GetProperty("after").GetString(), Is.EqualTo("-"));
+            Assert.That(changedData.GetProperty("changed").GetBoolean(), Is.True);
+            Assert.That(unchanged.ExitCode, Is.Zero, unchanged.StandardError);
+            Assert.That(unchangedData.GetProperty("before").GetString(), Is.EqualTo("-"));
+            Assert.That(unchangedData.GetProperty("after").GetString(), Is.EqualTo("-"));
+            Assert.That(unchangedData.GetProperty("changed").GetBoolean(), Is.False);
+            Assert.That(metadata.Values["Title"], Is.EqualTo("-"));
+        }
+    }
+
+    /// <summary>Verifies read-only uses fixed input tokens and storage values.</summary>
+    [Test]
+    public async Task MetadataUpdate_ReadOnlyReturnsRawTransitionAndDescriptor()
+    {
+        using var harness = new CliInProcessHarness();
+        Assert.That((await harness.RunAsync(
+            "api", "v1", "notebooks.create", "access")).ExitCode, Is.Zero);
+        Assert.That((await harness.RunAsync(
+            "api", "v1", "notebooks.select", "access")).ExitCode, Is.Zero);
+
+        var result = await harness.RunAsync(
+            "api",
+            "v1",
+            "notebooks.metadata.update",
+            "--read-only",
+            "true");
+
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        var data = document.RootElement.GetProperty("data");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(data.GetProperty("field").GetString(), Is.EqualTo("read-only"));
+            Assert.That(data.GetProperty("before").GetString(), Is.EqualTo("False"));
+            Assert.That(data.GetProperty("after").GetString(), Is.EqualTo("True"));
+            Assert.That(data.GetProperty("changed").GetBoolean(), Is.True);
+            Assert.That(data.GetProperty("notebook").GetProperty("readOnly").GetBoolean(),
+                Is.True);
+        }
+    }
+
+    /// <summary>Verifies invalid metadata requests do not mutate the notebook.</summary>
+    [Test]
+    public async Task MetadataUpdate_InvalidRequestsAreTypedAndAtomic()
+    {
+        using var harness = new CliInProcessHarness();
+        var notebookPath = Path.Combine(harness.WorkingDirectory, "atomic.mnote");
+        Assert.That((await harness.RunAsync(
+            "api", "v1", "notebooks.create", "atomic")).ExitCode, Is.Zero);
+        Assert.That((await harness.RunAsync(
+            "api", "v1", "notebooks.select", "atomic")).ExitCode, Is.Zero);
+        var before = await harness.ReadDatabaseBytesAsync(notebookPath);
+
+        var multiple = await harness.RunAsync(
+            "api",
+            "v1",
+            "notebooks.metadata.update",
+            "--title",
+            "changed",
+            "--author",
+            "changed");
+        var invalidBoolean = await harness.RunAsync(
+            "api",
+            "v1",
+            "notebooks.metadata.update",
+            "--read-only",
+            "True");
+
+        using var multipleDocument = JsonDocument.Parse(multiple.StandardOutput);
+        using var invalidDocument = JsonDocument.Parse(invalidBoolean.StandardOutput);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(multiple.ExitCode, Is.EqualTo((int)ApiV1ExitStatus.Validation));
+            Assert.That(
+                multipleDocument.RootElement.GetProperty("error").GetProperty("code")
+                    .GetString(),
+                Is.EqualTo("request.invalid"));
+            Assert.That(invalidBoolean.ExitCode,
+                Is.EqualTo((int)ApiV1ExitStatus.Validation));
+            Assert.That(
+                invalidDocument.RootElement.GetProperty("error").GetProperty("code")
+                    .GetString(),
+                Is.EqualTo("metadata.invalid_change"));
+            Assert.That(
+                invalidDocument.RootElement.GetProperty("error").GetProperty("details")
+                    .GetProperty("field").GetString(),
+                Is.EqualTo("read-only"));
+            Assert.That(await harness.ReadDatabaseBytesAsync(notebookPath), Is.EqualTo(before));
         }
     }
 }
