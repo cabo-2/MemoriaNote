@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal sealed class CommandPrompt
     {

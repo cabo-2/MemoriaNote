@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MemoriaNote.Cli.Commands;
 using Tomlyn;
 using Tomlyn.Model;
 

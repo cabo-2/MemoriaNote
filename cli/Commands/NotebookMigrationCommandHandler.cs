@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.NotebookMigration;
 
-namespace MemoriaNote.Cli;
+namespace MemoriaNote.Cli.Commands;
 
 internal sealed class NotebookMigrationCommandHandler
 {

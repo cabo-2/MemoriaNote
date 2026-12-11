@@ -6,6 +6,7 @@ using System.CommandLine;
 using System.CommandLine.Help;
 using System.CommandLine.Parsing;
 using System.Linq;
+using MemoriaNote.Cli.Commands;
 
 namespace MemoriaNote.Cli.Api.V1;
 

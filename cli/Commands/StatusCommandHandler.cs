@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using MemoriaNote.Application;
 using MemoriaNote.Cli.Operations;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal sealed class StatusCommandHandler
     {

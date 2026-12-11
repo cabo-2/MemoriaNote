@@ -4,7 +4,7 @@ using System.CommandLine;
 using System.Linq;
 using System.Text;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     /// <summary>Generates a deterministic static zsh completion from command metadata.</summary>
     internal static class ZshCompletionGenerator

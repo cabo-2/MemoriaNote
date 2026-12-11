@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using MemoriaNote.Application;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal static class PageTagCommandParser
     {

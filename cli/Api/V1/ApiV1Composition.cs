@@ -3,6 +3,7 @@
 using System;
 using System.IO;
 using MemoriaNote.Application;
+using MemoriaNote.Cli.Commands;
 using MemoriaNote.Cli.Operations;
 using MemoriaNote.Persistence;
 using MemoriaNote.Persistence.SchemaV2;

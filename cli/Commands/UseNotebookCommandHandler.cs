@@ -6,7 +6,7 @@ using MemoriaNote.Application;
 using MemoriaNote.Cli.Operations;
 using MemoriaNote.Persistence;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal sealed class UseNotebookCommandHandler
     {

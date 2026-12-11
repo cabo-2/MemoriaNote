@@ -1,6 +1,6 @@
 using MemoriaNote.Domain;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal static class PageTargetCommandParser
     {

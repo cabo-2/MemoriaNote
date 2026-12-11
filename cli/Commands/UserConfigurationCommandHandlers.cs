@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using MemoriaNote.Cli.Editors;
 using MemoriaNote.Cli.UserConfig;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal sealed class UserConfigPathCommandHandler
     {

@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using MemoriaNote.Archive;
 using MemoriaNote.Cli.Operations;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal sealed class NotebookBackupCommandHandler
     {

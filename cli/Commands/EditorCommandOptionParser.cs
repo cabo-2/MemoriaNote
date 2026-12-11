@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using MemoriaNote.Cli.Editors;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal static class EditorCommandOptionParser
     {

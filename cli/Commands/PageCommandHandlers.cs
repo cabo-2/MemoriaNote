@@ -11,7 +11,7 @@ using MemoriaNote.Cli.Operations;
 using MemoriaNote.Domain;
 using MemoriaNote.Cli.Editors;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal enum PageOperationKind
     {

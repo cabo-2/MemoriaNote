@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using MemoriaNote.Archive;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal static class ArchiveV1CommandResultMapper
     {

@@ -7,7 +7,7 @@ using System.Linq;
 using MemoriaNote.Application;
 using MemoriaNote.Cli.Api.V1;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     /// <summary>Builds the production command tree used by parsing, help, and completion.</summary>
     internal static class CliCommandTreeFactory

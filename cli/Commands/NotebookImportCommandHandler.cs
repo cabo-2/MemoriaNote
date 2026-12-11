@@ -8,7 +8,7 @@ using MemoriaNote.Cli.Operations;
 using MemoriaNote.Domain;
 using MemoriaNote.Transfer;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal sealed class NotebookImportCommandHandler
     {

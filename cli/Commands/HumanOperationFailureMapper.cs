@@ -4,7 +4,7 @@ using System;
 using MemoriaNote.Cli.Operations;
 using MemoriaNote.Domain;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal static class HumanOperationFailureMapper
     {

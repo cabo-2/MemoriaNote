@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.CommandLine;
 using MemoriaNote.Cli.Api.V1;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     /// <summary>Contains the production command tree and its parser configuration.</summary>
     internal sealed class CliCommandTree

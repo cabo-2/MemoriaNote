@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal sealed class CliValidationException : Exception
     {

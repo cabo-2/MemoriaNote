@@ -3,7 +3,7 @@
 using System.IO;
 using MemoriaNote.Cli.Operations;
 
-namespace MemoriaNote.Cli;
+namespace MemoriaNote.Cli.Commands;
 
 internal static class HumanInvocationTargetRequestFactory
 {
