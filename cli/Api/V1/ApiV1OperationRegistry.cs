@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.CommandLine;
+using MemoriaNote.Cli.Commands;
 
 namespace MemoriaNote.Cli.Api.V1;
 

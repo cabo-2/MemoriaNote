@@ -6,7 +6,7 @@ using System.Text;
 using MemoriaNote.Application;
 using MemoriaNote.Domain;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal sealed class ConsoleCommandOutput : ICommandOutput
     {

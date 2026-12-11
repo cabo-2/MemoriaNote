@@ -5,6 +5,7 @@ using MemoriaNote.Archive;
 using MemoriaNote.NotebookMigration;
 using MemoriaNote.NotebookMaintenance;
 using MemoriaNote.Application;
+using MemoriaNote.Cli.Commands;
 using MemoriaNote.Cli.UserConfig;
 using MemoriaNote.Cli.Transfer;
 using MemoriaNote.Cli.Operations;

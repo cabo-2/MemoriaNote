@@ -5,7 +5,7 @@ using System.CommandLine.Invocation;
 using System.IO;
 using System.Linq;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     /// <summary>Generates stable help text from the production command tree.</summary>
     internal static class CliHelpTextGenerator

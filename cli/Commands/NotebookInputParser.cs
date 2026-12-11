@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using MemoriaNote.Domain;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal static class NotebookInputParser
     {

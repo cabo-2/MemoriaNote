@@ -8,7 +8,7 @@ using MemoriaNote.Cli.Operations;
 using MemoriaNote.Cli.Transfer;
 using MemoriaNote.Domain;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal sealed class PutCommandHandler
     {

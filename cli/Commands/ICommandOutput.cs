@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using MemoriaNote.Application;
 using MemoriaNote.Domain;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal interface ICommandOutput
     {

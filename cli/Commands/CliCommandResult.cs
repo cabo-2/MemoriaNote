@@ -1,6 +1,6 @@
 using System;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal enum CliExitCode
     {

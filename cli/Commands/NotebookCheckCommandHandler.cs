@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.NotebookMaintenance;
 
-namespace MemoriaNote.Cli;
+namespace MemoriaNote.Cli.Commands;
 
 internal sealed class NotebookCheckCommandHandler
 {

@@ -8,7 +8,7 @@ using MemoriaNote.Application;
 using MemoriaNote.Cli.Operations;
 using MemoriaNote.Domain;
 
-namespace MemoriaNote.Cli
+namespace MemoriaNote.Cli.Commands
 {
     internal enum NotebookMetadataField
     {
