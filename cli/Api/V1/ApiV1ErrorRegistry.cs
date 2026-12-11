@@ -71,6 +71,81 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Canceled,
         "The operation was canceled.");
 
+    internal static readonly ApiV1ErrorDefinition WorkspacePathInvalid = new(
+        "workspace.path_invalid",
+        ApiV1ExitStatus.Validation,
+        "The workspace path is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition WorkspacePathNotDirectory = new(
+        "workspace.path_not_directory",
+        ApiV1ExitStatus.Validation,
+        "The workspace path is not a directory.");
+
+    internal static readonly ApiV1ErrorDefinition WorkspaceConfigurationInvalid = new(
+        "workspace.configuration_invalid",
+        ApiV1ExitStatus.Validation,
+        "The workspace configuration is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition WorkspaceConfigurationUnsupported = new(
+        "workspace.configuration_unsupported",
+        ApiV1ExitStatus.Validation,
+        "The workspace configuration format is not supported.");
+
+    internal static readonly ApiV1ErrorDefinition NotebookNameInvalid = new(
+        "notebook.name_invalid",
+        ApiV1ExitStatus.Validation,
+        "The notebook name is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition NotebookInvalid = new(
+        "notebook.invalid",
+        ApiV1ExitStatus.Validation,
+        "The notebook is not a valid current-format notebook.");
+
+    internal static readonly ApiV1ErrorDefinition NotebookLegacyFormat = new(
+        "notebook.legacy_format",
+        ApiV1ExitStatus.Validation,
+        "The notebook uses a legacy format.");
+
+    internal static readonly ApiV1ErrorDefinition NotebookUnsupportedFormat = new(
+        "notebook.unsupported_format",
+        ApiV1ExitStatus.Validation,
+        "The notebook format is not supported.");
+
+    internal static readonly ApiV1ErrorDefinition MetadataInvalidChange = new(
+        "metadata.invalid_change",
+        ApiV1ExitStatus.Validation,
+        "The metadata change is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition WorkspaceNotFound = new(
+        "workspace.not_found",
+        ApiV1ExitStatus.NotFound,
+        "The workspace directory was not found.");
+
+    internal static readonly ApiV1ErrorDefinition NotebookNotFound = new(
+        "notebook.not_found",
+        ApiV1ExitStatus.NotFound,
+        "The notebook was not found.");
+
+    internal static readonly ApiV1ErrorDefinition WorkspaceSelectionMissing = new(
+        "workspace.selection_missing",
+        ApiV1ExitStatus.Conflict,
+        "The workspace has no selected notebook.");
+
+    internal static readonly ApiV1ErrorDefinition NotebookDestinationConflict = new(
+        "notebook.destination_conflict",
+        ApiV1ExitStatus.Conflict,
+        "The notebook destination already exists.");
+
+    internal static readonly ApiV1ErrorDefinition NotebookReadOnly = new(
+        "notebook.read_only",
+        ApiV1ExitStatus.Conflict,
+        "The notebook is read-only.");
+
+    internal static readonly ApiV1ErrorDefinition NotebookBusy = new(
+        "notebook.busy",
+        ApiV1ExitStatus.Conflict,
+        "The notebook is busy or changed concurrently.");
+
     private static readonly IReadOnlyDictionary<string, ApiV1ErrorDefinition>
         DefinitionsValue = CreateDefinitions(
         [
@@ -82,7 +157,22 @@ internal static class ApiV1ErrorRegistry
             StorageFailure,
             OperationTimeout,
             OperationPartial,
-            OperationCanceled
+            OperationCanceled,
+            WorkspacePathInvalid,
+            WorkspacePathNotDirectory,
+            WorkspaceConfigurationInvalid,
+            WorkspaceConfigurationUnsupported,
+            NotebookNameInvalid,
+            NotebookInvalid,
+            NotebookLegacyFormat,
+            NotebookUnsupportedFormat,
+            MetadataInvalidChange,
+            WorkspaceNotFound,
+            NotebookNotFound,
+            WorkspaceSelectionMissing,
+            NotebookDestinationConflict,
+            NotebookReadOnly,
+            NotebookBusy
         ]);
 
     internal static IReadOnlyDictionary<string, ApiV1ErrorDefinition> Definitions =>

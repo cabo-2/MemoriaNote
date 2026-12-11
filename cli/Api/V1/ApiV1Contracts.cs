@@ -35,6 +35,12 @@ internal enum ApiV1Outcome
 [JsonDerivedType(typeof(ApiV1StorageFailureDetails))]
 [JsonDerivedType(typeof(ApiV1TimeoutDetails))]
 [JsonDerivedType(typeof(ApiV1PartialStreamDetails))]
+[JsonDerivedType(typeof(ApiV1PathDetails))]
+[JsonDerivedType(typeof(ApiV1WorkspaceDetails))]
+[JsonDerivedType(typeof(ApiV1NotebookNameDetails))]
+[JsonDerivedType(typeof(ApiV1NotebookPathDetails))]
+[JsonDerivedType(typeof(ApiV1NotebookNotFoundDetails))]
+[JsonDerivedType(typeof(ApiV1MetadataInvalidChangeDetails))]
 internal abstract class ApiV1Details;
 
 internal sealed class ApiV1EmptyDetails : ApiV1Details;
