@@ -45,7 +45,10 @@ internal sealed class ApiV1Composition : IDisposable
                 new WorkspaceStatusUseCase(configurationStore, formatValidator),
                 new WorkspaceNotebookListUseCase(
                     configurationStore,
-                    formatValidator)));
+                    formatValidator),
+                new WorkspaceSelectionUseCase(
+                    formatValidator,
+                    configurationStore)));
     }
 
     public void Dispose() => _temporaryFileStore.Dispose();

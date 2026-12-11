@@ -7,6 +7,29 @@ using MemoriaNote.Persistence;
 
 namespace MemoriaNote.Application
 {
+    /// <summary>Describes one completed workspace selection change.</summary>
+    public sealed class WorkspaceSelectionResult
+    {
+        internal WorkspaceSelectionResult(
+            NotebookFileName before,
+            NotebookFileName after,
+            bool changed)
+        {
+            Before = before;
+            After = after;
+            Changed = changed;
+        }
+
+        /// <summary>Gets the selection before the operation, or null for the root.</summary>
+        public NotebookFileName Before { get; }
+
+        /// <summary>Gets the selection after the operation, or null for the root.</summary>
+        public NotebookFileName After { get; }
+
+        /// <summary>Gets whether persisted selection state changed.</summary>
+        public bool Changed { get; }
+    }
+
     /// <summary>Changes the persistent notebook selection for one workspace.</summary>
     public sealed class WorkspaceSelectionUseCase
     {
@@ -36,6 +59,24 @@ namespace MemoriaNote.Application
             NotebookFileName notebookFileName,
             CancellationToken cancellationToken)
         {
+            var result = await SelectWithResultAsync(
+                    workspacePath,
+                    notebookFileName,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return result.Changed;
+        }
+
+        /// <summary>Validates and selects a notebook, returning before and after state.</summary>
+        /// <param name="workspacePath">The resolved workspace directory.</param>
+        /// <param name="notebookFileName">The normalized notebook leaf name.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>The completed selection transition.</returns>
+        public async Task<WorkspaceSelectionResult> SelectWithResultAsync(
+            string workspacePath,
+            NotebookFileName notebookFileName,
+            CancellationToken cancellationToken)
+        {
             if (notebookFileName == null)
                 throw new ArgumentNullException(nameof(notebookFileName));
 
@@ -50,13 +91,19 @@ namespace MemoriaNote.Application
             if (loaded.Status == WorkspaceConfigurationLoadStatus.Loaded &&
                 notebookFileName.Equals(loaded.Configuration.CurrentNotebook))
             {
-                return false;
+                return new WorkspaceSelectionResult(
+                    loaded.Configuration.CurrentNotebook,
+                    notebookFileName,
+                    changed: false);
             }
 
             _configurationStore.Save(
                 workspacePath,
                 WorkspaceConfiguration.CreateSelected(notebookFileName));
-            return true;
+            return new WorkspaceSelectionResult(
+                loaded.Configuration.CurrentNotebook,
+                notebookFileName,
+                changed: true);
         }
 
         /// <summary>Clears a saved selection and returns to the virtual root.</summary>
@@ -64,17 +111,31 @@ namespace MemoriaNote.Application
         /// <returns>True when the persisted selection changed; otherwise false.</returns>
         public bool SelectRoot(string workspacePath)
         {
+            return SelectRootWithResult(workspacePath).Changed;
+        }
+
+        /// <summary>Clears a saved selection and returns the completed transition.</summary>
+        /// <param name="workspacePath">The resolved workspace directory.</param>
+        /// <returns>The completed selection transition.</returns>
+        public WorkspaceSelectionResult SelectRootWithResult(string workspacePath)
+        {
             var loaded = _configurationStore.Load(workspacePath);
             if (loaded.Status == WorkspaceConfigurationLoadStatus.Missing ||
                 loaded.Configuration.CurrentNotebook == null)
             {
-                return false;
+                return new WorkspaceSelectionResult(
+                    loaded.Configuration.CurrentNotebook,
+                    null,
+                    changed: false);
             }
 
             _configurationStore.Save(
                 workspacePath,
                 WorkspaceConfiguration.CreateRoot());
-            return true;
+            return new WorkspaceSelectionResult(
+                loaded.Configuration.CurrentNotebook,
+                null,
+                changed: true);
         }
     }
 }

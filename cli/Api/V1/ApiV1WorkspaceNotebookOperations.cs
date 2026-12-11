@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
 using MemoriaNote.Cli.Operations;
+using MemoriaNote.Domain;
 using MemoriaNote.Persistence;
 
 namespace MemoriaNote.Cli.Api.V1;
@@ -20,12 +21,14 @@ internal sealed class ApiV1WorkspaceNotebookOperations
     private readonly WorkspaceTargetResolver _workspaceResolver;
     private readonly WorkspaceStatusUseCase _workspaceStatus;
     private readonly WorkspaceNotebookListUseCase _notebookList;
+    private readonly WorkspaceSelectionUseCase _workspaceSelection;
 
     internal ApiV1WorkspaceNotebookOperations(
         ApiV1CommandExecutor executor,
         WorkspaceTargetResolver workspaceResolver,
         WorkspaceStatusUseCase workspaceStatus,
-        WorkspaceNotebookListUseCase notebookList)
+        WorkspaceNotebookListUseCase notebookList,
+        WorkspaceSelectionUseCase workspaceSelection)
     {
         _executor = executor ?? throw new ArgumentNullException(nameof(executor));
         _workspaceResolver = workspaceResolver ??
@@ -33,6 +36,8 @@ internal sealed class ApiV1WorkspaceNotebookOperations
         _workspaceStatus = workspaceStatus ??
             throw new ArgumentNullException(nameof(workspaceStatus));
         _notebookList = notebookList ?? throw new ArgumentNullException(nameof(notebookList));
+        _workspaceSelection = workspaceSelection ??
+            throw new ArgumentNullException(nameof(workspaceSelection));
     }
 
     internal Task<int> GetWorkspaceStatusAsync(
@@ -55,6 +60,35 @@ internal sealed class ApiV1WorkspaceNotebookOperations
             output,
             ApiV1JsonSerializerContext.Default.NotebookListResponse,
             token => GetNotebookListResponseAsync(workspaceOption, token),
+            cancellationToken);
+
+    internal Task<int> CreateNotebookAsync(
+        string? workspaceOption,
+        string notebook,
+        TextWriter output,
+        CancellationToken cancellationToken) =>
+        _executor.ExecuteAsync(
+            ApiV1OperationCatalog.NotebooksCreate,
+            output,
+            ApiV1JsonSerializerContext.Default.NotebookCreateResponse,
+            token => CreateNotebookResponseAsync(workspaceOption, notebook, token),
+            cancellationToken);
+
+    internal Task<int> SelectNotebookAsync(
+        string? workspaceOption,
+        string? notebook,
+        bool root,
+        TextWriter output,
+        CancellationToken cancellationToken) =>
+        _executor.ExecuteAsync(
+            ApiV1OperationCatalog.NotebooksSelect,
+            output,
+            ApiV1JsonSerializerContext.Default.NotebookSelectResponse,
+            token => SelectNotebookResponseAsync(
+                workspaceOption,
+                notebook,
+                root,
+                token),
             cancellationToken);
 
     private async Task<ApiV1Response<ApiV1WorkspaceStatusData>>
@@ -158,6 +192,151 @@ internal sealed class ApiV1WorkspaceNotebookOperations
         }
     }
 
+    private async Task<ApiV1Response<ApiV1NotebookCreateData>>
+        CreateNotebookResponseAsync(
+            string? workspaceOption,
+            string notebook,
+            CancellationToken cancellationToken)
+    {
+        var workspace = ResolveWorkspace(workspaceOption);
+        if (!workspace.IsSuccess)
+        {
+            return MapWorkspaceFailure<ApiV1NotebookCreateData>(
+                ApiV1OperationCatalog.NotebooksCreate,
+                workspace.Failure!);
+        }
+
+        if (!TryParseNotebookName(notebook, out var fileName))
+        {
+            return ApiV1ResponseFactory.Failure<ApiV1NotebookCreateData>(
+                ApiV1OperationCatalog.NotebooksCreate,
+                ApiV1ErrorRegistry.NotebookNameInvalid,
+                new ApiV1NotebookNameDetails(notebook));
+        }
+
+        var workspacePath = workspace.Value!;
+        var path = Path.Combine(workspacePath, fileName!.Value);
+        var title = Path.GetFileNameWithoutExtension(fileName.Value);
+        var created = await NotebookApplication
+            .CreateAsync(
+                new NotebookCreateRequest(path, title),
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!created.IsSuccess)
+        {
+            return MapNotebookFailure<ApiV1NotebookCreateData>(
+                ApiV1OperationCatalog.NotebooksCreate,
+                created.Failure!,
+                workspacePath,
+                fileName,
+                path);
+        }
+
+        await using var session = created.Value!;
+        return ApiV1ResponseFactory.Success(
+            ApiV1OperationCatalog.NotebooksCreate,
+            new ApiV1NotebookCreateData(new ApiV1NotebookDescriptor(
+                fileName.Value,
+                path,
+                session.Notebook.FormatVersion,
+                readOnly: false)));
+    }
+
+    private async Task<ApiV1Response<ApiV1NotebookSelectData>>
+        SelectNotebookResponseAsync(
+            string? workspaceOption,
+            string? notebook,
+            bool root,
+            CancellationToken cancellationToken)
+    {
+        var workspace = ResolveWorkspace(workspaceOption);
+        if (!workspace.IsSuccess)
+        {
+            return MapWorkspaceFailure<ApiV1NotebookSelectData>(
+                ApiV1OperationCatalog.NotebooksSelect,
+                workspace.Failure!);
+        }
+
+        var workspacePath = workspace.Value!;
+        try
+        {
+            WorkspaceSelectionResult selection;
+            if (root)
+            {
+                selection = _workspaceSelection.SelectRootWithResult(workspacePath);
+            }
+            else
+            {
+                if (!TryParseNotebookName(notebook!, out var fileName))
+                {
+                    return ApiV1ResponseFactory.Failure<ApiV1NotebookSelectData>(
+                        ApiV1OperationCatalog.NotebooksSelect,
+                        ApiV1ErrorRegistry.NotebookNameInvalid,
+                        new ApiV1NotebookNameDetails(notebook!));
+                }
+
+                selection = await _workspaceSelection
+                    .SelectWithResultAsync(
+                        workspacePath,
+                        fileName!,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            return ApiV1ResponseFactory.Success(
+                ApiV1OperationCatalog.NotebooksSelect,
+                new ApiV1NotebookSelectData(
+                    workspacePath,
+                    SelectionReference(workspacePath, selection.Before),
+                    SelectionReference(workspacePath, selection.After),
+                    selection.Changed));
+        }
+        catch (UnsupportedWorkspaceConfigurationVersionException exception)
+        {
+            return ApiV1ResponseFactory.Failure<ApiV1NotebookSelectData>(
+                ApiV1OperationCatalog.NotebooksSelect,
+                ApiV1ErrorRegistry.WorkspaceConfigurationUnsupported,
+                new ApiV1WorkspaceDetails(workspacePath, exception.FormatVersion));
+        }
+        catch (WorkspaceConfigurationFormatException)
+        {
+            return ApiV1ResponseFactory.Failure<ApiV1NotebookSelectData>(
+                ApiV1OperationCatalog.NotebooksSelect,
+                ApiV1ErrorRegistry.WorkspaceConfigurationInvalid,
+                new ApiV1WorkspaceDetails(workspacePath));
+        }
+        catch (UnsupportedNotebookFormatVersionException exception)
+        {
+            var path = Path.Combine(workspacePath, NotebookFileName.FromInput(notebook!).Value);
+            return ApiV1ResponseFactory.Failure<ApiV1NotebookSelectData>(
+                ApiV1OperationCatalog.NotebooksSelect,
+                ApiV1ErrorRegistry.NotebookUnsupportedFormat,
+                new ApiV1NotebookPathDetails(
+                    path,
+                    ParseFormatVersion(exception.FormatVersion)));
+        }
+        catch (FileNotFoundException)
+        {
+            var fileName = NotebookFileName.FromInput(notebook!);
+            return ApiV1ResponseFactory.Failure<ApiV1NotebookSelectData>(
+                ApiV1OperationCatalog.NotebooksSelect,
+                ApiV1ErrorRegistry.NotebookNotFound,
+                new ApiV1NotebookNotFoundDetails(
+                    workspacePath,
+                    fileName.Value,
+                    Path.Combine(workspacePath, fileName.Value)));
+        }
+        catch (InvalidDataException)
+        {
+            var fileName = NotebookFileName.FromInput(notebook!);
+            return ApiV1ResponseFactory.Failure<ApiV1NotebookSelectData>(
+                ApiV1OperationCatalog.NotebooksSelect,
+                ApiV1ErrorRegistry.NotebookInvalid,
+                new ApiV1NotebookPathDetails(
+                    Path.Combine(workspacePath, fileName.Value)));
+        }
+    }
+
     private InvocationResult<string> ResolveWorkspace(string? workspaceOption) =>
         _workspaceResolver.Resolve(new InvocationTargetRequest(
             Environment.CurrentDirectory,
@@ -182,6 +361,78 @@ internal sealed class ApiV1WorkspaceNotebookOperations
             _ => throw new InvalidOperationException(
                 "Unknown workspace target failure.")
         };
+        return ApiV1ResponseFactory.Failure<TData>(
+            operation,
+            definition,
+            details);
+    }
+
+    private static ApiV1Response<TData> MapNotebookFailure<TData>(
+        string operation,
+        NotebookFailure failure,
+        string workspacePath,
+        NotebookFileName notebook,
+        string path)
+        where TData : class
+    {
+        ApiV1ErrorDefinition definition;
+        ApiV1Details details;
+        if (failure.Code == "notebook.destination_exists")
+        {
+            definition = ApiV1ErrorRegistry.NotebookDestinationConflict;
+            details = new ApiV1NotebookPathDetails(path);
+        }
+        else if (failure.Code == "notebook.missing")
+        {
+            definition = ApiV1ErrorRegistry.NotebookNotFound;
+            details = new ApiV1NotebookNotFoundDetails(
+                workspacePath,
+                notebook.Value,
+                path);
+        }
+        else if (failure.Code == "format.legacy")
+        {
+            definition = ApiV1ErrorRegistry.NotebookLegacyFormat;
+            details = new ApiV1NotebookPathDetails(path);
+        }
+        else if (failure.Code == "format.unsupported")
+        {
+            definition = ApiV1ErrorRegistry.NotebookUnsupportedFormat;
+            details = new ApiV1NotebookPathDetails(path);
+        }
+        else if (failure.Code == "notebook.read_only")
+        {
+            definition = ApiV1ErrorRegistry.NotebookReadOnly;
+            details = new ApiV1NotebookPathDetails(path);
+        }
+        else if (failure.Category == NotebookFailureCategory.Timeout)
+        {
+            definition = ApiV1ErrorRegistry.OperationTimeout;
+            details = new ApiV1TimeoutDetails();
+        }
+        else if (failure.Code.EndsWith(".busy", StringComparison.Ordinal))
+        {
+            definition = ApiV1ErrorRegistry.NotebookBusy;
+            details = new ApiV1NotebookPathDetails(path);
+        }
+        else if (failure.Category is NotebookFailureCategory.AccessOrBusy or
+            NotebookFailureCategory.UnexpectedStorage)
+        {
+            definition = ApiV1ErrorRegistry.StorageFailure;
+            details = new ApiV1StorageFailureDetails();
+        }
+        else if (failure.Category is NotebookFailureCategory.Format or
+            NotebookFailureCategory.DerivedData)
+        {
+            definition = ApiV1ErrorRegistry.NotebookInvalid;
+            details = new ApiV1NotebookPathDetails(path);
+        }
+        else
+        {
+            definition = ApiV1ErrorRegistry.NotebookInvalid;
+            details = new ApiV1NotebookPathDetails(path);
+        }
+
         return ApiV1ResponseFactory.Failure<TData>(
             operation,
             definition,
@@ -275,4 +526,29 @@ internal sealed class ApiV1WorkspaceNotebookOperations
             out var version) && version > 0
             ? version
             : null;
+
+    private static bool TryParseNotebookName(
+        string value,
+        out NotebookFileName? notebook)
+    {
+        try
+        {
+            notebook = NotebookFileName.FromInput(value);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            notebook = null;
+            return false;
+        }
+    }
+
+    private static ApiV1NotebookReference? SelectionReference(
+        string workspacePath,
+        NotebookFileName? notebook) =>
+        notebook is null
+            ? null
+            : new ApiV1NotebookReference(
+                notebook.Value,
+                Path.Combine(workspacePath, notebook.Value));
 }
