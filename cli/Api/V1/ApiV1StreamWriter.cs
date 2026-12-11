@@ -15,7 +15,8 @@ internal sealed class ApiV1StreamWriter<TData>
 {
     private static readonly byte[] LineFeed = [(byte)'\n'];
 
-    private readonly Stream _output;
+    private readonly Stream? _output;
+    private readonly TextWriter? _textOutput;
     private readonly string _operation;
     private readonly JsonTypeInfo<ApiV1StreamItem<TData>> _itemTypeInfo;
     private readonly JsonTypeInfo<ApiV1StreamResult> _resultTypeInfo;
@@ -31,6 +32,21 @@ internal sealed class ApiV1StreamWriter<TData>
         _output = output ?? throw new ArgumentNullException(nameof(output));
         if (!output.CanWrite)
             throw new ArgumentException("The API output stream must be writable.", nameof(output));
+        if (!ApiV1OperationCatalog.IsCovered(operation))
+            throw new ArgumentException("A covered API v1 operation is required.", nameof(operation));
+
+        _operation = operation;
+        _itemTypeInfo = itemTypeInfo ?? throw new ArgumentNullException(nameof(itemTypeInfo));
+        _resultTypeInfo = resultTypeInfo ?? throw new ArgumentNullException(nameof(resultTypeInfo));
+    }
+
+    internal ApiV1StreamWriter(
+        TextWriter output,
+        string operation,
+        JsonTypeInfo<ApiV1StreamItem<TData>> itemTypeInfo,
+        JsonTypeInfo<ApiV1StreamResult> resultTypeInfo)
+    {
+        _textOutput = output ?? throw new ArgumentNullException(nameof(output));
         if (!ApiV1OperationCatalog.IsCovered(operation))
             throw new ArgumentException("A covered API v1 operation is required.", nameof(operation));
 
@@ -101,6 +117,17 @@ internal sealed class ApiV1StreamWriter<TData>
         CancellationToken cancellationToken)
         where TRecord : class
     {
+        if (_textOutput is not null)
+        {
+            var json = JsonSerializer.Serialize(record, typeInfo);
+            await _textOutput.WriteAsync(json.AsMemory(), cancellationToken)
+                .ConfigureAwait(false);
+            await _textOutput.WriteAsync("\n".AsMemory(), cancellationToken)
+                .ConfigureAwait(false);
+            await _textOutput.FlushAsync(CancellationToken.None).ConfigureAwait(false);
+            return;
+        }
+
         using var line = new MemoryStream();
         await JsonSerializer.SerializeAsync(
                 line,
@@ -110,8 +137,8 @@ internal sealed class ApiV1StreamWriter<TData>
             .ConfigureAwait(false);
         await line.WriteAsync(LineFeed, cancellationToken).ConfigureAwait(false);
         line.Position = 0;
-        await line.CopyToAsync(_output, CancellationToken.None).ConfigureAwait(false);
-        await _output.FlushAsync(CancellationToken.None).ConfigureAwait(false);
+        await line.CopyToAsync(_output!, CancellationToken.None).ConfigureAwait(false);
+        await _output!.FlushAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     private void ThrowIfTerminalWritten()

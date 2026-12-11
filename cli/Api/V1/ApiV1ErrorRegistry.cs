@@ -116,6 +116,41 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Validation,
         "The metadata change is invalid.");
 
+    internal static readonly ApiV1ErrorDefinition PageInvalidId = new(
+        "page.invalid_id",
+        ApiV1ExitStatus.Validation,
+        "The Page ID is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition PageQueryInvalidFilter = new(
+        "page.query.invalid_filter",
+        ApiV1ExitStatus.Validation,
+        "The page query filter is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition PageQueryInvalidLimit = new(
+        "page.query.invalid_limit",
+        ApiV1ExitStatus.Validation,
+        "The page query limit is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition PageQueryInvalidSort = new(
+        "page.query.invalid_sort",
+        ApiV1ExitStatus.Validation,
+        "The page query sort is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition PageSearchInvalidQuery = new(
+        "page.search.invalid_query",
+        ApiV1ExitStatus.Validation,
+        "The page search query is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition TagInvalidPattern = new(
+        "tag.invalid_pattern",
+        ApiV1ExitStatus.Validation,
+        "A tag pattern is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition TagFilterConflict = new(
+        "tag.filter_conflict",
+        ApiV1ExitStatus.Validation,
+        "Tag patterns and the untagged condition cannot be combined.");
+
     internal static readonly ApiV1ErrorDefinition WorkspaceNotFound = new(
         "workspace.not_found",
         ApiV1ExitStatus.NotFound,
@@ -125,6 +160,11 @@ internal static class ApiV1ErrorRegistry
         "notebook.not_found",
         ApiV1ExitStatus.NotFound,
         "The notebook was not found.");
+
+    internal static readonly ApiV1ErrorDefinition PageNotFound = new(
+        "page.not_found",
+        ApiV1ExitStatus.NotFound,
+        "The requested page was not found.");
 
     internal static readonly ApiV1ErrorDefinition WorkspaceSelectionMissing = new(
         "workspace.selection_missing",
@@ -145,6 +185,16 @@ internal static class ApiV1ErrorRegistry
         "notebook.busy",
         ApiV1ExitStatus.Conflict,
         "The notebook is busy or changed concurrently.");
+
+    internal static readonly ApiV1ErrorDefinition PageAmbiguousIdPrefix = new(
+        "page.ambiguous_id_prefix",
+        ApiV1ExitStatus.Conflict,
+        "The Page ID prefix matches more than one page.");
+
+    internal static readonly ApiV1ErrorDefinition PageTagMismatch = new(
+        "page.tag_mismatch",
+        ApiV1ExitStatus.Conflict,
+        "The page does not satisfy the requested tag conditions.");
 
     private static readonly IReadOnlyDictionary<string, ApiV1ErrorDefinition>
         DefinitionsValue = CreateDefinitions(
@@ -167,12 +217,22 @@ internal static class ApiV1ErrorRegistry
             NotebookLegacyFormat,
             NotebookUnsupportedFormat,
             MetadataInvalidChange,
+            PageInvalidId,
+            PageQueryInvalidFilter,
+            PageQueryInvalidLimit,
+            PageQueryInvalidSort,
+            PageSearchInvalidQuery,
+            TagInvalidPattern,
+            TagFilterConflict,
             WorkspaceNotFound,
             NotebookNotFound,
+            PageNotFound,
             WorkspaceSelectionMissing,
             NotebookDestinationConflict,
             NotebookReadOnly,
-            NotebookBusy
+            NotebookBusy,
+            PageAmbiguousIdPrefix,
+            PageTagMismatch
         ]);
 
     internal static IReadOnlyDictionary<string, ApiV1ErrorDefinition> Definitions =>

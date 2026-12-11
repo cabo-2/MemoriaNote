@@ -1,0 +1,251 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.CommandLine;
+using System.Linq;
+
+namespace MemoriaNote.Cli.Api.V1;
+
+/// <summary>Registers API v1 page and tag command leaves.</summary>
+internal static class ApiV1PageTagCommandFactory
+{
+    internal static IReadOnlyList<ApiV1OperationRegistration> Create(
+        Func<ApiV1PageTagOperations> getOperations)
+    {
+        ArgumentNullException.ThrowIfNull(getOperations);
+        return
+        [
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.PagesGet,
+                "Read one complete page snapshot",
+                (command, metadata) => ConfigurePageGet(command, metadata, getOperations)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.PagesList,
+                "List body-free page summaries",
+                (command, metadata) => ConfigurePageList(command, metadata, getOperations)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.PagesFind,
+                "Search authoritative page bodies",
+                (command, metadata) => ConfigurePageFind(command, metadata, getOperations))
+        ];
+    }
+
+    private static void ConfigurePageGet(
+        Command command,
+        CliCommandMetadata metadata,
+        Func<ApiV1PageTagOperations> getOperations)
+    {
+        var pageName = OptionalArgument("page-name", "Select by exact page name");
+        var pageId = PageIdOption();
+        var tags = TagPatternOption();
+        var untagged = UntaggedOption();
+        var workspace = WorkspaceOption();
+        var notebook = NotebookOption();
+        command.Arguments.Add(pageName);
+        command.Options.Add(pageId);
+        command.Options.Add(tags);
+        command.Options.Add(untagged);
+        AddTargetOptions(command, metadata, workspace, notebook);
+        AddSelectorValidator(command, pageName, pageId);
+        AddTagFilterValidator(command, tags, untagged);
+        command.SetAction((result, cancellationToken) =>
+            getOperations().GetPageAsync(
+                result.GetValue(workspace),
+                result.GetValue(notebook),
+                result.GetValue(pageName),
+                result.GetValue(pageId),
+                result.GetValue(tags) ?? [],
+                result.GetValue(untagged),
+                result.InvocationConfiguration.Output,
+                cancellationToken));
+    }
+
+    private static void ConfigurePageList(
+        Command command,
+        CliCommandMetadata metadata,
+        Func<ApiV1PageTagOperations> getOperations)
+    {
+        var pattern = OptionalArgument(
+            "page-name-pattern",
+            "Optional MemoriaNote glob matched against complete page names");
+        var sort = StringOption("--sort", "mode", "Sort by name, updated, or created");
+        var reverse = BoolOption("--reverse", "Reverse every ordering key");
+        var limit = IntOption("--limit", "count", "Return at most this many pages");
+        var includeTags = BoolOption(
+            "--include-tags",
+            "Include canonical tags in each page summary");
+        var tags = TagPatternOption();
+        var untagged = UntaggedOption();
+        var stream = BoolOption("--stream", "Write an NDJSON item stream");
+        var workspace = WorkspaceOption();
+        var notebook = NotebookOption();
+        command.Arguments.Add(pattern);
+        command.Options.Add(sort);
+        command.Options.Add(reverse);
+        command.Options.Add(limit);
+        command.Options.Add(includeTags);
+        command.Options.Add(tags);
+        command.Options.Add(untagged);
+        command.Options.Add(stream);
+        AddTargetOptions(command, metadata, workspace, notebook);
+        AddTagFilterValidator(command, tags, untagged);
+        command.SetAction((result, cancellationToken) =>
+            getOperations().ListPagesAsync(
+                result.GetValue(workspace),
+                result.GetValue(notebook),
+                result.GetValue(pattern),
+                result.GetValue(sort),
+                result.GetValue(reverse),
+                result.GetValue(limit),
+                result.GetValue(includeTags),
+                result.GetValue(tags) ?? [],
+                result.GetValue(untagged),
+                result.GetValue(stream),
+                result.InvocationConfiguration.Output,
+                cancellationToken));
+    }
+
+    private static void ConfigurePageFind(
+        Command command,
+        CliCommandMetadata metadata,
+        Func<ApiV1PageTagOperations> getOperations)
+    {
+        var keywords = new Argument<string[]>("keyword")
+        {
+            Description = "One or more literal body-search keywords",
+            Arity = ArgumentArity.OneOrMore,
+            CustomParser = result => result.Tokens.Select(token => token.Value).ToArray()
+        };
+        var sort = StringOption("--sort", "mode", "Sort by name or updated");
+        var limit = IntOption("--limit", "count", "Return at most this many hits");
+        var caseSensitive = BoolOption(
+            "--case-sensitive",
+            "Use ordinal case-sensitive keyword matching");
+        var noSnippet = BoolOption("--no-snippet", "Return null snippets");
+        var name = StringOption(
+            "--name",
+            "page-name-pattern",
+            "Match a MemoriaNote glob against complete page names");
+        var tags = TagPatternOption();
+        var untagged = UntaggedOption();
+        var stream = BoolOption("--stream", "Write an NDJSON item stream");
+        var workspace = WorkspaceOption();
+        var notebook = NotebookOption();
+        command.Arguments.Add(keywords);
+        command.Options.Add(sort);
+        command.Options.Add(limit);
+        command.Options.Add(caseSensitive);
+        command.Options.Add(noSnippet);
+        command.Options.Add(name);
+        command.Options.Add(tags);
+        command.Options.Add(untagged);
+        command.Options.Add(stream);
+        AddTargetOptions(command, metadata, workspace, notebook);
+        AddTagFilterValidator(command, tags, untagged);
+        command.SetAction((result, cancellationToken) =>
+            getOperations().FindPagesAsync(
+                result.GetValue(workspace),
+                result.GetValue(notebook),
+                result.GetValue(keywords) ?? [],
+                result.GetValue(sort),
+                result.GetValue(limit),
+                result.GetValue(caseSensitive),
+                result.GetValue(noSnippet),
+                result.GetValue(name),
+                result.GetValue(tags) ?? [],
+                result.GetValue(untagged),
+                result.GetValue(stream),
+                result.InvocationConfiguration.Output,
+                cancellationToken));
+    }
+
+    private static void AddSelectorValidator(
+        Command command,
+        Argument<string> pageName,
+        Option<string> pageId) =>
+        command.Validators.Add(result =>
+        {
+            if ((result.GetValue(pageName) is null) == (result.GetValue(pageId) is null))
+                result.AddError("Specify exactly one of <page-name> or --id <uuid-or-prefix>.");
+        });
+
+    private static void AddTagFilterValidator(
+        Command command,
+        Option<string[]> tags,
+        Option<bool> untagged) =>
+        command.Validators.Add(result =>
+        {
+            if ((result.GetValue(tags)?.Length ?? 0) > 0 && result.GetValue(untagged))
+                result.AddError("--tag and --untagged cannot be combined.");
+        });
+
+    private static void AddTargetOptions(
+        Command command,
+        CliCommandMetadata metadata,
+        Option<string> workspace,
+        Option<string> notebook)
+    {
+        command.Options.Add(workspace);
+        command.Options.Add(notebook);
+        metadata.SetCompletion(workspace, new CliCompletionHint(CliCompletionKind.Directory));
+    }
+
+    private static Argument<string> OptionalArgument(string name, string description) =>
+        new(name)
+        {
+            Description = description,
+            Arity = ArgumentArity.ZeroOrOne
+        };
+
+    private static Option<string> PageIdOption() =>
+        StringOption("--id", "uuid-or-prefix", "Select by Page ID or hexadecimal prefix");
+
+    private static Option<string[]> TagPatternOption() =>
+        new("--tag")
+        {
+            Description = "Require a tag-label MemoriaNote glob match; may be repeated",
+            HelpName = "tag-pattern",
+            Arity = ArgumentArity.OneOrMore,
+            AllowMultipleArgumentsPerToken = false,
+            CustomParser = result => result.Tokens.Select(token => token.Value).ToArray()
+        };
+
+    private static Option<bool> UntaggedOption() =>
+        BoolOption("--untagged", "Match only pages without tags");
+
+    private static Option<string> WorkspaceOption() =>
+        StringOption("--workspace", "directory", "Use this directory as the workspace");
+
+    private static Option<string> NotebookOption() =>
+        StringOption("--notebook", "notebook", "Use this workspace-root notebook");
+
+    private static Option<string> StringOption(
+        string name,
+        string helpName,
+        string description) =>
+        new(name)
+        {
+            Description = description,
+            HelpName = helpName,
+            Arity = ArgumentArity.ExactlyOne
+        };
+
+    private static Option<int?> IntOption(
+        string name,
+        string helpName,
+        string description) =>
+        new(name)
+        {
+            Description = description,
+            HelpName = helpName,
+            Arity = ArgumentArity.ExactlyOne
+        };
+
+    private static Option<bool> BoolOption(string name, string description) =>
+        new(name)
+        {
+            Description = description,
+            Arity = ArgumentArity.Zero
+        };
+}
