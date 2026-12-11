@@ -58,9 +58,9 @@ public sealed class ApiV1CommandBoundaryTests
         }
     }
 
-    /// <summary>Verifies XCLI-1620 page reads use three full-literal leaves.</summary>
+    /// <summary>Verifies XCLI-1620 page operations use full-literal leaves.</summary>
     [Test]
-    public void PageTagFactory_RegistersPageReadOperations()
+    public void PageTagFactory_RegistersPageOperations()
     {
         var registrations = ApiV1PageTagCommandFactory.Create(
             () => throw new InvalidOperationException("Operations must remain lazy."));
@@ -70,10 +70,19 @@ public sealed class ApiV1CommandBoundaryTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(tree.ApiV1Operations.Count, Is.EqualTo(3));
+            Assert.That(tree.ApiV1Operations.Count, Is.EqualTo(7));
             Assert.That(
                 v1.Subcommands.Select(command => command.Name),
-                Is.EqualTo(new[] { "pages.get", "pages.list", "pages.find" }));
+                Is.EqualTo(new[]
+                {
+                    "pages.create",
+                    "pages.update",
+                    "pages.get",
+                    "pages.list",
+                    "pages.find",
+                    "pages.rename",
+                    "pages.delete"
+                }));
             Assert.That(v1.Subcommands.Any(command => command.Name == "pages"), Is.False);
         }
     }
@@ -205,6 +214,10 @@ public sealed class ApiV1CommandBoundaryTests
     [TestCase("api v1 pages.get")]
     [TestCase("api v1 pages.list")]
     [TestCase("api v1 pages.find")]
+    [TestCase("api v1 pages.create")]
+    [TestCase("api v1 pages.update")]
+    [TestCase("api v1 pages.rename")]
+    [TestCase("api v1 pages.delete")]
     [Category("CliIntegration")]
     [NonParallelizable]
     public async Task ProductionNamespaceHelp_IsHumanReadable(string commandPath)

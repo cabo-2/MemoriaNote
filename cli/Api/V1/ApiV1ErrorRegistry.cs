@@ -121,6 +121,21 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Validation,
         "The Page ID is invalid.");
 
+    internal static readonly ApiV1ErrorDefinition PageInvalidName = new(
+        "page.invalid_name",
+        ApiV1ExitStatus.Validation,
+        "The page name is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition PageInvalidRevision = new(
+        "page.invalid_revision",
+        ApiV1ExitStatus.Validation,
+        "The expected page revision is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition TagInvalidLabel = new(
+        "tag.invalid_label",
+        ApiV1ExitStatus.Validation,
+        "A tag label is invalid.");
+
     internal static readonly ApiV1ErrorDefinition PageQueryInvalidFilter = new(
         "page.query.invalid_filter",
         ApiV1ExitStatus.Validation,
@@ -191,6 +206,16 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Conflict,
         "The Page ID prefix matches more than one page.");
 
+    internal static readonly ApiV1ErrorDefinition PageNameConflict = new(
+        "page.name_conflict",
+        ApiV1ExitStatus.Conflict,
+        "Another page has the same name.");
+
+    internal static readonly ApiV1ErrorDefinition PageRevisionConflict = new(
+        "page.revision_conflict",
+        ApiV1ExitStatus.Conflict,
+        "The page revision has changed.");
+
     internal static readonly ApiV1ErrorDefinition PageTagMismatch = new(
         "page.tag_mismatch",
         ApiV1ExitStatus.Conflict,
@@ -218,6 +243,9 @@ internal static class ApiV1ErrorRegistry
             NotebookUnsupportedFormat,
             MetadataInvalidChange,
             PageInvalidId,
+            PageInvalidName,
+            PageInvalidRevision,
+            TagInvalidLabel,
             PageQueryInvalidFilter,
             PageQueryInvalidLimit,
             PageQueryInvalidSort,
@@ -232,6 +260,8 @@ internal static class ApiV1ErrorRegistry
             NotebookReadOnly,
             NotebookBusy,
             PageAmbiguousIdPrefix,
+            PageNameConflict,
+            PageRevisionConflict,
             PageTagMismatch
         ]);
 

@@ -58,7 +58,12 @@ internal sealed class ApiV1Composition : IDisposable
                     formatValidator,
                     configurationStore),
                 notebookResolver),
-            new ApiV1PageTagOperations(executor, notebookResolver));
+            new ApiV1PageTagOperations(
+                executor,
+                notebookResolver,
+                new ApiV1BodyInputReader(new ConsoleBinaryStandardInput(
+                    Console.OpenStandardInput(),
+                    !Console.IsInputRedirected))));
     }
 
     public void Dispose() => _temporaryFileStore.Dispose();

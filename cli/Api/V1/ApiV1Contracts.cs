@@ -47,6 +47,8 @@ internal enum ApiV1Outcome
 [JsonDerivedType(typeof(ApiV1PageQuerySortDetails))]
 [JsonDerivedType(typeof(ApiV1TagIndexDetails))]
 [JsonDerivedType(typeof(ApiV1PageIdDetails))]
+[JsonDerivedType(typeof(ApiV1PageRevisionDetails))]
+[JsonDerivedType(typeof(ApiV1PageRevisionConflictDetails))]
 internal abstract class ApiV1Details;
 
 internal sealed class ApiV1EmptyDetails : ApiV1Details;

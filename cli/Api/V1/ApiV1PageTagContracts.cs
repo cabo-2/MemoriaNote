@@ -165,6 +165,76 @@ internal sealed class ApiV1PageFindData
     public bool HasMore { get; }
 }
 
+internal sealed class ApiV1PageMutationData
+{
+    internal ApiV1PageMutationData(
+        string pageId,
+        string name,
+        long previousRevision,
+        long revision,
+        bool changed,
+        string updateTimeUtc)
+    {
+        PageId = pageId;
+        Name = name;
+        PreviousRevision = previousRevision;
+        Revision = revision;
+        Changed = changed;
+        UpdateTimeUtc = updateTimeUtc;
+    }
+
+    public string PageId { get; }
+
+    public string Name { get; }
+
+    public long PreviousRevision { get; }
+
+    public long Revision { get; }
+
+    public bool Changed { get; }
+
+    public string UpdateTimeUtc { get; }
+}
+
+internal sealed class ApiV1PageDeleteData
+{
+    internal ApiV1PageDeleteData(
+        string pageId,
+        string name,
+        long previousRevision,
+        long revision,
+        bool changed,
+        bool dryRun,
+        bool deleted,
+        string updateTimeUtc)
+    {
+        PageId = pageId;
+        Name = name;
+        PreviousRevision = previousRevision;
+        Revision = revision;
+        Changed = changed;
+        DryRun = dryRun;
+        Deleted = deleted;
+        UpdateTimeUtc = updateTimeUtc;
+    }
+
+    public string PageId { get; }
+
+    public string Name { get; }
+
+    public long PreviousRevision { get; }
+
+    public long Revision { get; }
+
+    public bool Changed { get; }
+
+    public bool DryRun { get; }
+
+    public bool Deleted { get; }
+
+    public string UpdateTimeUtc { get; }
+}
+
 internal sealed class ApiV1PageSelectorDetails : ApiV1Details
 {
     internal ApiV1PageSelectorDetails(
@@ -248,4 +318,28 @@ internal sealed class ApiV1PageIdDetails : ApiV1Details
     }
 
     public string PageId { get; }
+}
+
+internal sealed class ApiV1PageRevisionDetails : ApiV1Details
+{
+    internal ApiV1PageRevisionDetails(long? expectedRevision)
+    {
+        ExpectedRevision = expectedRevision;
+    }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? ExpectedRevision { get; }
+}
+
+internal sealed class ApiV1PageRevisionConflictDetails : ApiV1Details
+{
+    internal ApiV1PageRevisionConflictDetails(string pageId, long expectedRevision)
+    {
+        PageId = pageId;
+        ExpectedRevision = expectedRevision;
+    }
+
+    public string PageId { get; }
+
+    public long ExpectedRevision { get; }
 }

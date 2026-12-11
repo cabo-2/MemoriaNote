@@ -17,6 +17,14 @@ internal static class ApiV1PageTagCommandFactory
         return
         [
             new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.PagesCreate,
+                "Create a page from strict UTF-8 standard input",
+                (command, metadata) => ConfigurePageCreate(command, metadata, getOperations)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.PagesUpdate,
+                "Replace a page body using optimistic concurrency",
+                (command, metadata) => ConfigurePageUpdate(command, metadata, getOperations)),
+            new ApiV1OperationRegistration(
                 ApiV1OperationCatalog.PagesGet,
                 "Read one complete page snapshot",
                 (command, metadata) => ConfigurePageGet(command, metadata, getOperations)),
@@ -27,8 +35,86 @@ internal static class ApiV1PageTagCommandFactory
             new ApiV1OperationRegistration(
                 ApiV1OperationCatalog.PagesFind,
                 "Search authoritative page bodies",
-                (command, metadata) => ConfigurePageFind(command, metadata, getOperations))
+                (command, metadata) => ConfigurePageFind(command, metadata, getOperations)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.PagesRename,
+                "Rename a page using optimistic concurrency",
+                (command, metadata) => ConfigurePageRename(command, metadata, getOperations)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.PagesDelete,
+                "Dry-run or explicitly delete one page",
+                (command, metadata) => ConfigurePageDelete(command, metadata, getOperations))
         ];
+    }
+
+    private static void ConfigurePageCreate(
+        Command command,
+        CliCommandMetadata metadata,
+        Func<ApiV1PageTagOperations> getOperations)
+    {
+        var name = new Argument<string>("page-name")
+        {
+            Description = "Unique page name",
+            Arity = ArgumentArity.ExactlyOne
+        };
+        var bodyStdin = BodyStdinOption();
+        var tags = TagLabelOption();
+        var workspace = WorkspaceOption();
+        var notebook = NotebookOption();
+        command.Arguments.Add(name);
+        command.Options.Add(bodyStdin);
+        command.Options.Add(tags);
+        AddTargetOptions(command, metadata, workspace, notebook);
+        command.Validators.Add(result =>
+        {
+            if (!result.GetValue(bodyStdin))
+                result.AddError("--body-stdin is required.");
+        });
+        command.SetAction((result, cancellationToken) =>
+            getOperations().CreatePageAsync(
+                result.GetValue(workspace),
+                result.GetValue(notebook),
+                result.GetValue(name)!,
+                result.GetValue(tags) ?? [],
+                result.InvocationConfiguration.Output,
+                cancellationToken));
+    }
+
+    private static void ConfigurePageUpdate(
+        Command command,
+        CliCommandMetadata metadata,
+        Func<ApiV1PageTagOperations> getOperations)
+    {
+        var pageId = PageIdOption();
+        var revision = ExpectedRevisionOption();
+        var bodyStdin = BodyStdinOption();
+        var tags = TagPatternOption();
+        var untagged = UntaggedOption();
+        var workspace = WorkspaceOption();
+        var notebook = NotebookOption();
+        command.Options.Add(pageId);
+        command.Options.Add(revision);
+        command.Options.Add(bodyStdin);
+        command.Options.Add(tags);
+        command.Options.Add(untagged);
+        AddTargetOptions(command, metadata, workspace, notebook);
+        AddPageMutationValidator(command, pageId, revision);
+        command.Validators.Add(result =>
+        {
+            if (!result.GetValue(bodyStdin))
+                result.AddError("--body-stdin is required.");
+        });
+        AddTagFilterValidator(command, tags, untagged);
+        command.SetAction((result, cancellationToken) =>
+            getOperations().UpdatePageAsync(
+                result.GetValue(workspace),
+                result.GetValue(notebook),
+                result.GetValue(pageId),
+                result.GetValue(revision),
+                result.GetValue(tags) ?? [],
+                result.GetValue(untagged),
+                result.InvocationConfiguration.Output,
+                cancellationToken));
     }
 
     private static void ConfigurePageGet(
@@ -160,6 +246,95 @@ internal static class ApiV1PageTagCommandFactory
                 cancellationToken));
     }
 
+    private static void ConfigurePageRename(
+        Command command,
+        CliCommandMetadata metadata,
+        Func<ApiV1PageTagOperations> getOperations)
+    {
+        var newName = new Argument<string>("new-name")
+        {
+            Description = "Resulting unique page name",
+            Arity = ArgumentArity.ExactlyOne
+        };
+        var pageId = PageIdOption();
+        var revision = ExpectedRevisionOption();
+        var tags = TagPatternOption();
+        var untagged = UntaggedOption();
+        var workspace = WorkspaceOption();
+        var notebook = NotebookOption();
+        command.Arguments.Add(newName);
+        command.Options.Add(pageId);
+        command.Options.Add(revision);
+        command.Options.Add(tags);
+        command.Options.Add(untagged);
+        AddTargetOptions(command, metadata, workspace, notebook);
+        AddPageMutationValidator(command, pageId, revision);
+        AddTagFilterValidator(command, tags, untagged);
+        command.SetAction((result, cancellationToken) =>
+            getOperations().RenamePageAsync(
+                result.GetValue(workspace),
+                result.GetValue(notebook),
+                result.GetValue(pageId),
+                result.GetValue(revision),
+                result.GetValue(newName)!,
+                result.GetValue(tags) ?? [],
+                result.GetValue(untagged),
+                result.InvocationConfiguration.Output,
+                cancellationToken));
+    }
+
+    private static void ConfigurePageDelete(
+        Command command,
+        CliCommandMetadata metadata,
+        Func<ApiV1PageTagOperations> getOperations)
+    {
+        var pageId = PageIdOption();
+        var revision = ExpectedRevisionOption();
+        var execute = BoolOption("--execute", "Delete the page without prompting");
+        var dryRun = BoolOption("--dry-run", "Validate the delete without changing data");
+        var tags = TagPatternOption();
+        var untagged = UntaggedOption();
+        var workspace = WorkspaceOption();
+        var notebook = NotebookOption();
+        command.Options.Add(pageId);
+        command.Options.Add(revision);
+        command.Options.Add(execute);
+        command.Options.Add(dryRun);
+        command.Options.Add(tags);
+        command.Options.Add(untagged);
+        AddTargetOptions(command, metadata, workspace, notebook);
+        AddPageMutationValidator(command, pageId, revision);
+        AddTagFilterValidator(command, tags, untagged);
+        command.Validators.Add(result =>
+        {
+            if (result.GetValue(execute) == result.GetValue(dryRun))
+                result.AddError("Specify exactly one of --execute or --dry-run.");
+        });
+        command.SetAction((result, cancellationToken) =>
+            getOperations().DeletePageAsync(
+                result.GetValue(workspace),
+                result.GetValue(notebook),
+                result.GetValue(pageId),
+                result.GetValue(revision),
+                result.GetValue(dryRun),
+                result.GetValue(tags) ?? [],
+                result.GetValue(untagged),
+                result.InvocationConfiguration.Output,
+                cancellationToken));
+    }
+
+    private static void AddPageMutationValidator(
+        Command command,
+        Option<string> pageId,
+        Option<long?> revision) =>
+        command.Validators.Add(result =>
+        {
+            if (result.GetValue(pageId) is null)
+                result.AddError("--id <page-id> is required.");
+            if (result.GetValue(revision) is null)
+                result.AddError("--expected-revision <revision> is required.");
+        });
+
     private static void AddSelectorValidator(
         Command command,
         Argument<string> pageName,
@@ -209,6 +384,27 @@ internal static class ApiV1PageTagCommandFactory
             Arity = ArgumentArity.OneOrMore,
             AllowMultipleArgumentsPerToken = false,
             CustomParser = result => result.Tokens.Select(token => token.Value).ToArray()
+        };
+
+    private static Option<string[]> TagLabelOption() =>
+        new("--tag")
+        {
+            Description = "Set a literal initial tag label; may be repeated",
+            HelpName = "label",
+            Arity = ArgumentArity.OneOrMore,
+            AllowMultipleArgumentsPerToken = false,
+            CustomParser = result => result.Tokens.Select(token => token.Value).ToArray()
+        };
+
+    private static Option<bool> BodyStdinOption() =>
+        BoolOption("--body-stdin", "Read the complete page body from standard input");
+
+    private static Option<long?> ExpectedRevisionOption() =>
+        new("--expected-revision")
+        {
+            Description = "Require this positive page revision",
+            HelpName = "revision",
+            Arity = ArgumentArity.ExactlyOne
         };
 
     private static Option<bool> UntaggedOption() =>

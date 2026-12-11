@@ -46,4 +46,10 @@ namespace MemoriaNote.Cli.Api.V1;
 [JsonSerializable(
     typeof(ApiV1StreamItem<ApiV1PageFindItemData>),
     TypeInfoPropertyName = "PageFindStreamItem")]
+[JsonSerializable(
+    typeof(ApiV1Response<ApiV1PageMutationData>),
+    TypeInfoPropertyName = "PageMutationResponse")]
+[JsonSerializable(
+    typeof(ApiV1Response<ApiV1PageDeleteData>),
+    TypeInfoPropertyName = "PageDeleteResponse")]
 internal sealed partial class ApiV1JsonSerializerContext : JsonSerializerContext;
