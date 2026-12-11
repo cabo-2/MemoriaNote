@@ -15,6 +15,7 @@ internal sealed class SchemaV2TestPage
         TagDict = page.Tags.ToDictionary(tag => tag, tag => tag);
         CreateTime = page.CreateTimeUtc.UtcDateTime;
         UpdateTime = page.UpdateTimeUtc.UtcDateTime;
+        Revision = page.Revision;
     }
 
     internal PageId PageId { get; }
@@ -25,6 +26,7 @@ internal sealed class SchemaV2TestPage
     internal IReadOnlyDictionary<string, string> TagDict { get; }
     internal DateTime CreateTime { get; }
     internal DateTime UpdateTime { get; }
+    internal long Revision { get; }
 }
 
 /// <summary>Provides schema v2 page operations used by CLI integration tests.</summary>
