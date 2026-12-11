@@ -31,4 +31,34 @@ namespace MemoriaNote.Cli.Api.V1;
 [JsonSerializable(
     typeof(ApiV1Response<ApiV1NotebookMetadataUpdateData>),
     TypeInfoPropertyName = "NotebookMetadataUpdateResponse")]
+[JsonSerializable(
+    typeof(ApiV1Response<ApiV1PageData>),
+    TypeInfoPropertyName = "PageResponse")]
+[JsonSerializable(
+    typeof(ApiV1Response<ApiV1PageListData>),
+    TypeInfoPropertyName = "PageListResponse")]
+[JsonSerializable(
+    typeof(ApiV1StreamItem<ApiV1PageSummaryData>),
+    TypeInfoPropertyName = "PageSummaryStreamItem")]
+[JsonSerializable(
+    typeof(ApiV1Response<ApiV1PageFindData>),
+    TypeInfoPropertyName = "PageFindResponse")]
+[JsonSerializable(
+    typeof(ApiV1StreamItem<ApiV1PageFindItemData>),
+    TypeInfoPropertyName = "PageFindStreamItem")]
+[JsonSerializable(
+    typeof(ApiV1Response<ApiV1PageMutationData>),
+    TypeInfoPropertyName = "PageMutationResponse")]
+[JsonSerializable(
+    typeof(ApiV1Response<ApiV1PageDeleteData>),
+    TypeInfoPropertyName = "PageDeleteResponse")]
+[JsonSerializable(
+    typeof(ApiV1Response<ApiV1TagCatalogData>),
+    TypeInfoPropertyName = "TagCatalogResponse")]
+[JsonSerializable(
+    typeof(ApiV1Response<ApiV1PageTagsData>),
+    TypeInfoPropertyName = "PageTagsResponse")]
+[JsonSerializable(
+    typeof(ApiV1Response<ApiV1TagMutationData>),
+    TypeInfoPropertyName = "TagMutationResponse")]
 internal sealed partial class ApiV1JsonSerializerContext : JsonSerializerContext;

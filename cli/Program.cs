@@ -31,7 +31,9 @@ namespace MemoriaNote.Cli
                 var tree = CliCommandTreeFactory.Create(
                     () => composition.Value.CommandHandlers,
                     ApiV1WorkspaceNotebookCommandFactory.Create(
-                        () => apiComposition.Value.WorkspaceNotebookOperations));
+                            () => apiComposition.Value.WorkspaceNotebookOperations)
+                        .Concat(ApiV1PageTagCommandFactory.Create(
+                            () => apiComposition.Value.PageTagOperations)));
                 var parseResult = tree.RootCommand.Parse(
                     args,
                     tree.ParserConfiguration);

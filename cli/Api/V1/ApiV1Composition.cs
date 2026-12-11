@@ -17,13 +17,17 @@ internal sealed class ApiV1Composition : IDisposable
 
     private ApiV1Composition(
         ITemporaryFileStore temporaryFileStore,
-        ApiV1WorkspaceNotebookOperations workspaceNotebookOperations)
+        ApiV1WorkspaceNotebookOperations workspaceNotebookOperations,
+        ApiV1PageTagOperations pageTagOperations)
     {
         _temporaryFileStore = temporaryFileStore;
         WorkspaceNotebookOperations = workspaceNotebookOperations;
+        PageTagOperations = pageTagOperations;
     }
 
     internal ApiV1WorkspaceNotebookOperations WorkspaceNotebookOperations { get; }
+
+    internal ApiV1PageTagOperations PageTagOperations { get; }
 
     internal static ApiV1Composition CreateDefault()
     {
@@ -37,6 +41,10 @@ internal sealed class ApiV1Composition : IDisposable
         var executor = new ApiV1CommandExecutor(
             new ApiV1DocumentWriter(temporaryFileStore),
             NullLogger<ApiV1CommandExecutor>.Instance);
+        var notebookResolver = new NotebookTargetResolver(
+            new WorkspaceTargetResolver(),
+            configurationStore,
+            new NotebookApplicationOpener());
         return new ApiV1Composition(
             temporaryFileStore,
             new ApiV1WorkspaceNotebookOperations(
@@ -49,10 +57,13 @@ internal sealed class ApiV1Composition : IDisposable
                 new WorkspaceSelectionUseCase(
                     formatValidator,
                     configurationStore),
-                new NotebookTargetResolver(
-                    new WorkspaceTargetResolver(),
-                    configurationStore,
-                    new NotebookApplicationOpener())));
+                notebookResolver),
+            new ApiV1PageTagOperations(
+                executor,
+                notebookResolver,
+                new ApiV1BodyInputReader(new ConsoleBinaryStandardInput(
+                    Console.OpenStandardInput(),
+                    !Console.IsInputRedirected))));
     }
 
     public void Dispose() => _temporaryFileStore.Dispose();

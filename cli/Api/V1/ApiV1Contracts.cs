@@ -41,6 +41,14 @@ internal enum ApiV1Outcome
 [JsonDerivedType(typeof(ApiV1NotebookPathDetails))]
 [JsonDerivedType(typeof(ApiV1NotebookNotFoundDetails))]
 [JsonDerivedType(typeof(ApiV1MetadataInvalidChangeDetails))]
+[JsonDerivedType(typeof(ApiV1PageSelectorDetails))]
+[JsonDerivedType(typeof(ApiV1PageQueryFilterDetails))]
+[JsonDerivedType(typeof(ApiV1PageQueryLimitDetails))]
+[JsonDerivedType(typeof(ApiV1PageQuerySortDetails))]
+[JsonDerivedType(typeof(ApiV1TagIndexDetails))]
+[JsonDerivedType(typeof(ApiV1PageIdDetails))]
+[JsonDerivedType(typeof(ApiV1PageRevisionDetails))]
+[JsonDerivedType(typeof(ApiV1PageRevisionConflictDetails))]
 internal abstract class ApiV1Details;
 
 internal sealed class ApiV1EmptyDetails : ApiV1Details;
