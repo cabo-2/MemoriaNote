@@ -84,6 +84,14 @@ namespace MemoriaNote.Cli
                             $"{CliMessage.Quote(exception.FormatVersion)}.",
                             exception);
                     }
+                    catch (LegacyNotebookFormatException exception)
+                    {
+                        return CliCommandResult.Failure(
+                            CliErrorKind.Validation,
+                            $"Notebook {CliMessage.Quote(notebookFileName.Value)} is not " +
+                            "a valid current-format notebook.",
+                            exception);
+                    }
                     catch (InvalidDataException exception)
                     {
                         return CliCommandResult.Failure(

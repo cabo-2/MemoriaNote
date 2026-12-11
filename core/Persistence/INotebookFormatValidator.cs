@@ -4,6 +4,19 @@ using System.Threading.Tasks;
 
 namespace MemoriaNote.Persistence
 {
+    /// <summary>Represents a recognized legacy notebook that requires migration.</summary>
+    public sealed class LegacyNotebookFormatException : Exception
+    {
+        /// <summary>Initializes a legacy notebook format exception.</summary>
+        public LegacyNotebookFormatException()
+            : base("The notebook uses schema v1 and must be migrated before use.")
+        {
+        }
+
+        /// <summary>Gets the recognized legacy format version.</summary>
+        public int FormatVersion => 1;
+    }
+
     /// <summary>
     /// Represents a notebook created with a format version newer than this application.
     /// </summary>

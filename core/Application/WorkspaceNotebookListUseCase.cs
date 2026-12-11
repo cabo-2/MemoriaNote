@@ -45,13 +45,15 @@ namespace MemoriaNote.Application
             bool isCurrent,
             WorkspaceNotebookStatusKind status,
             WorkspaceNotebookEntryKind? entryKind,
-            string formatVersion)
+            string formatVersion,
+            int? legacyFormatVersion = null)
         {
             FileName = fileName ?? throw new ArgumentNullException(nameof(fileName));
             IsCurrent = isCurrent;
             Status = status;
             EntryKind = entryKind;
             FormatVersion = formatVersion;
+            LegacyFormatVersion = legacyFormatVersion;
         }
 
         /// <summary>Gets the workspace-root notebook leaf file name.</summary>
@@ -70,6 +72,9 @@ namespace MemoriaNote.Application
 
         /// <summary>Gets the recognized notebook format version, when available.</summary>
         public string FormatVersion { get; }
+
+        /// <summary>Gets a recognized legacy format version, when applicable.</summary>
+        public int? LegacyFormatVersion { get; }
     }
 
     /// <summary>Lists and validates workspace-root notebook entries without changing them.</summary>
@@ -235,6 +240,14 @@ namespace MemoriaNote.Application
                     WorkspaceNotebookStatusKind.Unsupported,
                     exception.FormatVersion);
             }
+            catch (LegacyNotebookFormatException exception)
+            {
+                return CreateEntry(
+                    candidate,
+                    isCurrent,
+                    WorkspaceNotebookStatusKind.Invalid,
+                    legacyFormatVersion: exception.FormatVersion);
+            }
             catch (FileNotFoundException)
             {
                 return CreateEntry(
@@ -265,14 +278,16 @@ namespace MemoriaNote.Application
             NotebookCandidate candidate,
             bool isCurrent,
             WorkspaceNotebookStatusKind status,
-            string formatVersion = null)
+            string formatVersion = null,
+            int? legacyFormatVersion = null)
         {
             return new WorkspaceNotebookListEntry(
                 candidate.FileName,
                 isCurrent,
                 status,
                 candidate.EntryKind,
-                formatVersion);
+                formatVersion,
+                legacyFormatVersion);
         }
 
         sealed class NotebookCandidate

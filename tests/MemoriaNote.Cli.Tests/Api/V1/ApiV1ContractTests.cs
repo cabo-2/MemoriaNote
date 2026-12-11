@@ -73,7 +73,7 @@ public sealed class ApiV1ContractTests
     [Test]
     public void ErrorRegistry_MapsEveryCodeUniquely()
     {
-        Assert.That(ApiV1ErrorRegistry.Definitions, Has.Count.EqualTo(9));
+        Assert.That(ApiV1ErrorRegistry.Definitions, Has.Count.EqualTo(24));
         foreach (var definition in ApiV1ErrorRegistry.Definitions.Values)
         {
             using (Assert.EnterMultipleScope())
