@@ -235,6 +235,83 @@ internal sealed class ApiV1PageDeleteData
     public string UpdateTimeUtc { get; }
 }
 
+internal sealed class ApiV1TagCatalogEntryData
+{
+    internal ApiV1TagCatalogEntryData(string label, int usageCount)
+    {
+        Label = label;
+        UsageCount = usageCount;
+    }
+
+    public string Label { get; }
+
+    public int UsageCount { get; }
+}
+
+internal sealed class ApiV1TagCatalogData
+{
+    internal ApiV1TagCatalogData(IReadOnlyList<ApiV1TagCatalogEntryData> tags)
+    {
+        Tags = tags;
+    }
+
+    public IReadOnlyList<ApiV1TagCatalogEntryData> Tags { get; }
+}
+
+internal sealed class ApiV1PageTagsData
+{
+    internal ApiV1PageTagsData(
+        string pageId,
+        string name,
+        long revision,
+        IReadOnlyList<string> tags)
+    {
+        PageId = pageId;
+        Name = name;
+        Revision = revision;
+        Tags = tags;
+    }
+
+    public string PageId { get; }
+
+    public string Name { get; }
+
+    public long Revision { get; }
+
+    public IReadOnlyList<string> Tags { get; }
+}
+
+internal sealed class ApiV1TagMutationData
+{
+    internal ApiV1TagMutationData(
+        string pageId,
+        string name,
+        long previousRevision,
+        long revision,
+        bool changed,
+        IReadOnlyList<string> tags)
+    {
+        PageId = pageId;
+        Name = name;
+        PreviousRevision = previousRevision;
+        Revision = revision;
+        Changed = changed;
+        Tags = tags;
+    }
+
+    public string PageId { get; }
+
+    public string Name { get; }
+
+    public long PreviousRevision { get; }
+
+    public long Revision { get; }
+
+    public bool Changed { get; }
+
+    public IReadOnlyList<string> Tags { get; }
+}
+
 internal sealed class ApiV1PageSelectorDetails : ApiV1Details
 {
     internal ApiV1PageSelectorDetails(

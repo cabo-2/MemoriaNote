@@ -43,7 +43,35 @@ internal static class ApiV1PageTagCommandFactory
             new ApiV1OperationRegistration(
                 ApiV1OperationCatalog.PagesDelete,
                 "Dry-run or explicitly delete one page",
-                (command, metadata) => ConfigurePageDelete(command, metadata, getOperations))
+                (command, metadata) => ConfigurePageDelete(command, metadata, getOperations)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.TagsList,
+                "List canonical tags and usage counts",
+                (command, metadata) => ConfigureTagList(command, metadata, getOperations)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.TagsGet,
+                "Read the canonical tags for one page",
+                (command, metadata) => ConfigureTagGet(command, metadata, getOperations)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.TagsAdd,
+                "Add tags to one page",
+                (command, metadata) => ConfigureTagMutation(
+                    command, metadata, getOperations, ApiV1OperationCatalog.TagsAdd)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.TagsRemove,
+                "Remove tags from one page",
+                (command, metadata) => ConfigureTagMutation(
+                    command, metadata, getOperations, ApiV1OperationCatalog.TagsRemove)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.TagsReplace,
+                "Replace all tags on one page",
+                (command, metadata) => ConfigureTagMutation(
+                    command, metadata, getOperations, ApiV1OperationCatalog.TagsReplace)),
+            new ApiV1OperationRegistration(
+                ApiV1OperationCatalog.TagsClear,
+                "Clear all tags from one page",
+                (command, metadata) => ConfigureTagMutation(
+                    command, metadata, getOperations, ApiV1OperationCatalog.TagsClear))
         ];
     }
 
@@ -319,6 +347,92 @@ internal static class ApiV1PageTagCommandFactory
                 result.GetValue(dryRun),
                 result.GetValue(tags) ?? [],
                 result.GetValue(untagged),
+                result.InvocationConfiguration.Output,
+                cancellationToken));
+    }
+
+    private static void ConfigureTagList(
+        Command command,
+        CliCommandMetadata metadata,
+        Func<ApiV1PageTagOperations> getOperations)
+    {
+        var pattern = OptionalArgument(
+            "tag-pattern",
+            "Optional MemoriaNote glob matched against complete tag labels");
+        var limit = IntOption("--limit", "count", "Return at most this many tags");
+        var workspace = WorkspaceOption();
+        var notebook = NotebookOption();
+        command.Arguments.Add(pattern);
+        command.Options.Add(limit);
+        AddTargetOptions(command, metadata, workspace, notebook);
+        command.SetAction((result, cancellationToken) =>
+            getOperations().ListTagsAsync(
+                result.GetValue(workspace),
+                result.GetValue(notebook),
+                result.GetValue(pattern),
+                result.GetValue(limit),
+                result.InvocationConfiguration.Output,
+                cancellationToken));
+    }
+
+    private static void ConfigureTagGet(
+        Command command,
+        CliCommandMetadata metadata,
+        Func<ApiV1PageTagOperations> getOperations)
+    {
+        var pageName = OptionalArgument("page-name", "Select by exact page name");
+        var pageId = PageIdOption();
+        var workspace = WorkspaceOption();
+        var notebook = NotebookOption();
+        command.Arguments.Add(pageName);
+        command.Options.Add(pageId);
+        AddTargetOptions(command, metadata, workspace, notebook);
+        AddSelectorValidator(command, pageName, pageId);
+        command.SetAction((result, cancellationToken) =>
+            getOperations().GetTagsAsync(
+                result.GetValue(workspace),
+                result.GetValue(notebook),
+                result.GetValue(pageName),
+                result.GetValue(pageId),
+                result.InvocationConfiguration.Output,
+                cancellationToken));
+    }
+
+    private static void ConfigureTagMutation(
+        Command command,
+        CliCommandMetadata metadata,
+        Func<ApiV1PageTagOperations> getOperations,
+        string operation)
+    {
+        var pageId = PageIdOption();
+        var revision = ExpectedRevisionOption();
+        var labels = TagLabelOption();
+        var workspace = WorkspaceOption();
+        var notebook = NotebookOption();
+        command.Options.Add(pageId);
+        command.Options.Add(revision);
+        if (operation != ApiV1OperationCatalog.TagsClear)
+            command.Options.Add(labels);
+        AddTargetOptions(command, metadata, workspace, notebook);
+        AddPageMutationValidator(command, pageId, revision);
+        if (operation != ApiV1OperationCatalog.TagsClear)
+        {
+            command.Validators.Add(result =>
+            {
+                if ((result.GetValue(labels)?.Length ?? 0) == 0)
+                    result.AddError("Specify at least one --tag <label> option.");
+            });
+        }
+        command.SetAction((result, cancellationToken) =>
+            getOperations().MutateTagsAsync(
+                operation,
+                result.GetValue(workspace),
+                result.GetValue(notebook),
+                result.GetValue(pageId),
+                result.GetValue(revision),
+                operation == ApiV1OperationCatalog.TagsClear
+                    ? []
+                    : result.GetValue(labels) ?? [],
                 result.InvocationConfiguration.Output,
                 cancellationToken));
     }

@@ -70,7 +70,7 @@ public sealed class ApiV1CommandBoundaryTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(tree.ApiV1Operations.Count, Is.EqualTo(7));
+            Assert.That(tree.ApiV1Operations.Count, Is.EqualTo(13));
             Assert.That(
                 v1.Subcommands.Select(command => command.Name),
                 Is.EqualTo(new[]
@@ -81,7 +81,13 @@ public sealed class ApiV1CommandBoundaryTests
                     "pages.list",
                     "pages.find",
                     "pages.rename",
-                    "pages.delete"
+                    "pages.delete",
+                    "tags.list",
+                    "tags.get",
+                    "tags.add",
+                    "tags.remove",
+                    "tags.replace",
+                    "tags.clear"
                 }));
             Assert.That(v1.Subcommands.Any(command => command.Name == "pages"), Is.False);
         }
@@ -218,6 +224,12 @@ public sealed class ApiV1CommandBoundaryTests
     [TestCase("api v1 pages.update")]
     [TestCase("api v1 pages.rename")]
     [TestCase("api v1 pages.delete")]
+    [TestCase("api v1 tags.list")]
+    [TestCase("api v1 tags.get")]
+    [TestCase("api v1 tags.add")]
+    [TestCase("api v1 tags.remove")]
+    [TestCase("api v1 tags.replace")]
+    [TestCase("api v1 tags.clear")]
     [Category("CliIntegration")]
     [NonParallelizable]
     public async Task ProductionNamespaceHelp_IsHumanReadable(string commandPath)

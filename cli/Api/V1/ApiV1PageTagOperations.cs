@@ -248,6 +248,67 @@ internal sealed class ApiV1PageTagOperations
                 token),
             cancellationToken);
 
+    internal Task<int> ListTagsAsync(
+        string? workspaceOption,
+        string? notebookOption,
+        string? pattern,
+        int? limit,
+        TextWriter output,
+        CancellationToken cancellationToken) =>
+        _executor.ExecuteAsync(
+            ApiV1OperationCatalog.TagsList,
+            output,
+            ApiV1JsonSerializerContext.Default.TagCatalogResponse,
+            token => ListTagsResponseAsync(
+                workspaceOption,
+                notebookOption,
+                pattern,
+                limit,
+                token),
+            cancellationToken);
+
+    internal Task<int> GetTagsAsync(
+        string? workspaceOption,
+        string? notebookOption,
+        string? pageName,
+        string? pageId,
+        TextWriter output,
+        CancellationToken cancellationToken) =>
+        _executor.ExecuteAsync(
+            ApiV1OperationCatalog.TagsGet,
+            output,
+            ApiV1JsonSerializerContext.Default.PageTagsResponse,
+            token => GetTagsResponseAsync(
+                workspaceOption,
+                notebookOption,
+                pageName,
+                pageId,
+                token),
+            cancellationToken);
+
+    internal Task<int> MutateTagsAsync(
+        string operation,
+        string? workspaceOption,
+        string? notebookOption,
+        string? pageId,
+        long? expectedRevision,
+        IReadOnlyList<string> labels,
+        TextWriter output,
+        CancellationToken cancellationToken) =>
+        _executor.ExecuteAsync(
+            operation,
+            output,
+            ApiV1JsonSerializerContext.Default.TagMutationResponse,
+            token => MutateTagsResponseAsync(
+                operation,
+                workspaceOption,
+                notebookOption,
+                pageId,
+                expectedRevision,
+                labels,
+                token),
+            cancellationToken);
+
     private async Task<ApiV1Response<ApiV1PageData>> CreatePageResponseAsync(
         string? workspaceOption,
         string? notebookOption,
@@ -585,6 +646,209 @@ internal sealed class ApiV1PageTagOperations
                 deleted.Failure!,
                 pageId!,
                 expectedRevision.Value);
+    }
+
+    private async Task<ApiV1Response<ApiV1TagCatalogData>> ListTagsResponseAsync(
+        string? workspaceOption,
+        string? notebookOption,
+        string? pattern,
+        int? limit,
+        CancellationToken cancellationToken)
+    {
+        const string operation = ApiV1OperationCatalog.TagsList;
+        if (limit <= 0)
+        {
+            return ApiV1ResponseFactory.Failure<ApiV1TagCatalogData>(
+                operation,
+                ApiV1ErrorRegistry.PageQueryInvalidLimit,
+                new ApiV1PageQueryLimitDetails(1, maximum: null, actual: limit));
+        }
+        if (pattern is not null &&
+            !NotebookPageTagValidator.ValidatePattern(pattern).IsSuccess)
+        {
+            return ApiV1ResponseFactory.Failure<ApiV1TagCatalogData>(
+                operation,
+                ApiV1ErrorRegistry.TagInvalidPattern,
+                new ApiV1TagIndexDetails(0));
+        }
+
+        var target = await ResolveNotebookAsync(
+                workspaceOption,
+                notebookOption,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!target.IsSuccess)
+        {
+            return MapTargetFailure<ApiV1TagCatalogData>(
+                operation,
+                target.Failure!,
+                notebookOption);
+        }
+
+        await using var resolved = target.Value!;
+        var queried = await resolved.PageTags.QueryCatalogAsync(
+                new NotebookTagCatalogQueryRequest(
+                    pattern,
+                    NotebookTagCatalogProjection.LabelWithUsageCount,
+                    limit),
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!queried.IsSuccess)
+        {
+            return MapPageFailure<ApiV1TagCatalogData>(
+                operation,
+                queried.Failure!);
+        }
+
+        return ApiV1ResponseFactory.Success(
+            operation,
+            new ApiV1TagCatalogData(queried.Value!
+                .Select(entry => new ApiV1TagCatalogEntryData(
+                    entry.Label,
+                    entry.UsageCount ?? throw new InvalidOperationException(
+                        "A usage-count tag projection returned no count.")))
+                .ToArray()));
+    }
+
+    private async Task<ApiV1Response<ApiV1PageTagsData>> GetTagsResponseAsync(
+        string? workspaceOption,
+        string? notebookOption,
+        string? pageName,
+        string? pageId,
+        CancellationToken cancellationToken)
+    {
+        const string operation = ApiV1OperationCatalog.TagsGet;
+        if (!TryCreateSelector(pageName, pageId, allowPrefix: true, out var selector))
+        {
+            return ApiV1ResponseFactory.Failure<ApiV1PageTagsData>(
+                operation,
+                ApiV1ErrorRegistry.PageInvalidId,
+                SelectorDetails(pageName, pageId));
+        }
+
+        var target = await ResolveNotebookAsync(
+                workspaceOption,
+                notebookOption,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!target.IsSuccess)
+        {
+            return MapTargetFailure<ApiV1PageTagsData>(
+                operation,
+                target.Failure!,
+                notebookOption);
+        }
+
+        await using var resolved = target.Value!;
+        var read = await resolved.PageTags.ResolveAsync(selector!, cancellationToken)
+            .ConfigureAwait(false);
+        if (!read.IsSuccess)
+        {
+            return MapPageFailure<ApiV1PageTagsData>(
+                operation,
+                read.Failure!,
+                pageName,
+                pageId);
+        }
+
+        return ApiV1ResponseFactory.Success(operation, MapTags(read.Value!));
+    }
+
+    private async Task<ApiV1Response<ApiV1TagMutationData>> MutateTagsResponseAsync(
+        string operation,
+        string? workspaceOption,
+        string? notebookOption,
+        string? pageId,
+        long? expectedRevision,
+        IReadOnlyList<string> labels,
+        CancellationToken cancellationToken)
+    {
+        if (operation is not (
+            ApiV1OperationCatalog.TagsAdd or
+            ApiV1OperationCatalog.TagsRemove or
+            ApiV1OperationCatalog.TagsReplace or
+            ApiV1OperationCatalog.TagsClear))
+        {
+            throw new ArgumentOutOfRangeException(nameof(operation));
+        }
+        if (!TryCreateMutationSelector<ApiV1TagMutationData>(
+            operation,
+            pageId,
+            expectedRevision,
+            out _,
+            out var pageIdValue,
+            out var inputFailure))
+        {
+            return inputFailure!;
+        }
+        if (operation != ApiV1OperationCatalog.TagsClear && labels.Count == 0)
+        {
+            return ApiV1ResponseFactory.Failure<ApiV1TagMutationData>(
+                operation,
+                ApiV1ErrorRegistry.RequestInvalid,
+                new ApiV1RequestInvalidDetails(option: "--tag"));
+        }
+        if (!TryValidateLabels(
+            operation,
+            labels,
+            out var canonicalLabels,
+            out ApiV1Response<ApiV1TagMutationData>? labelFailure))
+        {
+            return labelFailure!;
+        }
+
+        var target = await ResolveNotebookAsync(
+                workspaceOption,
+                notebookOption,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!target.IsSuccess)
+        {
+            return MapTargetFailure<ApiV1TagMutationData>(
+                operation,
+                target.Failure!,
+                notebookOption);
+        }
+
+        await using var resolved = target.Value!;
+        var kind = operation switch
+        {
+            ApiV1OperationCatalog.TagsAdd => NotebookPageTagMutationKind.Add,
+            ApiV1OperationCatalog.TagsRemove => NotebookPageTagMutationKind.Remove,
+            ApiV1OperationCatalog.TagsReplace or ApiV1OperationCatalog.TagsClear =>
+                NotebookPageTagMutationKind.Replace,
+            _ => throw new ArgumentOutOfRangeException(nameof(operation))
+        };
+        var mutated = await resolved.PageTags.MutateAsync(
+                pageIdValue!,
+                expectedRevision!.Value,
+                new NotebookPageTagMutationRequest(kind, canonicalLabels!),
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (mutated.IsSuccess)
+        {
+            return ApiV1ResponseFactory.Success(
+                operation,
+                MapTagMutation(mutated.Value!, expectedRevision.Value));
+        }
+        if (mutated.Failure!.Code == "page.revision_conflict")
+        {
+            return RevisionConflict<ApiV1TagMutationData>(
+                operation,
+                pageId!,
+                expectedRevision.Value);
+        }
+        if (mutated.Failure.Code == "notebook.read_only")
+        {
+            return ApiV1ResponseFactory.Failure<ApiV1TagMutationData>(
+                operation,
+                ApiV1ErrorRegistry.NotebookReadOnly,
+                new ApiV1NotebookPathDetails(resolved.DatabasePath));
+        }
+        return MapPageFailure<ApiV1TagMutationData>(
+            operation,
+            mutated.Failure,
+            pageId: pageId);
     }
 
     private async Task<ApiV1Response<ApiV1PageData>> GetPageResponseAsync(
@@ -1587,6 +1851,24 @@ internal sealed class ApiV1PageTagOperations
             dryRun,
             deleted,
             ApiV1PageValue.Timestamp(page.UpdateTimeUtc));
+
+    private static ApiV1PageTagsData MapTags(NotebookPageTagSnapshot snapshot) =>
+        new(
+            ApiV1PageValue.Id(snapshot.PageId.Value),
+            snapshot.Name,
+            snapshot.Revision,
+            snapshot.Tags);
+
+    private static ApiV1TagMutationData MapTagMutation(
+        NotebookPageTagMutationResult result,
+        long previousRevision) =>
+        new(
+            ApiV1PageValue.Id(result.Snapshot.PageId.Value),
+            result.Snapshot.Name,
+            previousRevision,
+            result.Snapshot.Revision,
+            result.Changed,
+            result.Snapshot.Tags);
 
     private static async Task<int> WriteFailureAsync<TData>(
         ApiV1StreamWriter<TData> writer,
