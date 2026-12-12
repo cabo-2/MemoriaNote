@@ -135,6 +135,25 @@ public sealed class ApiV1CommandBoundaryTests
         }
     }
 
+    /// <summary>Verifies migration uses one full-literal leaf.</summary>
+    [Test]
+    public void MigrationFactory_RegistersMigrationOperation()
+    {
+        var registrations = ApiV1MigrationCommandFactory.Create(
+            () => throw new InvalidOperationException("Operations must remain lazy."));
+        var tree = CreateTree([.. registrations]);
+        var api = tree.RootCommand.Subcommands.Single(command => command.Name == "api");
+        var v1 = api.Subcommands.Single(command => command.Name == "v1");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tree.ApiV1Operations.Count, Is.EqualTo(1));
+            Assert.That(v1.Subcommands.Single().Name, Is.EqualTo("notebooks.migrate"));
+            Assert.That(v1.Subcommands.Any(command => command.Name == "notebooks"),
+                Is.False);
+        }
+    }
+
     /// <summary>Verifies one full literal leaf is registered without resource groups.</summary>
     [Test]
     public void RegisteredLeaf_UsesTheExactDottedOperationToken()
@@ -263,6 +282,7 @@ public sealed class ApiV1CommandBoundaryTests
     [TestCase("api v1 notebooks.repair")]
     [TestCase("api v1 notebooks.backup")]
     [TestCase("api v1 notebooks.restore")]
+    [TestCase("api v1 notebooks.migrate")]
     [TestCase("api v1 pages.get")]
     [TestCase("api v1 pages.list")]
     [TestCase("api v1 pages.find")]

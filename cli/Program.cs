@@ -38,7 +38,9 @@ namespace MemoriaNote.Cli
                         .Concat(ApiV1MaintenanceCommandFactory.Create(
                             () => apiComposition.Value.MaintenanceOperations))
                         .Concat(ApiV1ArchiveCommandFactory.Create(
-                            () => apiComposition.Value.ArchiveOperations)));
+                            () => apiComposition.Value.ArchiveOperations))
+                        .Concat(ApiV1MigrationCommandFactory.Create(
+                            () => apiComposition.Value.MigrationOperations)));
                 var parseResult = tree.RootCommand.Parse(
                     args,
                     tree.ParserConfiguration);

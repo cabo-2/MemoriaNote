@@ -131,6 +131,26 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Validation,
         "The archive failed validation.");
 
+    internal static readonly ApiV1ErrorDefinition MigrationInvalidSource = new(
+        "migration.invalid_source",
+        ApiV1ExitStatus.Validation,
+        "The migration source is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition MigrationInvalidResolution = new(
+        "migration.invalid_resolution",
+        ApiV1ExitStatus.Validation,
+        "The migration resolution document is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition MigrationUnsupportedSource = new(
+        "migration.unsupported_source",
+        ApiV1ExitStatus.Validation,
+        "The migration source format is not supported.");
+
+    internal static readonly ApiV1ErrorDefinition MigrationCurrentSource = new(
+        "migration.current_source",
+        ApiV1ExitStatus.Validation,
+        "The migration source is already in the current notebook format.");
+
     internal static readonly ApiV1ErrorDefinition MetadataInvalidChange = new(
         "metadata.invalid_change",
         ApiV1ExitStatus.Validation,
@@ -231,6 +251,11 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Conflict,
         "The destination already exists or conflicts with an input.");
 
+    internal static readonly ApiV1ErrorDefinition MigrationSourceBusy = new(
+        "migration.source_busy",
+        ApiV1ExitStatus.Conflict,
+        "The migration source is busy.");
+
     internal static readonly ApiV1ErrorDefinition PageAmbiguousIdPrefix = new(
         "page.ambiguous_id_prefix",
         ApiV1ExitStatus.Conflict,
@@ -256,6 +281,11 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Storage,
         "Archive integrity verification failed.");
 
+    internal static readonly ApiV1ErrorDefinition MigrationIntegrityFailure = new(
+        "migration.integrity_failure",
+        ApiV1ExitStatus.Storage,
+        "The migrated notebook failed integrity verification.");
+
     private static readonly IReadOnlyDictionary<string, ApiV1ErrorDefinition>
         DefinitionsValue = CreateDefinitions(
         [
@@ -280,6 +310,10 @@ internal static class ApiV1ErrorRegistry
             NotebookRepairRefused,
             ArchiveSourceInvalid,
             ArchiveValidationFailed,
+            MigrationInvalidSource,
+            MigrationInvalidResolution,
+            MigrationUnsupportedSource,
+            MigrationCurrentSource,
             MetadataInvalidChange,
             PageInvalidId,
             PageInvalidName,
@@ -300,11 +334,13 @@ internal static class ApiV1ErrorRegistry
             NotebookReadOnly,
             NotebookBusy,
             DestinationConflict,
+            MigrationSourceBusy,
             PageAmbiguousIdPrefix,
             PageNameConflict,
             PageRevisionConflict,
             PageTagMismatch,
-            ArchiveIntegrityFailure
+            ArchiveIntegrityFailure,
+            MigrationIntegrityFailure
         ]);
 
     internal static IReadOnlyDictionary<string, ApiV1ErrorDefinition> Definitions =>

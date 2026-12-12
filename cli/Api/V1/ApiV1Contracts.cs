@@ -53,6 +53,11 @@ internal enum ApiV1Outcome
 [JsonDerivedType(typeof(ApiV1ArchiveSourceInvalidDetails))]
 [JsonDerivedType(typeof(ApiV1ArchiveValidationDetails))]
 [JsonDerivedType(typeof(ApiV1PathRoleDetails))]
+[JsonDerivedType(typeof(ApiV1MigrationSourceDetails))]
+[JsonDerivedType(typeof(ApiV1MigrationResolutionDetails))]
+[JsonDerivedType(typeof(ApiV1MigrationCurrentSourceDetails))]
+[JsonDerivedType(typeof(ApiV1MigrationDestinationDetails))]
+[JsonDerivedType(typeof(ApiV1PartialOperationDetails))]
 internal abstract class ApiV1Details;
 
 internal sealed class ApiV1EmptyDetails : ApiV1Details;

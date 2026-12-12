@@ -9,6 +9,7 @@ using MemoriaNote.Persistence;
 using MemoriaNote.Persistence.SchemaV2;
 using MemoriaNote.NotebookMaintenance;
 using MemoriaNote.Archive;
+using MemoriaNote.NotebookMigration;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MemoriaNote.Cli.Api.V1;
@@ -23,13 +24,15 @@ internal sealed class ApiV1Composition : IDisposable
         ApiV1WorkspaceNotebookOperations workspaceNotebookOperations,
         ApiV1PageTagOperations pageTagOperations,
         ApiV1MaintenanceOperations maintenanceOperations,
-        ApiV1ArchiveOperations archiveOperations)
+        ApiV1ArchiveOperations archiveOperations,
+        ApiV1MigrationOperations migrationOperations)
     {
         _temporaryFileStore = temporaryFileStore;
         WorkspaceNotebookOperations = workspaceNotebookOperations;
         PageTagOperations = pageTagOperations;
         MaintenanceOperations = maintenanceOperations;
         ArchiveOperations = archiveOperations;
+        MigrationOperations = migrationOperations;
     }
 
     internal ApiV1WorkspaceNotebookOperations WorkspaceNotebookOperations { get; }
@@ -39,6 +42,8 @@ internal sealed class ApiV1Composition : IDisposable
     internal ApiV1MaintenanceOperations MaintenanceOperations { get; }
 
     internal ApiV1ArchiveOperations ArchiveOperations { get; }
+
+    internal ApiV1MigrationOperations MigrationOperations { get; }
 
     internal static ApiV1Composition CreateDefault()
     {
@@ -89,7 +94,10 @@ internal sealed class ApiV1Composition : IDisposable
                     new ArchiveV1Creator(
                         ApplicationPaths.ApplicationName,
                         CliProductVersion.InformationalVersion)),
-                new ArchiveV1ContentModel2RestoreService(temporaryFileStore)));
+                new ArchiveV1ContentModel2RestoreService(temporaryFileStore)),
+            new ApiV1MigrationOperations(
+                executor,
+                new NotebookMigrationService()));
     }
 
     public void Dispose() => _temporaryFileStore.Dispose();
