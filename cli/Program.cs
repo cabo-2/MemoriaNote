@@ -34,7 +34,15 @@ namespace MemoriaNote.Cli
                     ApiV1WorkspaceNotebookCommandFactory.Create(
                             () => apiComposition.Value.WorkspaceNotebookOperations)
                         .Concat(ApiV1PageTagCommandFactory.Create(
-                            () => apiComposition.Value.PageTagOperations)));
+                            () => apiComposition.Value.PageTagOperations))
+                        .Concat(ApiV1MaintenanceCommandFactory.Create(
+                            () => apiComposition.Value.MaintenanceOperations))
+                        .Concat(ApiV1ArchiveCommandFactory.Create(
+                            () => apiComposition.Value.ArchiveOperations))
+                        .Concat(ApiV1MigrationCommandFactory.Create(
+                            () => apiComposition.Value.MigrationOperations))
+                        .Concat(ApiV1TransferCommandFactory.Create(
+                            () => apiComposition.Value.TransferOperations)));
                 var parseResult = tree.RootCommand.Parse(
                     args,
                     tree.ParserConfiguration);

@@ -111,6 +111,61 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Validation,
         "The notebook format is not supported.");
 
+    internal static readonly ApiV1ErrorDefinition NotebookCheckIssues = new(
+        "notebook.check_issues",
+        ApiV1ExitStatus.Validation,
+        "Notebook check found one or more issues.");
+
+    internal static readonly ApiV1ErrorDefinition NotebookRepairRefused = new(
+        "notebook.repair_refused",
+        ApiV1ExitStatus.Validation,
+        "Notebook repair was refused.");
+
+    internal static readonly ApiV1ErrorDefinition ArchiveSourceInvalid = new(
+        "archive.source_invalid",
+        ApiV1ExitStatus.Validation,
+        "The archive source notebook is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition ArchiveValidationFailed = new(
+        "archive.validation_failed",
+        ApiV1ExitStatus.Validation,
+        "The archive failed validation.");
+
+    internal static readonly ApiV1ErrorDefinition MigrationInvalidSource = new(
+        "migration.invalid_source",
+        ApiV1ExitStatus.Validation,
+        "The migration source is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition MigrationInvalidResolution = new(
+        "migration.invalid_resolution",
+        ApiV1ExitStatus.Validation,
+        "The migration resolution document is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition MigrationUnsupportedSource = new(
+        "migration.unsupported_source",
+        ApiV1ExitStatus.Validation,
+        "The migration source format is not supported.");
+
+    internal static readonly ApiV1ErrorDefinition MigrationCurrentSource = new(
+        "migration.current_source",
+        ApiV1ExitStatus.Validation,
+        "The migration source is already in the current notebook format.");
+
+    internal static readonly ApiV1ErrorDefinition ImportInvalidExtension = new(
+        "import.invalid_extension",
+        ApiV1ExitStatus.Validation,
+        "An import extension is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition ImportInvalidEncoding = new(
+        "import.invalid_encoding",
+        ApiV1ExitStatus.Validation,
+        "An import source is not valid UTF-8.");
+
+    internal static readonly ApiV1ErrorDefinition ImportInvalidPageName = new(
+        "import.invalid_page_name",
+        ApiV1ExitStatus.Validation,
+        "An import file name maps to an invalid page name.");
+
     internal static readonly ApiV1ErrorDefinition MetadataInvalidChange = new(
         "metadata.invalid_change",
         ApiV1ExitStatus.Validation,
@@ -171,6 +226,11 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.NotFound,
         "The workspace directory was not found.");
 
+    internal static readonly ApiV1ErrorDefinition SourceNotFound = new(
+        "source.not_found",
+        ApiV1ExitStatus.NotFound,
+        "The operation source was not found.");
+
     internal static readonly ApiV1ErrorDefinition NotebookNotFound = new(
         "notebook.not_found",
         ApiV1ExitStatus.NotFound,
@@ -201,6 +261,36 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Conflict,
         "The notebook is busy or changed concurrently.");
 
+    internal static readonly ApiV1ErrorDefinition DestinationConflict = new(
+        "destination.conflict",
+        ApiV1ExitStatus.Conflict,
+        "The destination already exists or conflicts with an input.");
+
+    internal static readonly ApiV1ErrorDefinition MigrationSourceBusy = new(
+        "migration.source_busy",
+        ApiV1ExitStatus.Conflict,
+        "The migration source is busy.");
+
+    internal static readonly ApiV1ErrorDefinition ImportDuplicateInputName = new(
+        "import.duplicate_input_name",
+        ApiV1ExitStatus.Conflict,
+        "Multiple import files map to the same page name.");
+
+    internal static readonly ApiV1ErrorDefinition ImportExistingPageConflict = new(
+        "import.existing_page_conflict",
+        ApiV1ExitStatus.Conflict,
+        "An imported page name already exists.");
+
+    internal static readonly ApiV1ErrorDefinition ImportAmbiguousPageConflict = new(
+        "import.ambiguous_page_conflict",
+        ApiV1ExitStatus.Conflict,
+        "An imported page name matches more than one existing page.");
+
+    internal static readonly ApiV1ErrorDefinition ExportNameConflict = new(
+        "export.name_conflict",
+        ApiV1ExitStatus.Conflict,
+        "Page names cannot be exported to unique safe paths.");
+
     internal static readonly ApiV1ErrorDefinition PageAmbiguousIdPrefix = new(
         "page.ambiguous_id_prefix",
         ApiV1ExitStatus.Conflict,
@@ -220,6 +310,16 @@ internal static class ApiV1ErrorRegistry
         "page.tag_mismatch",
         ApiV1ExitStatus.Conflict,
         "The page does not satisfy the requested tag conditions.");
+
+    internal static readonly ApiV1ErrorDefinition ArchiveIntegrityFailure = new(
+        "archive.integrity_failure",
+        ApiV1ExitStatus.Storage,
+        "Archive integrity verification failed.");
+
+    internal static readonly ApiV1ErrorDefinition MigrationIntegrityFailure = new(
+        "migration.integrity_failure",
+        ApiV1ExitStatus.Storage,
+        "The migrated notebook failed integrity verification.");
 
     private static readonly IReadOnlyDictionary<string, ApiV1ErrorDefinition>
         DefinitionsValue = CreateDefinitions(
@@ -241,6 +341,17 @@ internal static class ApiV1ErrorRegistry
             NotebookInvalid,
             NotebookLegacyFormat,
             NotebookUnsupportedFormat,
+            NotebookCheckIssues,
+            NotebookRepairRefused,
+            ArchiveSourceInvalid,
+            ArchiveValidationFailed,
+            MigrationInvalidSource,
+            MigrationInvalidResolution,
+            MigrationUnsupportedSource,
+            MigrationCurrentSource,
+            ImportInvalidExtension,
+            ImportInvalidEncoding,
+            ImportInvalidPageName,
             MetadataInvalidChange,
             PageInvalidId,
             PageInvalidName,
@@ -253,16 +364,25 @@ internal static class ApiV1ErrorRegistry
             TagInvalidPattern,
             TagFilterConflict,
             WorkspaceNotFound,
+            SourceNotFound,
             NotebookNotFound,
             PageNotFound,
             WorkspaceSelectionMissing,
             NotebookDestinationConflict,
             NotebookReadOnly,
             NotebookBusy,
+            DestinationConflict,
+            MigrationSourceBusy,
+            ImportDuplicateInputName,
+            ImportExistingPageConflict,
+            ImportAmbiguousPageConflict,
+            ExportNameConflict,
             PageAmbiguousIdPrefix,
             PageNameConflict,
             PageRevisionConflict,
-            PageTagMismatch
+            PageTagMismatch,
+            ArchiveIntegrityFailure,
+            MigrationIntegrityFailure
         ]);
 
     internal static IReadOnlyDictionary<string, ApiV1ErrorDefinition> Definitions =>

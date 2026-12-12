@@ -33,4 +33,16 @@ internal static class ApiV1ResponseFactory
             data,
             error: new ApiV1Error(definition, details));
     }
+
+    internal static ApiV1Response<TData> Partial<TData>(
+        string operation,
+        TData data,
+        ApiV1Details details)
+        where TData : class =>
+        new(
+            operation,
+            ApiV1Outcome.Partial,
+            ApiV1ExitStatus.Partial,
+            data ?? throw new ArgumentNullException(nameof(data)),
+            error: new ApiV1Error(ApiV1ErrorRegistry.OperationPartial, details));
 }
