@@ -10,6 +10,7 @@ using MemoriaNote.Persistence.SchemaV2;
 using MemoriaNote.NotebookMaintenance;
 using MemoriaNote.Archive;
 using MemoriaNote.NotebookMigration;
+using MemoriaNote.Transfer;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MemoriaNote.Cli.Api.V1;
@@ -25,7 +26,8 @@ internal sealed class ApiV1Composition : IDisposable
         ApiV1PageTagOperations pageTagOperations,
         ApiV1MaintenanceOperations maintenanceOperations,
         ApiV1ArchiveOperations archiveOperations,
-        ApiV1MigrationOperations migrationOperations)
+        ApiV1MigrationOperations migrationOperations,
+        ApiV1TransferOperations transferOperations)
     {
         _temporaryFileStore = temporaryFileStore;
         WorkspaceNotebookOperations = workspaceNotebookOperations;
@@ -33,6 +35,7 @@ internal sealed class ApiV1Composition : IDisposable
         MaintenanceOperations = maintenanceOperations;
         ArchiveOperations = archiveOperations;
         MigrationOperations = migrationOperations;
+        TransferOperations = transferOperations;
     }
 
     internal ApiV1WorkspaceNotebookOperations WorkspaceNotebookOperations { get; }
@@ -44,6 +47,8 @@ internal sealed class ApiV1Composition : IDisposable
     internal ApiV1ArchiveOperations ArchiveOperations { get; }
 
     internal ApiV1MigrationOperations MigrationOperations { get; }
+
+    internal ApiV1TransferOperations TransferOperations { get; }
 
     internal static ApiV1Composition CreateDefault()
     {
@@ -61,6 +66,7 @@ internal sealed class ApiV1Composition : IDisposable
             new WorkspaceTargetResolver(),
             configurationStore,
             new NotebookApplicationOpener());
+        var transferRepository = new SchemaV2NotebookTransferRepository(SystemClock.Instance);
         return new ApiV1Composition(
             temporaryFileStore,
             new ApiV1WorkspaceNotebookOperations(
@@ -97,7 +103,12 @@ internal sealed class ApiV1Composition : IDisposable
                 new ArchiveV1ContentModel2RestoreService(temporaryFileStore)),
             new ApiV1MigrationOperations(
                 executor,
-                new NotebookMigrationService()));
+                new NotebookMigrationService()),
+            new ApiV1TransferOperations(
+                executor,
+                notebookResolver,
+                new TextPageImporter(transferRepository),
+                new TextPageExporter(transferRepository)));
     }
 
     public void Dispose() => _temporaryFileStore.Dispose();

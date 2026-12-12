@@ -58,6 +58,10 @@ internal enum ApiV1Outcome
 [JsonDerivedType(typeof(ApiV1MigrationCurrentSourceDetails))]
 [JsonDerivedType(typeof(ApiV1MigrationDestinationDetails))]
 [JsonDerivedType(typeof(ApiV1PartialOperationDetails))]
+[JsonDerivedType(typeof(ApiV1ExtensionIndexDetails))]
+[JsonDerivedType(typeof(ApiV1ImportSourceDetails))]
+[JsonDerivedType(typeof(ApiV1ImportTargetDetails))]
+[JsonDerivedType(typeof(ApiV1ExportDestinationDetails))]
 internal abstract class ApiV1Details;
 
 internal sealed class ApiV1EmptyDetails : ApiV1Details;

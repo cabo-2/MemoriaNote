@@ -151,6 +151,21 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Validation,
         "The migration source is already in the current notebook format.");
 
+    internal static readonly ApiV1ErrorDefinition ImportInvalidExtension = new(
+        "import.invalid_extension",
+        ApiV1ExitStatus.Validation,
+        "An import extension is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition ImportInvalidEncoding = new(
+        "import.invalid_encoding",
+        ApiV1ExitStatus.Validation,
+        "An import source is not valid UTF-8.");
+
+    internal static readonly ApiV1ErrorDefinition ImportInvalidPageName = new(
+        "import.invalid_page_name",
+        ApiV1ExitStatus.Validation,
+        "An import file name maps to an invalid page name.");
+
     internal static readonly ApiV1ErrorDefinition MetadataInvalidChange = new(
         "metadata.invalid_change",
         ApiV1ExitStatus.Validation,
@@ -256,6 +271,26 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Conflict,
         "The migration source is busy.");
 
+    internal static readonly ApiV1ErrorDefinition ImportDuplicateInputName = new(
+        "import.duplicate_input_name",
+        ApiV1ExitStatus.Conflict,
+        "Multiple import files map to the same page name.");
+
+    internal static readonly ApiV1ErrorDefinition ImportExistingPageConflict = new(
+        "import.existing_page_conflict",
+        ApiV1ExitStatus.Conflict,
+        "An imported page name already exists.");
+
+    internal static readonly ApiV1ErrorDefinition ImportAmbiguousPageConflict = new(
+        "import.ambiguous_page_conflict",
+        ApiV1ExitStatus.Conflict,
+        "An imported page name matches more than one existing page.");
+
+    internal static readonly ApiV1ErrorDefinition ExportNameConflict = new(
+        "export.name_conflict",
+        ApiV1ExitStatus.Conflict,
+        "Page names cannot be exported to unique safe paths.");
+
     internal static readonly ApiV1ErrorDefinition PageAmbiguousIdPrefix = new(
         "page.ambiguous_id_prefix",
         ApiV1ExitStatus.Conflict,
@@ -314,6 +349,9 @@ internal static class ApiV1ErrorRegistry
             MigrationInvalidResolution,
             MigrationUnsupportedSource,
             MigrationCurrentSource,
+            ImportInvalidExtension,
+            ImportInvalidEncoding,
+            ImportInvalidPageName,
             MetadataInvalidChange,
             PageInvalidId,
             PageInvalidName,
@@ -335,6 +373,10 @@ internal static class ApiV1ErrorRegistry
             NotebookBusy,
             DestinationConflict,
             MigrationSourceBusy,
+            ImportDuplicateInputName,
+            ImportExistingPageConflict,
+            ImportAmbiguousPageConflict,
+            ExportNameConflict,
             PageAmbiguousIdPrefix,
             PageNameConflict,
             PageRevisionConflict,

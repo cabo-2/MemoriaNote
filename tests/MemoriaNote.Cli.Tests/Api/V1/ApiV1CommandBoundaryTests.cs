@@ -154,6 +154,54 @@ public sealed class ApiV1CommandBoundaryTests
         }
     }
 
+    /// <summary>Verifies transfer operations use full-literal leaves.</summary>
+    [Test]
+    public void TransferFactory_RegistersTransferOperations()
+    {
+        var registrations = ApiV1TransferCommandFactory.Create(
+            () => throw new InvalidOperationException("Operations must remain lazy."));
+        var tree = CreateTree([.. registrations]);
+        var api = tree.RootCommand.Subcommands.Single(command => command.Name == "api");
+        var v1 = api.Subcommands.Single(command => command.Name == "v1");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tree.ApiV1Operations.Count, Is.EqualTo(2));
+            Assert.That(
+                v1.Subcommands.Select(command => command.Name),
+                Is.EqualTo(new[] { "notebooks.import", "notebooks.export" }));
+            Assert.That(v1.Subcommands.Any(command => command.Name == "notebooks"),
+                Is.False);
+        }
+    }
+
+    /// <summary>Verifies all production factories now cover the complete v1 catalog.</summary>
+    [Test]
+    public void ProductionFactories_RegisterAllTwentySixOperations()
+    {
+        var registrations = ApiV1WorkspaceNotebookCommandFactory.Create(
+                () => throw new InvalidOperationException())
+            .Concat(ApiV1PageTagCommandFactory.Create(
+                () => throw new InvalidOperationException()))
+            .Concat(ApiV1MaintenanceCommandFactory.Create(
+                () => throw new InvalidOperationException()))
+            .Concat(ApiV1ArchiveCommandFactory.Create(
+                () => throw new InvalidOperationException()))
+            .Concat(ApiV1MigrationCommandFactory.Create(
+                () => throw new InvalidOperationException()))
+            .Concat(ApiV1TransferCommandFactory.Create(
+                () => throw new InvalidOperationException()))
+            .ToArray();
+        var tree = CreateTree(registrations);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tree.ApiV1Operations.Count, Is.EqualTo(26));
+            Assert.That(tree.ApiV1Operations.Operations,
+                Is.EquivalentTo(ApiV1OperationCatalog.Coverage));
+        }
+    }
+
     /// <summary>Verifies one full literal leaf is registered without resource groups.</summary>
     [Test]
     public void RegisteredLeaf_UsesTheExactDottedOperationToken()
@@ -283,6 +331,8 @@ public sealed class ApiV1CommandBoundaryTests
     [TestCase("api v1 notebooks.backup")]
     [TestCase("api v1 notebooks.restore")]
     [TestCase("api v1 notebooks.migrate")]
+    [TestCase("api v1 notebooks.import")]
+    [TestCase("api v1 notebooks.export")]
     [TestCase("api v1 pages.get")]
     [TestCase("api v1 pages.list")]
     [TestCase("api v1 pages.find")]
