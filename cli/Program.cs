@@ -36,7 +36,9 @@ namespace MemoriaNote.Cli
                         .Concat(ApiV1PageTagCommandFactory.Create(
                             () => apiComposition.Value.PageTagOperations))
                         .Concat(ApiV1MaintenanceCommandFactory.Create(
-                            () => apiComposition.Value.MaintenanceOperations)));
+                            () => apiComposition.Value.MaintenanceOperations))
+                        .Concat(ApiV1ArchiveCommandFactory.Create(
+                            () => apiComposition.Value.ArchiveOperations)));
                 var parseResult = tree.RootCommand.Parse(
                     args,
                     tree.ParserConfiguration);

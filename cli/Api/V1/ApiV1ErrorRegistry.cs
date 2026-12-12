@@ -121,6 +121,16 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Validation,
         "Notebook repair was refused.");
 
+    internal static readonly ApiV1ErrorDefinition ArchiveSourceInvalid = new(
+        "archive.source_invalid",
+        ApiV1ExitStatus.Validation,
+        "The archive source notebook is invalid.");
+
+    internal static readonly ApiV1ErrorDefinition ArchiveValidationFailed = new(
+        "archive.validation_failed",
+        ApiV1ExitStatus.Validation,
+        "The archive failed validation.");
+
     internal static readonly ApiV1ErrorDefinition MetadataInvalidChange = new(
         "metadata.invalid_change",
         ApiV1ExitStatus.Validation,
@@ -216,6 +226,11 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Conflict,
         "The notebook is busy or changed concurrently.");
 
+    internal static readonly ApiV1ErrorDefinition DestinationConflict = new(
+        "destination.conflict",
+        ApiV1ExitStatus.Conflict,
+        "The destination already exists or conflicts with an input.");
+
     internal static readonly ApiV1ErrorDefinition PageAmbiguousIdPrefix = new(
         "page.ambiguous_id_prefix",
         ApiV1ExitStatus.Conflict,
@@ -235,6 +250,11 @@ internal static class ApiV1ErrorRegistry
         "page.tag_mismatch",
         ApiV1ExitStatus.Conflict,
         "The page does not satisfy the requested tag conditions.");
+
+    internal static readonly ApiV1ErrorDefinition ArchiveIntegrityFailure = new(
+        "archive.integrity_failure",
+        ApiV1ExitStatus.Storage,
+        "Archive integrity verification failed.");
 
     private static readonly IReadOnlyDictionary<string, ApiV1ErrorDefinition>
         DefinitionsValue = CreateDefinitions(
@@ -258,6 +278,8 @@ internal static class ApiV1ErrorRegistry
             NotebookUnsupportedFormat,
             NotebookCheckIssues,
             NotebookRepairRefused,
+            ArchiveSourceInvalid,
+            ArchiveValidationFailed,
             MetadataInvalidChange,
             PageInvalidId,
             PageInvalidName,
@@ -277,10 +299,12 @@ internal static class ApiV1ErrorRegistry
             NotebookDestinationConflict,
             NotebookReadOnly,
             NotebookBusy,
+            DestinationConflict,
             PageAmbiguousIdPrefix,
             PageNameConflict,
             PageRevisionConflict,
-            PageTagMismatch
+            PageTagMismatch,
+            ArchiveIntegrityFailure
         ]);
 
     internal static IReadOnlyDictionary<string, ApiV1ErrorDefinition> Definitions =>

@@ -8,6 +8,7 @@ using MemoriaNote.Cli.Operations;
 using MemoriaNote.Persistence;
 using MemoriaNote.Persistence.SchemaV2;
 using MemoriaNote.NotebookMaintenance;
+using MemoriaNote.Archive;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MemoriaNote.Cli.Api.V1;
@@ -21,12 +22,14 @@ internal sealed class ApiV1Composition : IDisposable
         ITemporaryFileStore temporaryFileStore,
         ApiV1WorkspaceNotebookOperations workspaceNotebookOperations,
         ApiV1PageTagOperations pageTagOperations,
-        ApiV1MaintenanceOperations maintenanceOperations)
+        ApiV1MaintenanceOperations maintenanceOperations,
+        ApiV1ArchiveOperations archiveOperations)
     {
         _temporaryFileStore = temporaryFileStore;
         WorkspaceNotebookOperations = workspaceNotebookOperations;
         PageTagOperations = pageTagOperations;
         MaintenanceOperations = maintenanceOperations;
+        ArchiveOperations = archiveOperations;
     }
 
     internal ApiV1WorkspaceNotebookOperations WorkspaceNotebookOperations { get; }
@@ -34,6 +37,8 @@ internal sealed class ApiV1Composition : IDisposable
     internal ApiV1PageTagOperations PageTagOperations { get; }
 
     internal ApiV1MaintenanceOperations MaintenanceOperations { get; }
+
+    internal ApiV1ArchiveOperations ArchiveOperations { get; }
 
     internal static ApiV1Composition CreateDefault()
     {
@@ -73,7 +78,18 @@ internal sealed class ApiV1Composition : IDisposable
             new ApiV1MaintenanceOperations(
                 executor,
                 new NotebookCheckService(),
-                new NotebookRepairService()));
+                new NotebookRepairService()),
+            new ApiV1ArchiveOperations(
+                executor,
+                new WorkspaceTargetResolver(),
+                notebookResolver,
+                new ArchiveV1ContentModel2BackupService(
+                    temporaryFileStore,
+                    SystemClock.Instance,
+                    new ArchiveV1Creator(
+                        ApplicationPaths.ApplicationName,
+                        CliProductVersion.InformationalVersion)),
+                new ArchiveV1ContentModel2RestoreService(temporaryFileStore)));
     }
 
     public void Dispose() => _temporaryFileStore.Dispose();

@@ -50,6 +50,9 @@ internal enum ApiV1Outcome
 [JsonDerivedType(typeof(ApiV1PageRevisionDetails))]
 [JsonDerivedType(typeof(ApiV1PageRevisionConflictDetails))]
 [JsonDerivedType(typeof(ApiV1IssueCountDetails))]
+[JsonDerivedType(typeof(ApiV1ArchiveSourceInvalidDetails))]
+[JsonDerivedType(typeof(ApiV1ArchiveValidationDetails))]
+[JsonDerivedType(typeof(ApiV1PathRoleDetails))]
 internal abstract class ApiV1Details;
 
 internal sealed class ApiV1EmptyDetails : ApiV1Details;

@@ -120,7 +120,7 @@ public sealed class ApiV1ProcessTests
 
     /// <summary>Verifies unimplemented and malformed leaves cannot claim JSON framing.</summary>
     [TestCase("api v2 workspace.status")]
-    [TestCase("api v1 notebooks.backup")]
+    [TestCase("api v1 notebooks.migrate")]
     [TestCase("api v1 workspace status")]
     public async Task UnknownBoundary_WritesNoJsonBytesAndReturnsValidation(
         string arguments)
