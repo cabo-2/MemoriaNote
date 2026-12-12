@@ -7,6 +7,7 @@ using MemoriaNote.Cli.Commands;
 using MemoriaNote.Cli.Operations;
 using MemoriaNote.Persistence;
 using MemoriaNote.Persistence.SchemaV2;
+using MemoriaNote.NotebookMaintenance;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MemoriaNote.Cli.Api.V1;
@@ -19,16 +20,20 @@ internal sealed class ApiV1Composition : IDisposable
     private ApiV1Composition(
         ITemporaryFileStore temporaryFileStore,
         ApiV1WorkspaceNotebookOperations workspaceNotebookOperations,
-        ApiV1PageTagOperations pageTagOperations)
+        ApiV1PageTagOperations pageTagOperations,
+        ApiV1MaintenanceOperations maintenanceOperations)
     {
         _temporaryFileStore = temporaryFileStore;
         WorkspaceNotebookOperations = workspaceNotebookOperations;
         PageTagOperations = pageTagOperations;
+        MaintenanceOperations = maintenanceOperations;
     }
 
     internal ApiV1WorkspaceNotebookOperations WorkspaceNotebookOperations { get; }
 
     internal ApiV1PageTagOperations PageTagOperations { get; }
+
+    internal ApiV1MaintenanceOperations MaintenanceOperations { get; }
 
     internal static ApiV1Composition CreateDefault()
     {
@@ -64,7 +69,11 @@ internal sealed class ApiV1Composition : IDisposable
                 notebookResolver,
                 new ApiV1BodyInputReader(new ConsoleBinaryStandardInput(
                     Console.OpenStandardInput(),
-                    !Console.IsInputRedirected))));
+                    !Console.IsInputRedirected))),
+            new ApiV1MaintenanceOperations(
+                executor,
+                new NotebookCheckService(),
+                new NotebookRepairService()));
     }
 
     public void Dispose() => _temporaryFileStore.Dispose();

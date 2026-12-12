@@ -32,6 +32,12 @@ namespace MemoriaNote.Cli.Api.V1;
     typeof(ApiV1Response<ApiV1NotebookMetadataUpdateData>),
     TypeInfoPropertyName = "NotebookMetadataUpdateResponse")]
 [JsonSerializable(
+    typeof(ApiV1Response<ApiV1NotebookCheckData>),
+    TypeInfoPropertyName = "NotebookCheckResponse")]
+[JsonSerializable(
+    typeof(ApiV1Response<ApiV1NotebookRepairData>),
+    TypeInfoPropertyName = "NotebookRepairResponse")]
+[JsonSerializable(
     typeof(ApiV1Response<ApiV1PageData>),
     TypeInfoPropertyName = "PageResponse")]
 [JsonSerializable(

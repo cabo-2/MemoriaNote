@@ -111,6 +111,16 @@ internal static class ApiV1ErrorRegistry
         ApiV1ExitStatus.Validation,
         "The notebook format is not supported.");
 
+    internal static readonly ApiV1ErrorDefinition NotebookCheckIssues = new(
+        "notebook.check_issues",
+        ApiV1ExitStatus.Validation,
+        "Notebook check found one or more issues.");
+
+    internal static readonly ApiV1ErrorDefinition NotebookRepairRefused = new(
+        "notebook.repair_refused",
+        ApiV1ExitStatus.Validation,
+        "Notebook repair was refused.");
+
     internal static readonly ApiV1ErrorDefinition MetadataInvalidChange = new(
         "metadata.invalid_change",
         ApiV1ExitStatus.Validation,
@@ -170,6 +180,11 @@ internal static class ApiV1ErrorRegistry
         "workspace.not_found",
         ApiV1ExitStatus.NotFound,
         "The workspace directory was not found.");
+
+    internal static readonly ApiV1ErrorDefinition SourceNotFound = new(
+        "source.not_found",
+        ApiV1ExitStatus.NotFound,
+        "The operation source was not found.");
 
     internal static readonly ApiV1ErrorDefinition NotebookNotFound = new(
         "notebook.not_found",
@@ -241,6 +256,8 @@ internal static class ApiV1ErrorRegistry
             NotebookInvalid,
             NotebookLegacyFormat,
             NotebookUnsupportedFormat,
+            NotebookCheckIssues,
+            NotebookRepairRefused,
             MetadataInvalidChange,
             PageInvalidId,
             PageInvalidName,
@@ -253,6 +270,7 @@ internal static class ApiV1ErrorRegistry
             TagInvalidPattern,
             TagFilterConflict,
             WorkspaceNotFound,
+            SourceNotFound,
             NotebookNotFound,
             PageNotFound,
             WorkspaceSelectionMissing,
