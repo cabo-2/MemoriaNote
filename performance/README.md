@@ -37,6 +37,8 @@ the profile matching the host:
 | `v0.5.0` | Windows x64 | `performance/artifacts/v0.5.0-win-x64.json` |
 | `v0.6.0` | Linux x64 | `performance/artifacts/v0.6.0-linux-x64.json` |
 | `v0.6.0` | Windows x64 | `performance/artifacts/v0.6.0-win-x64.json` |
+| `v0.7.0` | Linux x64 | `performance/artifacts/v0.7.0-linux-x64.json` |
+| `v0.7.0` | Windows x64 | `performance/artifacts/v0.7.0-win-x64.json` |
 
 ## Generate release artifact profiles
 
@@ -44,18 +46,18 @@ After a release is published and its final assets are available, generate both h
 the repository root:
 
 ```console
-bash performance/scripts/generate-release-artifact-profiles.sh v0.6.0 phase-14 native-aot
+bash performance/scripts/generate-release-artifact-profiles.sh v0.7.0 phase-16 native-aot
 ```
 
 The script rejects drafts and prereleases, validates the remote tag commit and tagged product
 version, downloads the two archives and `SHA256SUMS`, and verifies both archive checksums. Downloads
-are stored under `performance/.cache/artifacts/v0.6.0/download/`; the generated profiles are stored
+are stored under `performance/.cache/artifacts/v0.7.0/download/`; the generated profiles are stored
 under `performance/artifacts/`.
 
 The second argument is the explicit scenario support level recorded in both generated profiles.
 It must match the `availability` value of scenarios supported by that release.
 The optional third argument records the deployment kind and defaults to `self-contained`; pass
-`native-aot` for Native AOT releases such as `v0.6.0`.
+`native-aot` for Native AOT releases such as `v0.7.0`.
 
 A matching cache or profile is reused without modification. Existing content that differs from the
 published release is an error and is never overwritten. The script supports later stable release
@@ -76,7 +78,7 @@ release archive:
 
 ```console
 python performance/scripts/checkpoint.py prepare \
-  --artifact-profile performance/artifacts/v0.6.0-linux-x64.json
+  --artifact-profile performance/artifacts/v0.7.0-linux-x64.json
 ```
 
 PowerShell accepts the same arguments when the command is entered on one line or written with its
@@ -96,9 +98,9 @@ Run the generic, English, and Japanese manifests as one checkpoint session:
 
 ```console
 python performance/scripts/checkpoint.py run \
-  --artifact-profile performance/artifacts/v0.6.0-linux-x64.json \
-  --roadmap-id XCLI-1470 \
-  --description "v0.6.0 tagged performance checkpoint" \
+  --artifact-profile performance/artifacts/v0.7.0-linux-x64.json \
+  --roadmap-id XCLI-1650 \
+  --description "v0.7.0 API v1 performance checkpoint" \
   --environment-label linux-reference-1
 ```
 
@@ -106,19 +108,49 @@ python performance/scripts/checkpoint.py run \
 `Release`, safely extracts the artifact into a new temporary directory, checks `mn --version`, and
 runs and validates every configured manifest.
 
-For the `phase-14` profile, `run` also materializes one tagged archive v1/CM2 fixture from each
+For the `phase-14` and `phase-16` profiles, `run` also materializes one tagged archive v1/CM2 fixture from each
 already verified 10,000-page prepared dataset. Fixture generation and `notebooks restore` are
 outside measured intervals. The archive is reused by all tagged scenarios for that dataset, while
 its descriptor, archive checksum, dataset identity, scale, and page/tag statistics are verified by
 the runner. Temporary fixture bytes are removed with the session work directory unless
 `--keep-temporary` is specified.
 
+The `phase-16` full run contains 67 scenarios: the startup reference, ready-workspace human/API
+pair, and 32 human/API scenarios for each fixed English and Japanese dataset. API single-document
+and NDJSON output is parsed after timing and checked for its operation, success outcome, logical
+item count, and stream terminal contract.
+
+### Select scenarios for diagnosis
+
+Omitting selectors runs the complete checkpoint and records the session as `full`. The following
+repeatable selectors create a `partial` diagnostic session:
+
+```console
+# Every API v1 scenario.
+python performance/scripts/checkpoint.py run <required-options> \
+  --scenario-group api-v1
+
+# Human, API single, and API stream variants of one logical condition.
+python performance/scripts/checkpoint.py run <required-options> \
+  --condition pages-list-all
+
+# One exact scenario.
+python performance/scripts/checkpoint.py run <required-options> \
+  --scenario pages-list-all-api-stream.dotnet-docs-en.extracted-archive
+```
+
+Repeated values of the same selector are combined with OR. Different selector kinds are combined
+with AND. Available groups currently include `startup-reference`, `human-cli`, `api-v1`,
+`api-single`, and `api-stream`. Future checkpoint families can add groups without changing the
+workflow command contract. A partial report shows `N/A` for a human-relative delta when the
+matching human variant was not selected.
+
 Each artifact profile declares one scenario support level. Scenarios whose `availability` does not
 contain that level are skipped before arrange or measured commands start. The result and report
 retain the explicit skip reason; a supported scenario failure is still an invalid checkpoint.
 
 Raw results and `session.json` are written under a new
-`performance/results/ecli-1180/<session-id>/` directory. Existing sessions are never replaced. Use
+`performance/results/<roadmap-id>/<session-id>/` directory. Existing sessions are never replaced. Use
 `--keep-temporary` only when the isolated workspace is needed for troubleshooting.
 
 ## Generate the report
@@ -133,7 +165,8 @@ python performance/scripts/checkpoint.py report \
 The default report path is
 `performance/reports/<roadmap-id>/<session-id>.md`. The `performance/reports/` directory contains
 local generated output and is not tracked by Git. The English report contains the minimum
-environment, artifact, runner, manifest, dataset, tagged fixture, and scenario summary fields that
+environment, artifact, runner, manifest, dataset, tagged fixture, scenario summary, stdout byte,
+peak working set p50, and human-relative latency delta fields that
 can be derived automatically. It excludes raw samples, command output, host names, user names, and
 machine-specific absolute paths. Result and report output paths must be new unless a different new
 path is selected.

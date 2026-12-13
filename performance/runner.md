@@ -75,6 +75,9 @@ declares the measured artifact input kind.
   removed as outliers.
 - `standardOutputLineCount`, when present in a scenario expectation, validates the logical row count
   for every warm-up and measured process without becoming a reported performance metric.
+- An optional `apiJson` expectation validates strict UTF-8 single-document JSON or NDJSON after the
+  measured interval. It checks the API format/version/operation, success outcome, JSON Pointer item
+  count, gap-free stream sequence, and exactly one final terminal result.
 - Valid results retain all raw samples and nearest-rank p50/p95 summaries.
 - Machine-specific absolute paths, command output, host names, and user names are not stored in the
   result.
@@ -117,6 +120,13 @@ scenarios per dataset: tag catalog, common tag, rare tag, two-tag AND, untagged,
 tag projection. Their arrange step restores the verified archive into `benchmark.mnote` outside
 measurement. Each command runs with three warm-ups and 30 measurements against reused closed state,
 and validates its expected stdout line count.
+
+For `phase-16`, every existing human condition remains available and has an explicit comparison
+identity. `pages.list` and `pages.find` add API single-document and API stream variants;
+`tags.list` adds an API single-document variant. The generic manifest pairs human `status` with API
+`workspace.status`. The complete representative session is 67 scenarios with 2,010 measured
+samples. Comparison identity is stored in each result so reports do not infer pairings from scenario
+ID suffixes.
 
 Use `describe` before `run` and inspect the manifest to confirm the dataset ID and scale,
 `warm-reopen` cache mode, `reuse-state` reset policy, repetitions, and timeout. Representative runs

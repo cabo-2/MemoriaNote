@@ -219,6 +219,12 @@ public sealed class PerformanceRunnerTests
         var manifest = CreateManifest(inputs.ArchivePath);
         manifest.Scenarios[0].DatasetId = "test-dataset";
         manifest.Scenarios[0].ScaleId = "tiny";
+        manifest.Scenarios[0].Comparison = new ScenarioComparisonDefinition
+        {
+            ConditionId = "helper-success",
+            Variant = "human",
+            ExpectedLogicalItemCount = 1
+        };
         manifest.Scenarios[0].Command.Arguments = ["success", "{datasetArchive}"];
         var scenarioPath = System.IO.Path.Combine(temporary.Path, "tagged-scenario.json");
         await ContractJson.WriteAsync(scenarioPath, manifest);

@@ -55,12 +55,57 @@ public sealed class ContractValidationTests
                 manifests.SelectMany(manifest => manifest.Scenarios)
                     .Count(scenario => scenario.ScenarioId.Contains(
                         ".tagged.", StringComparison.Ordinal)),
-                Is.EqualTo(14));
+                Is.EqualTo(40));
             Assert.That(
                 manifests.SelectMany(manifest => manifest.Scenarios)
                     .Where(scenario => scenario.ScenarioId.Contains(
                         ".tagged.", StringComparison.Ordinal)),
                 Has.All.Property("ResetPolicy").EqualTo("reuse-state"));
+            Assert.That(
+                manifests.SelectMany(manifest => manifest.Scenarios)
+                    .Count(scenario => scenario.Groups.Contains("api-single")),
+                Is.EqualTo(25));
+            Assert.That(
+                manifests.SelectMany(manifest => manifest.Scenarios)
+                    .Count(scenario => scenario.Groups.Contains("api-stream")),
+                Is.EqualTo(22));
+        }
+    }
+
+    /// <summary>Verifies the full Phase 16 representative matrix is fixed at 67 scenarios.</summary>
+    [Test]
+    public async Task ScenarioManifest_Phase16RepresentativeMatrix_IsComplete()
+    {
+        var directory = System.IO.Path.Combine(
+            TestPaths.RepositoryRoot,
+            "performance",
+            "scenarios");
+        var names = new[]
+        {
+            "scenario-manifest-v1.extracted-archive.json",
+            "scenario-manifest-v1.dotnet-docs-en-pages-10000.extracted-archive.json",
+            "scenario-manifest-v1.mdn-translated-content-ja-pages-10000.extracted-archive.json"
+        };
+        var manifests = new List<ScenarioManifestDocument>();
+        foreach (var name in names)
+        {
+            manifests.Add(await ContractLoader.ReadScenarioManifestAsync(
+                System.IO.Path.Combine(directory, name)));
+        }
+        var scenarios = manifests.SelectMany(manifest => manifest.Scenarios).ToArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(manifests[0].Scenarios, Has.Count.EqualTo(3));
+            Assert.That(manifests[1].Scenarios, Has.Count.EqualTo(32));
+            Assert.That(manifests[2].Scenarios, Has.Count.EqualTo(32));
+            Assert.That(scenarios, Has.Length.EqualTo(67));
+            Assert.That(
+                scenarios.Where(scenario => scenario.Groups.Contains("api-v1")),
+                Has.All.Property("Expected").Property("ApiJson").Not.Null);
+            Assert.That(
+                scenarios.Where(scenario => scenario.Comparison != null),
+                Has.All.Property("Comparison").Not.Null);
         }
     }
 

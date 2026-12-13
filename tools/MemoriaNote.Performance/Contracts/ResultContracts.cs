@@ -121,6 +121,8 @@ internal sealed class ScenarioResult
 
     public string CacheMode { get; set; } = string.Empty;
 
+    public ScenarioComparisonIdentity? Comparison { get; set; }
+
     public int WarmupCount { get; set; }
 
     public int MeasurementCount { get; set; }
@@ -136,6 +138,15 @@ internal sealed class ScenarioResult
     public PerformanceSummary? Summary { get; set; }
 
     public ValidationOutcome Validation { get; set; } = new();
+}
+
+internal sealed class ScenarioComparisonIdentity
+{
+    public string ConditionId { get; set; } = string.Empty;
+
+    public string Variant { get; set; } = string.Empty;
+
+    public int? ExpectedLogicalItemCount { get; set; }
 }
 
 internal sealed class PerformanceSample

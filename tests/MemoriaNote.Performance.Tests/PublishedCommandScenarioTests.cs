@@ -9,7 +9,7 @@ namespace MemoriaNote.Performance.Tests;
 [TestFixture]
 public sealed class PublishedCommandScenarioTests
 {
-    /// <summary>Verifies schema v2 ls glob and find workflows remain executable in CI.</summary>
+    /// <summary>Verifies bounded human, API single, and API stream workflows in CI.</summary>
     [Test]
     public async Task SyntheticSchemaV2Scenarios_CompleteWithBoundedSamples()
     {
@@ -42,11 +42,12 @@ public sealed class PublishedCommandScenarioTests
                 Rid = OperatingSystem.IsWindows() ? "win-x64" : "linux-x64",
                 DeploymentKind = "self-contained",
                 ArtifactInputKind = "publish-directory",
-                ScenarioSupportLevel = "phase-11",
+                ScenarioSupportLevel = "phase-16",
                 EnvironmentLabel = "ci-bounded-synthetic",
                 OutputPath = outputPath,
                 TemporaryRoot = temporary.Path
             });
+        var reloaded = await ContractLoader.ReadResultAsync(outputPath);
 
         using (Assert.EnterMultipleScope())
         {
@@ -56,14 +57,14 @@ public sealed class PublishedCommandScenarioTests
                     $"{failure.Code}: {failure.Message}"));
             Assert.That(result.Failures, Is.Empty, failureText);
             Assert.That(result.Run.Status, Is.EqualTo("valid"), failureText);
-            Assert.That(result.ScenarioResults, Has.Count.EqualTo(2));
+            Assert.That(result.ScenarioResults, Has.Count.EqualTo(6));
             Assert.That(
                 result.ScenarioResults.Select(scenario => scenario.Status),
                 Is.All.EqualTo("valid"));
             Assert.That(
                 result.ScenarioResults.Select(scenario => scenario.Samples.Count),
                 Is.All.EqualTo(20));
-            Assert.That(ResultValidator.Validate(result), Is.Empty);
+            Assert.That(ResultValidator.Validate(reloaded), Is.Empty);
         }
     }
 

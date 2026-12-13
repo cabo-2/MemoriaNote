@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace MemoriaNote.Performance.Contracts;
 
 internal sealed class ScenarioManifestDocument
@@ -18,6 +20,10 @@ internal sealed class ScenarioDefinition
     public string Description { get; set; } = string.Empty;
 
     public List<string> Availability { get; set; } = [];
+
+    public List<string> Groups { get; set; } = [];
+
+    public ScenarioComparisonDefinition? Comparison { get; set; }
 
     public string ArtifactInputKind { get; set; } = string.Empty;
 
@@ -40,6 +46,15 @@ internal sealed class ScenarioDefinition
     public int TimeoutMilliseconds { get; set; }
 
     public string ResetPolicy { get; set; } = string.Empty;
+}
+
+internal sealed class ScenarioComparisonDefinition
+{
+    public string ConditionId { get; set; } = string.Empty;
+
+    public string Variant { get; set; } = string.Empty;
+
+    public int? ExpectedLogicalItemCount { get; set; }
 }
 
 internal sealed class ArrangeStepDefinition
@@ -74,7 +89,29 @@ internal sealed class ExpectedProcessResult
 
     public int? StandardOutputLineCount { get; set; }
 
+    public ApiJsonExpectation? ApiJson { get; set; }
+
     public List<ExpectedFileSystemEntry> FileSystemEntries { get; set; } = [];
+}
+
+internal sealed class ApiJsonExpectation
+{
+    public string Mode { get; set; } = string.Empty;
+
+    public string Operation { get; set; } = string.Empty;
+
+    public int? ItemCount { get; set; }
+
+    public string? ItemsPointer { get; set; }
+
+    public List<ExpectedJsonValue> ExpectedValues { get; set; } = [];
+}
+
+internal sealed class ExpectedJsonValue
+{
+    public string Pointer { get; set; } = string.Empty;
+
+    public JsonElement Value { get; set; }
 }
 
 internal sealed class ExpectedFileSystemEntry

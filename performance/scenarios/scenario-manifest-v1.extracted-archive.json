@@ -5,18 +5,28 @@
       "scenarioId": "startup-version.extracted-archive",
       "scenarioVersion": "1",
       "description": "Starts the executable from a cleanly extracted distribution archive.",
-      "availability": ["v0.2.0", "phase-11", "phase-12", "phase-14"],
+      "availability": [
+        "v0.2.0",
+        "phase-11",
+        "phase-12",
+        "phase-14",
+        "phase-16"
+      ],
       "artifactInputKind": "extracted-archive",
       "cacheMode": "process-cold",
       "arrange": [],
       "command": {
-        "arguments": ["--version"],
+        "arguments": [
+          "--version"
+        ],
         "workingDirectory": "{working}",
         "environment": {}
       },
       "expected": {
         "exitCode": 0,
-        "standardOutputContains": ["mn "],
+        "standardOutputContains": [
+          "mn "
+        ],
         "standardErrorContains": [],
         "standardOutputEmpty": false,
         "standardErrorEmpty": true
@@ -24,7 +34,201 @@
       "warmupCount": 3,
       "measurementCount": 30,
       "timeoutMilliseconds": 10000,
-      "resetPolicy": "per-trial"
+      "resetPolicy": "per-trial",
+      "groups": [
+        "startup-reference"
+      ]
+    },
+    {
+      "scenarioVersion": "1",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "cacheMode": "fresh-state",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        },
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "use",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 10000,
+      "resetPolicy": "per-trial",
+      "scenarioId": "status-ready-human.extracted-archive",
+      "description": "Recognizes the same ready workspace through the human status command.",
+      "groups": [
+        "human-cli"
+      ],
+      "comparison": {
+        "conditionId": "workspace-ready",
+        "variant": "human"
+      },
+      "command": {
+        "arguments": [
+          "--workspace",
+          "{workspace}",
+          "status"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [
+          "Status:    ready"
+        ],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true
+      }
+    },
+    {
+      "scenarioVersion": "1",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "cacheMode": "fresh-state",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        },
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "use",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 10000,
+      "resetPolicy": "per-trial",
+      "scenarioId": "workspace-ready-api-single.extracted-archive",
+      "description": "Recognizes the same ready workspace through API v1 workspace.status.",
+      "groups": [
+        "api-v1",
+        "api-single"
+      ],
+      "comparison": {
+        "conditionId": "workspace-ready",
+        "variant": "api-single"
+      },
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "workspace.status",
+          "--workspace",
+          "{workspace}"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "single-document",
+          "operation": "workspace.status",
+          "expectedValues": [
+            {
+              "pointer": "/data/status",
+              "value": "ready"
+            }
+          ]
+        }
+      }
     }
   ]
 }

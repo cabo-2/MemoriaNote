@@ -506,6 +506,12 @@ internal sealed class PerformanceRunner
                 issues.Add($"File '{entry.Path}' did not have the expected SHA-256.");
             }
         }
+        if (expected.ApiJson != null)
+        {
+            issues.AddRange(ApiJsonOutputValidator.Validate(
+                execution.StandardOutput,
+                expected.ApiJson));
+        }
         return issues;
     }
 
@@ -556,6 +562,15 @@ internal sealed class PerformanceRunner
             ScenarioId = scenario.ScenarioId,
             ScenarioVersion = scenario.ScenarioVersion,
             CacheMode = scenario.CacheMode,
+            Comparison = scenario.Comparison == null
+                ? null
+                : new ScenarioComparisonIdentity
+                {
+                    ConditionId = scenario.Comparison.ConditionId,
+                    Variant = scenario.Comparison.Variant,
+                    ExpectedLogicalItemCount =
+                        scenario.Comparison.ExpectedLogicalItemCount
+                },
             WarmupCount = scenario.WarmupCount,
             MeasurementCount = scenario.MeasurementCount,
             TimeoutMilliseconds = scenario.TimeoutMilliseconds,

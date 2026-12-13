@@ -36,6 +36,8 @@ class ArtifactProfileTests(unittest.TestCase):
             ("v0.5.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
             ("v0.6.0-linux-x64.json", checkpoint.HostIdentity("linux", "x64")),
             ("v0.6.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
+            ("v0.7.0-linux-x64.json", checkpoint.HostIdentity("linux", "x64")),
+            ("v0.7.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
         )
         for file_name, host in cases:
             with self.subTest(file_name=file_name):
@@ -373,6 +375,71 @@ class PrepareWorkflowTests(unittest.TestCase):
             )
 
 
+class ScenarioSelectionTests(unittest.TestCase):
+    def test_selects_api_stream_group_across_dataset_manifests(self) -> None:
+        selection = checkpoint.resolve_run_selection(
+            Namespace(scenario=[], scenario_group=["api-stream"], condition=[])
+        )
+
+        self.assertFalse(selection.is_full)
+        self.assertEqual(
+            selection.run_specs,
+            ("dotnet-docs-en", "mdn-translated-content-ja"),
+        )
+        self.assertEqual(
+            [len(selection.scenario_ids_by_spec[name]) for name in selection.run_specs],
+            [10, 10],
+        )
+        self.assertEqual(
+            selection.fixture_run_specs,
+            ("dotnet-docs-en", "mdn-translated-content-ja"),
+        )
+
+    def test_selects_every_variant_of_one_condition(self) -> None:
+        selection = checkpoint.resolve_run_selection(
+            Namespace(scenario=[], scenario_group=[], condition=["workspace-ready"])
+        )
+
+        self.assertEqual(selection.run_specs, ("generic",))
+        self.assertEqual(
+            selection.scenario_ids_by_spec["generic"],
+            (
+                "status-ready-human.extracted-archive",
+                "workspace-ready-api-single.extracted-archive",
+            ),
+        )
+
+    def test_rejects_unknown_selector(self) -> None:
+        with self.assertRaisesRegex(checkpoint.WorkflowError, "Unknown scenario-group"):
+            checkpoint.resolve_run_selection(
+                Namespace(scenario=[], scenario_group=["unknown"], condition=[])
+            )
+
+    def test_phase_14_and_phase_16_use_tagged_fixtures(self) -> None:
+        self.assertTrue(checkpoint.support_level_uses_tagged_fixtures("phase-14"))
+        self.assertTrue(checkpoint.support_level_uses_tagged_fixtures("phase-16"))
+        self.assertFalse(checkpoint.support_level_uses_tagged_fixtures("phase-12"))
+
+        full = checkpoint.resolve_run_selection(
+            Namespace(scenario=[], scenario_group=[], condition=[])
+        )
+        self.assertEqual(
+            [
+                spec.name
+                for spec in checkpoint.selected_tagged_fixture_specs(
+                    "phase-16", full, checkpoint.RUN_SPECS
+                )
+            ],
+            ["dotnet-docs-en", "mdn-translated-content-ja"],
+        )
+        self.assertEqual(
+            checkpoint.selected_tagged_fixture_specs(
+                "phase-12", full, checkpoint.RUN_SPECS
+            ),
+            (),
+        )
+
+
 class ReportTests(unittest.TestCase):
     def test_default_report_path_uses_local_reports_directory(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -461,6 +528,38 @@ class ReportTests(unittest.TestCase):
         self.assertIn("## Tagged fixtures", report)
         self.assertIn("tagged-cm2-v1", report)
         self.assertIn("| 10000 / 0 | 616 |", report)
+
+    def test_renders_human_relative_comparison_metrics(self) -> None:
+        session = sample_session()
+        results = [sample_result(), sample_result(), sample_result()]
+        scenarios = []
+        for variant, p50, p95, stdout, peak in (
+            ("human", 1_000_000, 2_000_000, 100, 1000),
+            ("api-single", 1_500_000, 3_000_000, 200, 2000),
+        ):
+            scenario = json.loads(json.dumps(results[0]["scenarioResults"][0]))
+            scenario["scenarioId"] = f"pages-list-all-{variant}"
+            scenario["comparison"] = {
+                "conditionId": "pages-list-all",
+                "variant": variant,
+                "expectedLogicalItemCount": 2,
+            }
+            scenario["summary"]["p50Nanoseconds"] = p50
+            scenario["summary"]["p95Nanoseconds"] = p95
+            scenario["samples"] = [
+                {
+                    "standardOutputBytes": stdout,
+                    "peakWorkingSetBytes": peak,
+                }
+                for _ in range(3)
+            ]
+            scenarios.append(scenario)
+        results[0]["scenarioResults"] = scenarios
+
+        report = checkpoint.render_report(session, results)
+
+        self.assertIn("## Presentation comparisons", report)
+        self.assertIn("| api-single | 2 | valid | 3 | 1.500 | 3.000 | +50.00% | +50.00% | 200 | 2000 |", report)
 
 
 class WorkflowIntegrationTests(unittest.TestCase):

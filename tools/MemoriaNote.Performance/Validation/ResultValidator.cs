@@ -78,6 +78,7 @@ internal static partial class ResultValidator
         if (result.ScenarioResults.Count == 0)
             issues.Add("scenarioResults must contain at least one result.");
         var scenarioIds = new HashSet<string>(StringComparer.Ordinal);
+        var comparisons = new HashSet<string>(StringComparer.Ordinal);
         foreach (var scenario in result.ScenarioResults)
         {
             var prefix = $"scenarioResults['{scenario.ScenarioId}']";
@@ -86,6 +87,30 @@ internal static partial class ResultValidator
             if (!scenarioIds.Add(scenario.ScenarioId))
                 issues.Add($"{prefix}.scenarioId is duplicated.");
             RequireText(scenario.CacheMode, $"{prefix}.cacheMode", issues);
+            if (scenario.Comparison != null)
+            {
+                RequireText(
+                    scenario.Comparison.ConditionId,
+                    $"{prefix}.comparison.conditionId",
+                    issues);
+                RequireText(
+                    scenario.Comparison.Variant,
+                    $"{prefix}.comparison.variant",
+                    issues);
+                if (scenario.Comparison.ExpectedLogicalItemCount < 0)
+                {
+                    issues.Add(
+                        $"{prefix}.comparison.expectedLogicalItemCount " +
+                        "cannot be negative.");
+                }
+                var comparisonKey =
+                    $"{scenario.Comparison.ConditionId}\0{scenario.Comparison.Variant}";
+                if (!comparisons.Add(comparisonKey))
+                {
+                    issues.Add(
+                        $"{prefix}.comparison condition and variant are duplicated.");
+                }
+            }
             RequireStatus(scenario.Status, $"{prefix}.status", issues);
             if (scenario.WarmupCount < 0)
                 issues.Add($"{prefix}.warmupCount cannot be negative.");
