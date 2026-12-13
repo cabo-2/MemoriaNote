@@ -155,5 +155,6 @@ public sealed class ApiJsonOutputValidatorTests
     };
 
     static byte[] Bytes(string value) =>
-        Encoding.UTF8.GetBytes(value.TrimEnd('\r', '\n') + "\n");
+        Encoding.UTF8.GetBytes(
+            value.ReplaceLineEndings("\n").TrimEnd('\n') + "\n");
 }
