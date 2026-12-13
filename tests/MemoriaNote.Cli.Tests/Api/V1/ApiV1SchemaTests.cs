@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Json.Schema;
 using MemoriaNote.Cli.Api.V1;
 using NUnit.Framework;
@@ -67,6 +68,30 @@ public sealed class ApiV1SchemaTests
         var productionCodes = ApiV1ErrorRegistry.Definitions.Keys.Order().ToArray();
 
         Assert.That(schemaCodes.Order(), Is.EqualTo(productionCodes));
+    }
+
+    /// <summary>Verifies the stable reference covers production registries and valid links.</summary>
+    [Test]
+    public void Reference_CoversOperationsErrorsAndLocalLinks()
+    {
+        var path = Path.Combine(ReferenceDirectory(), "README.md");
+        var text = File.ReadAllText(path);
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var operation in ApiV1OperationCatalog.Coverage)
+                Assert.That(text, Does.Contain($"`{operation}`"), operation);
+            foreach (var code in ApiV1ErrorRegistry.Definitions.Keys)
+                Assert.That(text, Does.Contain($"`{code}`"), code);
+            Assert.That(text, Does.Contain("stable beginning with MemoriaNote `v0.7.0`"));
+        }
+
+        var directory = Path.GetDirectoryName(path)!;
+        foreach (Match match in Regex.Matches(text, @"\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)"))
+        {
+            var target = Path.GetFullPath(match.Groups[1].Value, directory);
+            Assert.That(File.Exists(target) || Directory.Exists(target), Is.True, target);
+        }
     }
 
     /// <summary>Verifies every valid document example conforms to its operation schema.</summary>
@@ -210,6 +235,9 @@ public sealed class ApiV1SchemaTests
 
     private static string SchemaDirectory() =>
         Path.Combine(RepositoryRoot(), "reference", "cli-api", "v1", "schema");
+
+    private static string ReferenceDirectory() =>
+        Path.Combine(RepositoryRoot(), "reference", "cli-api", "v1");
 
     private static string ExamplesDirectory() =>
         Path.Combine(RepositoryRoot(), "reference", "cli-api", "v1", "examples");
