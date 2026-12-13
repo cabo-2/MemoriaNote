@@ -382,6 +382,122 @@ def require_file_bytes(path: Path, expected: bytes, purpose: str) -> None:
         )
 
 
+def require_api_document(
+    result: CommandResult,
+    operation: str,
+    *,
+    outcome: str = "success",
+) -> dict[str, object]:
+    require_empty_stderr(result)
+    if (
+        result.standard_output.startswith(b"\xef\xbb\xbf")
+        or b"\r" in result.standard_output
+        or not result.standard_output.endswith(b"\n")
+        or result.standard_output.count(b"\n") != 1
+    ):
+        raise VerificationError(
+            format_command_failure(
+                result.arguments,
+                "violated the API v1 single-document framing contract",
+                result.standard_output,
+                result.standard_error,
+            )
+        )
+    try:
+        document = json.loads(result.standard_output)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise VerificationError(
+            format_command_failure(
+                result.arguments,
+                f"did not write one valid UTF-8 JSON document: {error}",
+                result.standard_output,
+                result.standard_error,
+            )
+        ) from error
+    if not isinstance(document, dict):
+        raise VerificationError("API v1 response root must be an object")
+    expected = {
+        "format": "memorianote.cli-api",
+        "version": 1,
+        "operation": operation,
+        "outcome": outcome,
+        "exitStatus": result.exit_code,
+    }
+    actual = {key: document.get(key) for key in expected}
+    if actual != expected or not isinstance(document.get("warnings"), list):
+        raise VerificationError(
+            format_command_failure(
+                result.arguments,
+                f"wrote an invalid API v1 envelope {actual!r}; expected {expected!r}",
+                result.standard_output,
+                result.standard_error,
+            )
+        )
+    return document
+
+
+def require_api_stream(
+    result: CommandResult,
+    operation: str,
+) -> tuple[list[dict[str, object]], dict[str, object]]:
+    require_empty_stderr(result)
+    if (
+        result.standard_output.startswith(b"\xef\xbb\xbf")
+        or b"\r" in result.standard_output
+        or not result.standard_output.endswith(b"\n")
+    ):
+        raise VerificationError(
+            format_command_failure(
+                result.arguments,
+                "violated the API v1 NDJSON framing contract",
+                result.standard_output,
+                result.standard_error,
+            )
+        )
+    records: list[dict[str, object]] = []
+    try:
+        for raw_line in result.standard_output.splitlines():
+            record = json.loads(raw_line)
+            if not isinstance(record, dict):
+                raise ValueError("record root is not an object")
+            records.append(record)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise VerificationError(
+            format_command_failure(
+                result.arguments,
+                f"did not write valid UTF-8 NDJSON: {error}",
+                result.standard_output,
+                result.standard_error,
+            )
+        ) from error
+    if not records or records[-1].get("record") != "result":
+        raise VerificationError("API v1 stream is missing its terminal result")
+    items = records[:-1]
+    terminal = records[-1]
+    for sequence, item in enumerate(items, start=1):
+        expected_item = {
+            "format": "memorianote.cli-api-stream",
+            "version": 1,
+            "operation": operation,
+            "record": "item",
+            "sequence": sequence,
+        }
+        if {key: item.get(key) for key in expected_item} != expected_item:
+            raise VerificationError("API v1 stream item envelope or sequence is invalid")
+    expected_terminal = {
+        "format": "memorianote.cli-api-stream",
+        "version": 1,
+        "operation": operation,
+        "record": "result",
+        "outcome": "success",
+        "exitStatus": result.exit_code,
+        "emittedCount": len(items),
+    }
+    if {key: terminal.get(key) for key in expected_terminal} != expected_terminal:
+        raise VerificationError("API v1 stream terminal envelope or count is invalid")
+    return items, terminal
+
+
 def run_artifact_smoke(
     executable: Path,
     rid: str,
@@ -392,9 +508,11 @@ def run_artifact_smoke(
 ) -> None:
     validate_published_layout(executable, rid, deployment_kind)
     workspace = root / "workspace 日本語 space"
+    api_workspace = root / "api workspace 日本語 space"
     restore_workspace = root / "restored workspace 日本語"
     stream_restore_workspace = root / "stream restored workspace 日本語"
     workspace.mkdir(parents=True)
+    api_workspace.mkdir(parents=True)
     restore_workspace.mkdir(parents=True)
     stream_restore_workspace.mkdir(parents=True)
     environment = isolated_environment(root)
@@ -438,6 +556,7 @@ def run_artifact_smoke(
         "tags",
         "put",
         "get",
+        "api",
     ):
         require_contains(help_result, text)
 
@@ -491,6 +610,125 @@ def run_artifact_smoke(
             "completion created application data before any stateful command: "
             f"{application_data}"
         )
+
+    api_status = invoke(
+        "api", "v1", "workspace.status", cwd=api_workspace
+    )
+    require_exit_code(api_status, 0)
+    status_document = require_api_document(api_status, "workspace.status")
+    status_data = status_document.get("data")
+    if not isinstance(status_data, dict) or status_data.get("status") != "root":
+        raise VerificationError("API v1 workspace.status did not report a root workspace")
+    if application_data.exists():
+        raise VerificationError("API v1 read created or read user application state")
+
+    api_create_notebook = invoke(
+        "api", "v1", "notebooks.create", "api-smoke", cwd=api_workspace
+    )
+    require_exit_code(api_create_notebook, 0)
+    require_api_document(api_create_notebook, "notebooks.create")
+    api_select_notebook = invoke(
+        "api", "v1", "notebooks.select", "api-smoke", cwd=api_workspace
+    )
+    require_exit_code(api_select_notebook, 0)
+    require_api_document(api_select_notebook, "notebooks.select")
+
+    api_body = "API artifact body 日本語 😀\n".encode("utf-8")
+    api_created = invoke(
+        "api",
+        "v1",
+        "pages.create",
+        "api-page",
+        "--body-stdin",
+        "--tag",
+        "artifact",
+        cwd=api_workspace,
+        standard_input=api_body,
+    )
+    require_exit_code(api_created, 0)
+    created_document = require_api_document(api_created, "pages.create")
+    created_data = created_document.get("data")
+    if not isinstance(created_data, dict):
+        raise VerificationError("API v1 pages.create returned no data")
+    page_id = created_data.get("pageId")
+    revision = created_data.get("revision")
+    if not isinstance(page_id, str) or revision != 1:
+        raise VerificationError("API v1 pages.create returned invalid identity data")
+
+    api_get = invoke(
+        "api", "v1", "pages.get", "--id", page_id, cwd=api_workspace
+    )
+    require_exit_code(api_get, 0)
+    get_document = require_api_document(api_get, "pages.get")
+    get_data = get_document.get("data")
+    if not isinstance(get_data, dict) or get_data.get("body") != api_body.decode("utf-8"):
+        raise VerificationError("API v1 pages.get did not preserve the page body")
+
+    updated_body = "Updated API artifact body 日本語\n".encode("utf-8")
+    api_updated = invoke(
+        "api",
+        "v1",
+        "pages.update",
+        "--id",
+        page_id,
+        "--expected-revision",
+        str(revision),
+        "--body-stdin",
+        cwd=api_workspace,
+        standard_input=updated_body,
+    )
+    require_exit_code(api_updated, 0)
+    updated_document = require_api_document(api_updated, "pages.update")
+    updated_data = updated_document.get("data")
+    if not isinstance(updated_data, dict) or updated_data.get("revision") != 2:
+        raise VerificationError("API v1 pages.update did not advance the revision")
+
+    api_tagged = invoke(
+        "api",
+        "v1",
+        "tags.add",
+        "--id",
+        page_id,
+        "--expected-revision",
+        "2",
+        "--tag",
+        "verified",
+        cwd=api_workspace,
+    )
+    require_exit_code(api_tagged, 0)
+    tagged_document = require_api_document(api_tagged, "tags.add")
+    tagged_data = tagged_document.get("data")
+    if not isinstance(tagged_data, dict) or tagged_data.get("tags") != [
+        "artifact",
+        "verified",
+    ]:
+        raise VerificationError("API v1 tags.add returned an unexpected canonical tag set")
+
+    api_found = invoke(
+        "api",
+        "v1",
+        "pages.find",
+        "Updated",
+        "--stream",
+        cwd=api_workspace,
+    )
+    require_exit_code(api_found, 0)
+    found_items, found_terminal = require_api_stream(api_found, "pages.find")
+    if len(found_items) != 1 or found_terminal.get("hasMore") is not False:
+        raise VerificationError("API v1 pages.find stream returned an unexpected result")
+
+    api_checked = invoke(
+        "api",
+        "v1",
+        "notebooks.check",
+        "api-smoke.mnote",
+        cwd=api_workspace,
+    )
+    require_exit_code(api_checked, 0)
+    checked_document = require_api_document(api_checked, "notebooks.check")
+    checked_data = checked_document.get("data")
+    if not isinstance(checked_data, dict) or checked_data.get("valid") is not True:
+        raise VerificationError("API v1 notebooks.check did not return a valid report")
 
     unset_editor = invoke("config", "editor", "unset")
     require_exit_code(unset_editor, 0)

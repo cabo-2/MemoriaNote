@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/cabo-2/MemoriaNote/main/reference/cli-api/v1/schema/stream/pages.find.item.schema.json",
+  "title": "pages.find stream item",
+  "allOf": [
+    { "$ref": "../common.schema.json#/$defs/streamItemEnvelope" },
+    {
+      "properties": {
+        "operation": { "const": "pages.find" },
+        "data": { "$ref": "../common.schema.json#/$defs/pageFindItemData" }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

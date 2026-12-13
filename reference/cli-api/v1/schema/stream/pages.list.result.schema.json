@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/cabo-2/MemoriaNote/main/reference/cli-api/v1/schema/stream/pages.list.result.schema.json",
+  "title": "pages.list stream terminal result",
+  "allOf": [
+    { "$ref": "../common.schema.json#/$defs/streamResultEnvelope" },
+    { "properties": { "operation": { "const": "pages.list" } } }
+  ],
+  "unevaluatedProperties": false
+}

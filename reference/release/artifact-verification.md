@@ -6,7 +6,7 @@ must be completed before a draft GitHub Release is published.
 
 The supported release targets are the Native AOT `linux-x64` and `win-x64`
 archives. macOS, Arm, framework-dependent deployment, managed self-contained,
-ReadyToRun, installers, and package managers are out of scope for `v0.6.0`.
+ReadyToRun, installers, and package managers are out of scope for `v0.7.0`.
 The Linux package is built on Ubuntu 24.04 and supports Ubuntu 24.04 or later;
 the Windows package supports x64 Windows versions supported by .NET 10.
 
@@ -21,6 +21,8 @@ against both the publish directory and the extracted archive.
 The smoke scenarios cover:
 
 - version, help, and parser-error process contracts;
+- CLI API v1 JSON framing, exit-status agreement, representative read/write/maintenance operations,
+  and `pages.find` NDJSON sequencing;
 - a workspace path containing spaces and Unicode;
 - `create`, `use`, `new`, `ls`, and `cat` with an isolated editor helper;
 - page-tag creation, catalog, filtering, projection, mutation, repair, and archive round-trip;
@@ -78,16 +80,16 @@ verifying a release candidate:
 
 ```console
 python3 .github/scripts/package-release.py \
-  --tag v0.6.0 \
+  --tag v0.7.0 \
   --rid linux-x64 \
   --deployment-kind native-aot
 
 python3 .github/scripts/verify-release-artifacts.py package \
-  --package-results artifacts/release/v0.6.0/package-results.json \
-  --publish-executable artifacts/release/v0.6.0/publish/linux-x64/mn \
+  --package-results artifacts/release/v0.7.0/package-results.json \
+  --publish-executable artifacts/release/v0.7.0/publish/linux-x64/mn \
   --rid linux-x64 \
   --deployment-kind native-aot \
-  --expected-version 0.6.0
+  --expected-version 0.7.0
 ```
 
 The local Linux run is authoritative only for `linux-x64`. A Linux host may
@@ -100,16 +102,16 @@ Run the following from PowerShell at the repository root:
 
 ```powershell
 python .github/scripts/package-release.py `
-  --tag v0.6.0 `
+  --tag v0.7.0 `
   --rid win-x64 `
   --deployment-kind native-aot
 
 python .github/scripts/verify-release-artifacts.py package `
-  --package-results artifacts/release/v0.6.0/package-results.json `
-  --publish-executable artifacts/release/v0.6.0/publish/win-x64/mn.exe `
+  --package-results artifacts/release/v0.7.0/package-results.json `
+  --publish-executable artifacts/release/v0.7.0/publish/win-x64/mn.exe `
   --rid win-x64 `
   --deployment-kind native-aot `
-  --expected-version 0.6.0
+  --expected-version 0.7.0
 ```
 
 GitHub Actions provides the routine native Windows result. Before the initial
@@ -152,6 +154,8 @@ runtime:
 - [ ] Extract the archive into a new directory.
 - [ ] Run `mn --version` or `mn.exe --version` and verify the release version.
 - [ ] Run `--help` and the representative workspace workflow.
+- [ ] Run representative CLI API v1 read, write, stream, and maintenance operations and verify JSON
+      or NDJSON with the published schemas.
 - [ ] Check a format `2` notebook, repair it to a new output, check the output, and verify one
       copied page body.
 - [ ] Confirm that no dependency is read from the repository checkout or a
@@ -253,6 +257,8 @@ Page-tag workflow result:
 Text-transfer default mapping result:
 v0.5.0 text-transfer compatibility result:
 Schema/archive compatibility result:
+CLI API v1 schema/fixture result:
+CLI API v1 artifact smoke result:
 Known limitations or deviations:
 Checked by and date:
 ```

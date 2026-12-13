@@ -1,0 +1,1 @@
+{"format":"memorianote.cli-api","version":1,"operation":"notebooks.export","outcome":"success","exitStatus":0,"data":{"source":{"name":"work.mnote","path":"/home/example/notes/work.mnote"},"destinationDirectory":"/home/example/export","nameMode":"preserve-portable-extension","nameConflictPolicy":"fail","exportedCount":2,"destinationPublished":true,"changed":true},"warnings":[]}

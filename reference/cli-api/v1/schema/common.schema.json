@@ -1,0 +1,985 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/cabo-2/MemoriaNote/main/reference/cli-api/v1/schema/common.schema.json",
+  "title": "MemoriaNote CLI API v1 common definitions",
+  "$defs": {
+    "documentEnvelope": {
+      "type": "object",
+      "required": ["format", "version", "operation", "outcome", "exitStatus", "data", "warnings"],
+      "properties": {
+        "format": { "const": "memorianote.cli-api" },
+        "version": { "const": 1 },
+        "operation": { "$ref": "#/$defs/operationToken" },
+        "outcome": { "enum": ["success", "failure", "partial", "canceled"] },
+        "exitStatus": { "enum": [0, 1, 2, 3, 4, 5, 6, 130] },
+        "data": true,
+        "warnings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/warning" }
+        },
+        "error": { "$ref": "#/$defs/error" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "outcome": { "const": "success" } } },
+          "then": {
+            "properties": { "exitStatus": { "const": 0 } },
+            "not": { "required": ["error"] }
+          }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "failure" } } },
+          "then": {
+            "required": ["error"],
+            "properties": { "exitStatus": { "enum": [1, 2, 3, 4, 5] } }
+          }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "partial" } } },
+          "then": {
+            "required": ["error"],
+            "properties": { "exitStatus": { "const": 6 } }
+          }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "canceled" } } },
+          "then": {
+            "required": ["error"],
+            "properties": { "exitStatus": { "const": 130 } }
+          }
+        }
+      ]
+    },
+    "streamItemEnvelope": {
+      "type": "object",
+      "required": ["format", "version", "operation", "record", "sequence", "data"],
+      "properties": {
+        "format": { "const": "memorianote.cli-api-stream" },
+        "version": { "const": 1 },
+        "operation": { "enum": ["pages.list", "pages.find"] },
+        "record": { "const": "item" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "data": true
+      }
+    },
+    "streamResultEnvelope": {
+      "type": "object",
+      "required": ["format", "version", "operation", "record", "outcome", "exitStatus", "emittedCount", "hasMore", "warnings"],
+      "properties": {
+        "format": { "const": "memorianote.cli-api-stream" },
+        "version": { "const": 1 },
+        "operation": { "enum": ["pages.list", "pages.find"] },
+        "record": { "const": "result" },
+        "outcome": { "enum": ["success", "failure", "partial", "canceled"] },
+        "exitStatus": { "enum": [0, 1, 2, 3, 4, 5, 6, 130] },
+        "emittedCount": { "type": "integer", "minimum": 0 },
+        "hasMore": { "type": "boolean" },
+        "warnings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/warning" }
+        },
+        "error": { "$ref": "#/$defs/error" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "outcome": { "const": "success" } } },
+          "then": {
+            "properties": { "exitStatus": { "const": 0 } },
+            "not": { "required": ["error"] }
+          }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "failure" } } },
+          "then": {
+            "required": ["error"],
+            "properties": { "exitStatus": { "enum": [1, 2, 3, 4, 5] } }
+          }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "partial" } } },
+          "then": {
+            "required": ["error"],
+            "properties": { "exitStatus": { "const": 6 } }
+          }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "canceled" } } },
+          "then": {
+            "required": ["error"],
+            "properties": { "exitStatus": { "const": 130 } }
+          }
+        }
+      ]
+    },
+    "operationToken": {
+      "type": "string",
+      "enum": [
+        "workspace.status",
+        "notebooks.create",
+        "notebooks.select",
+        "notebooks.list",
+        "notebooks.check",
+        "notebooks.repair",
+        "notebooks.backup",
+        "notebooks.restore",
+        "notebooks.migrate",
+        "notebooks.import",
+        "notebooks.export",
+        "notebooks.metadata.get",
+        "notebooks.metadata.update",
+        "pages.create",
+        "pages.update",
+        "pages.get",
+        "pages.list",
+        "pages.find",
+        "pages.rename",
+        "pages.delete",
+        "tags.list",
+        "tags.get",
+        "tags.add",
+        "tags.remove",
+        "tags.replace",
+        "tags.clear"
+      ]
+    },
+    "path": { "type": "string", "minLength": 1 },
+    "pageId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "timestampUtc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{7}Z$"
+    },
+    "positiveInteger": { "type": "integer", "minimum": 1 },
+    "nonNegativeInteger": { "type": "integer", "minimum": 0 },
+    "nullableString": { "type": ["string", "null"] },
+    "stringArray": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "warning": {
+      "type": "object",
+      "required": ["code", "message", "details"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "details": { "$ref": "#/$defs/details" }
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "required": ["code", "message", "details"],
+      "properties": {
+        "code": { "$ref": "#/$defs/errorCode" },
+        "message": { "type": "string", "minLength": 1 },
+        "details": { "$ref": "#/$defs/details" }
+      },
+      "additionalProperties": false
+    },
+    "errorCode": {
+      "type": "string",
+      "enum": [
+        "internal.unexpected",
+        "request.invalid",
+        "request.stdin_required",
+        "request.stdin_terminal",
+        "request.invalid_encoding",
+        "workspace.path_invalid",
+        "workspace.path_not_directory",
+        "workspace.configuration_invalid",
+        "workspace.configuration_unsupported",
+        "notebook.name_invalid",
+        "notebook.invalid",
+        "notebook.legacy_format",
+        "notebook.unsupported_format",
+        "notebook.check_issues",
+        "notebook.repair_refused",
+        "page.invalid_id",
+        "page.invalid_name",
+        "page.invalid_revision",
+        "page.query.invalid_filter",
+        "page.query.invalid_limit",
+        "page.query.invalid_sort",
+        "page.search.invalid_query",
+        "tag.invalid_label",
+        "tag.invalid_pattern",
+        "tag.filter_conflict",
+        "metadata.invalid_change",
+        "archive.source_invalid",
+        "archive.validation_failed",
+        "import.invalid_extension",
+        "import.invalid_encoding",
+        "import.invalid_page_name",
+        "migration.invalid_source",
+        "migration.invalid_resolution",
+        "migration.unsupported_source",
+        "migration.current_source",
+        "workspace.not_found",
+        "notebook.not_found",
+        "page.not_found",
+        "source.not_found",
+        "workspace.selection_missing",
+        "notebook.destination_conflict",
+        "notebook.read_only",
+        "notebook.busy",
+        "page.ambiguous_id_prefix",
+        "page.name_conflict",
+        "page.revision_conflict",
+        "page.tag_mismatch",
+        "destination.conflict",
+        "import.duplicate_input_name",
+        "import.existing_page_conflict",
+        "import.ambiguous_page_conflict",
+        "export.name_conflict",
+        "migration.source_busy",
+        "storage.failure",
+        "archive.integrity_failure",
+        "migration.integrity_failure",
+        "operation.timeout",
+        "operation.partial",
+        "operation.canceled"
+      ]
+    },
+    "details": {
+      "anyOf": [
+        { "$ref": "#/$defs/emptyDetails" },
+        { "$ref": "#/$defs/requestInvalidDetails" },
+        { "$ref": "#/$defs/invalidEncodingDetails" },
+        { "$ref": "#/$defs/pathDetails" },
+        { "$ref": "#/$defs/pathRoleDetails" },
+        { "$ref": "#/$defs/workspaceDetails" },
+        { "$ref": "#/$defs/notebookNameDetails" },
+        { "$ref": "#/$defs/notebookPathDetails" },
+        { "$ref": "#/$defs/notebookNotFoundDetails" },
+        { "$ref": "#/$defs/pageSelectorDetails" },
+        { "$ref": "#/$defs/pageIdDetails" },
+        { "$ref": "#/$defs/pageRevisionDetails" },
+        { "$ref": "#/$defs/pageRevisionConflictDetails" },
+        { "$ref": "#/$defs/pageQueryFilterDetails" },
+        { "$ref": "#/$defs/pageQueryLimitDetails" },
+        { "$ref": "#/$defs/pageQuerySortDetails" },
+        { "$ref": "#/$defs/indexDetails" },
+        { "$ref": "#/$defs/metadataInvalidChangeDetails" },
+        { "$ref": "#/$defs/issueCountDetails" },
+        { "$ref": "#/$defs/archiveValidationDetails" },
+        { "$ref": "#/$defs/migrationSourceDetails" },
+        { "$ref": "#/$defs/migrationResolutionDetails" },
+        { "$ref": "#/$defs/migrationCurrentSourceDetails" },
+        { "$ref": "#/$defs/migrationDestinationDetails" },
+        { "$ref": "#/$defs/importSourceDetails" },
+        { "$ref": "#/$defs/importTargetDetails" },
+        { "$ref": "#/$defs/exportDestinationDetails" },
+        { "$ref": "#/$defs/timeoutDetails" },
+        { "$ref": "#/$defs/partialStreamDetails" },
+        { "$ref": "#/$defs/partialOperationDetails" }
+      ]
+    },
+    "emptyDetails": {
+      "type": "object",
+      "maxProperties": 0
+    },
+    "requestInvalidDetails": {
+      "type": "object",
+      "properties": {
+        "argument": { "type": "string" },
+        "option": { "type": "string" }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
+    "invalidEncodingDetails": {
+      "type": "object",
+      "required": ["expected"],
+      "properties": { "expected": { "const": "utf-8-no-bom" } },
+      "additionalProperties": false
+    },
+    "pathDetails": {
+      "type": "object",
+      "properties": { "path": { "$ref": "#/$defs/path" } },
+      "maxProperties": 1,
+      "additionalProperties": false
+    },
+    "pathRoleDetails": {
+      "type": "object",
+      "required": ["pathRole"],
+      "properties": { "pathRole": { "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    },
+    "workspaceDetails": {
+      "type": "object",
+      "required": ["workspacePath"],
+      "properties": {
+        "workspacePath": { "$ref": "#/$defs/path" },
+        "formatVersion": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "notebookNameDetails": {
+      "type": "object",
+      "required": ["name"],
+      "properties": { "name": { "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    },
+    "notebookPathDetails": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "formatVersion": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "notebookNotFoundDetails": {
+      "type": "object",
+      "required": ["workspacePath", "name", "path"],
+      "properties": {
+        "workspacePath": { "$ref": "#/$defs/path" },
+        "name": { "type": "string", "minLength": 1 },
+        "path": { "$ref": "#/$defs/path" }
+      },
+      "additionalProperties": false
+    },
+    "pageSelectorDetails": {
+      "type": "object",
+      "properties": {
+        "pageId": { "$ref": "#/$defs/pageId" },
+        "pageIdPrefix": { "type": "string", "minLength": 1 },
+        "pageName": { "type": "string", "minLength": 1 }
+      },
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false
+    },
+    "pageIdDetails": {
+      "type": "object",
+      "required": ["pageId"],
+      "properties": { "pageId": { "$ref": "#/$defs/pageId" } },
+      "additionalProperties": false
+    },
+    "pageRevisionDetails": {
+      "type": "object",
+      "properties": { "expectedRevision": { "$ref": "#/$defs/positiveInteger" } },
+      "maxProperties": 1,
+      "additionalProperties": false
+    },
+    "pageRevisionConflictDetails": {
+      "type": "object",
+      "required": ["pageId", "expectedRevision"],
+      "properties": {
+        "pageId": { "$ref": "#/$defs/pageId" },
+        "expectedRevision": { "$ref": "#/$defs/positiveInteger" }
+      },
+      "additionalProperties": false
+    },
+    "pageQueryFilterDetails": {
+      "type": "object",
+      "properties": { "field": { "type": "string", "minLength": 1 } },
+      "maxProperties": 1,
+      "additionalProperties": false
+    },
+    "pageQueryLimitDetails": {
+      "type": "object",
+      "required": ["minimum"],
+      "properties": {
+        "minimum": { "type": "integer" },
+        "maximum": { "type": "integer" },
+        "actual": { "type": "integer" }
+      },
+      "additionalProperties": false
+    },
+    "pageQuerySortDetails": {
+      "type": "object",
+      "required": ["allowed"],
+      "properties": {
+        "actual": { "type": "string" },
+        "allowed": { "$ref": "#/$defs/stringArray" }
+      },
+      "additionalProperties": false
+    },
+    "indexDetails": {
+      "type": "object",
+      "required": ["index"],
+      "properties": { "index": { "$ref": "#/$defs/nonNegativeInteger" } },
+      "additionalProperties": false
+    },
+    "metadataInvalidChangeDetails": {
+      "type": "object",
+      "properties": { "field": { "type": "string" } },
+      "maxProperties": 1,
+      "additionalProperties": false
+    },
+    "issueCountDetails": {
+      "type": "object",
+      "required": ["issueCount"],
+      "properties": { "issueCount": { "$ref": "#/$defs/nonNegativeInteger" } },
+      "additionalProperties": false
+    },
+    "archiveValidationDetails": {
+      "type": "object",
+      "required": ["archivePath", "classification", "issueCount"],
+      "properties": {
+        "archivePath": { "$ref": "#/$defs/path" },
+        "classification": { "$ref": "#/$defs/archiveClassification" },
+        "issueCount": { "$ref": "#/$defs/nonNegativeInteger" }
+      },
+      "additionalProperties": false
+    },
+    "migrationSourceDetails": {
+      "type": "object",
+      "required": ["sourcePath"],
+      "properties": {
+        "sourcePath": { "$ref": "#/$defs/path" },
+        "detectedFormat": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "migrationResolutionDetails": {
+      "type": "object",
+      "required": ["resolutionPath"],
+      "properties": { "resolutionPath": { "$ref": "#/$defs/path" } },
+      "additionalProperties": false
+    },
+    "migrationCurrentSourceDetails": {
+      "type": "object",
+      "required": ["sourcePath", "formatVersion"],
+      "properties": {
+        "sourcePath": { "$ref": "#/$defs/path" },
+        "formatVersion": { "$ref": "#/$defs/positiveInteger" }
+      },
+      "additionalProperties": false
+    },
+    "migrationDestinationDetails": {
+      "type": "object",
+      "required": ["destinationPath"],
+      "properties": { "destinationPath": { "$ref": "#/$defs/path" } },
+      "additionalProperties": false
+    },
+    "importSourceDetails": {
+      "type": "object",
+      "required": ["sourceDirectory"],
+      "properties": { "sourceDirectory": { "$ref": "#/$defs/path" } },
+      "additionalProperties": false
+    },
+    "importTargetDetails": {
+      "type": "object",
+      "required": ["target"],
+      "properties": { "target": { "$ref": "#/$defs/notebookReference" } },
+      "additionalProperties": false
+    },
+    "exportDestinationDetails": {
+      "type": "object",
+      "required": ["destinationPath"],
+      "properties": { "destinationPath": { "$ref": "#/$defs/path" } },
+      "additionalProperties": false
+    },
+    "timeoutDetails": {
+      "type": "object",
+      "properties": { "timeoutSeconds": { "$ref": "#/$defs/positiveInteger" } },
+      "maxProperties": 1,
+      "additionalProperties": false
+    },
+    "partialStreamDetails": {
+      "type": "object",
+      "required": ["emittedCount", "causeCode"],
+      "properties": {
+        "emittedCount": { "$ref": "#/$defs/nonNegativeInteger" },
+        "causeCode": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "partialOperationDetails": {
+      "type": "object",
+      "required": ["completedCount", "causeCode"],
+      "properties": {
+        "completedCount": { "$ref": "#/$defs/nonNegativeInteger" },
+        "causeCode": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "notebookReference": {
+      "type": "object",
+      "required": ["name", "path"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "path": { "$ref": "#/$defs/path" }
+      },
+      "additionalProperties": false
+    },
+    "notebookDescriptor": {
+      "type": "object",
+      "required": ["name", "path", "formatVersion", "readOnly"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "path": { "$ref": "#/$defs/path" },
+        "formatVersion": { "$ref": "#/$defs/positiveInteger" },
+        "readOnly": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "workspaceStatusData": {
+      "type": "object",
+      "required": ["workspacePath", "selection", "status", "subject", "formatVersion"],
+      "properties": {
+        "workspacePath": { "$ref": "#/$defs/path" },
+        "selection": { "oneOf": [{ "$ref": "#/$defs/notebookReference" }, { "type": "null" }] },
+        "status": { "enum": ["root", "ready", "missing", "invalid", "unsupported", "read-only"] },
+        "subject": { "enum": ["workspace", "notebook"] },
+        "formatVersion": { "type": ["integer", "null"], "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "notebookListEntry": {
+      "type": "object",
+      "required": ["name", "path", "isCurrent", "status", "entryKind", "formatVersion"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "path": { "$ref": "#/$defs/path" },
+        "isCurrent": { "type": "boolean" },
+        "status": { "enum": ["ready", "read-only", "missing", "invalid", "unsupported"] },
+        "entryKind": { "enum": ["file", "symbolic-link", null] },
+        "formatVersion": { "type": ["integer", "null"], "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "notebookListData": {
+      "type": "object",
+      "required": ["workspacePath", "entries"],
+      "properties": {
+        "workspacePath": { "$ref": "#/$defs/path" },
+        "entries": { "type": "array", "items": { "$ref": "#/$defs/notebookListEntry" } }
+      },
+      "additionalProperties": false
+    },
+    "notebookCreateData": {
+      "type": "object",
+      "required": ["notebook"],
+      "properties": { "notebook": { "$ref": "#/$defs/notebookDescriptor" } },
+      "additionalProperties": false
+    },
+    "notebookSelectData": {
+      "type": "object",
+      "required": ["workspacePath", "before", "after", "changed"],
+      "properties": {
+        "workspacePath": { "$ref": "#/$defs/path" },
+        "before": { "oneOf": [{ "$ref": "#/$defs/notebookReference" }, { "type": "null" }] },
+        "after": { "oneOf": [{ "$ref": "#/$defs/notebookReference" }, { "type": "null" }] },
+        "changed": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "managedMetadata": {
+      "type": "object",
+      "required": ["title", "description", "author", "tag", "readOnly", "createTime"],
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "author": { "type": "string" },
+        "tag": { "type": "string" },
+        "readOnly": { "type": "boolean" },
+        "createTime": { "$ref": "#/$defs/nullableString" }
+      },
+      "additionalProperties": false
+    },
+    "metadataExtension": {
+      "type": "object",
+      "required": ["key", "value"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "value": { "$ref": "#/$defs/nullableString" }
+      },
+      "additionalProperties": false
+    },
+    "notebookMetadataData": {
+      "type": "object",
+      "required": ["notebook", "managed", "extensions"],
+      "properties": {
+        "notebook": { "$ref": "#/$defs/notebookDescriptor" },
+        "managed": { "$ref": "#/$defs/managedMetadata" },
+        "extensions": { "type": "array", "items": { "$ref": "#/$defs/metadataExtension" } }
+      },
+      "additionalProperties": false
+    },
+    "notebookMetadataUpdateData": {
+      "type": "object",
+      "required": ["notebook", "field", "before", "after", "changed"],
+      "properties": {
+        "notebook": { "$ref": "#/$defs/notebookDescriptor" },
+        "field": { "enum": ["title", "description", "author", "tag", "read-only"] },
+        "before": { "$ref": "#/$defs/nullableString" },
+        "after": { "$ref": "#/$defs/nullableString" },
+        "changed": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "checkIssueData": {
+      "type": "object",
+      "required": ["code", "location", "expected", "actual"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "location": { "type": "string", "minLength": 1 },
+        "expected": { "$ref": "#/$defs/nullableString" },
+        "actual": { "$ref": "#/$defs/nullableString" }
+      },
+      "additionalProperties": false
+    },
+    "checkLayerData": {
+      "type": "object",
+      "required": ["layer", "status", "issues"],
+      "properties": {
+        "layer": { "enum": ["identity", "schema", "triggers", "integrity", "authoritative-values", "derived-data"] },
+        "status": { "enum": ["passed", "failed", "not-evaluated"] },
+        "issues": { "type": "array", "items": { "$ref": "#/$defs/checkIssueData" } }
+      },
+      "additionalProperties": false
+    },
+    "notebookCheckData": {
+      "type": "object",
+      "required": ["sourcePath", "formatVersion", "valid", "sourceModified", "issueCount", "layers"],
+      "properties": {
+        "sourcePath": { "$ref": "#/$defs/path" },
+        "formatVersion": { "$ref": "#/$defs/positiveInteger" },
+        "valid": { "type": "boolean" },
+        "sourceModified": { "type": "boolean" },
+        "issueCount": { "$ref": "#/$defs/nonNegativeInteger" },
+        "layers": { "type": "array", "items": { "$ref": "#/$defs/checkLayerData" } }
+      },
+      "additionalProperties": false
+    },
+    "repairIssueData": {
+      "type": "object",
+      "required": ["code", "location", "occurrenceCount"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "location": { "type": "string", "minLength": 1 },
+        "occurrenceCount": { "$ref": "#/$defs/positiveInteger" }
+      },
+      "additionalProperties": false
+    },
+    "notebookRepairData": {
+      "type": "object",
+      "required": ["sourcePath", "outputPath", "formatVersion", "preflightStatus", "issues", "metadataCount", "pageCount", "logicalFingerprint", "outputValidationPassed", "outputPublished", "sourceModified", "changed", "copiedAuthoritativeData", "rebuiltDerivedData"],
+      "properties": {
+        "sourcePath": { "$ref": "#/$defs/path" },
+        "outputPath": { "$ref": "#/$defs/path" },
+        "formatVersion": { "$ref": "#/$defs/positiveInteger" },
+        "preflightStatus": { "enum": ["repairable", "refused"] },
+        "issues": { "type": "array", "items": { "$ref": "#/$defs/repairIssueData" } },
+        "metadataCount": { "type": ["integer", "null"], "minimum": 0 },
+        "pageCount": { "type": ["integer", "null"], "minimum": 0 },
+        "logicalFingerprint": { "$ref": "#/$defs/nullableString" },
+        "outputValidationPassed": { "type": "boolean" },
+        "outputPublished": { "type": "boolean" },
+        "sourceModified": { "type": "boolean" },
+        "changed": { "type": "boolean" },
+        "copiedAuthoritativeData": { "$ref": "#/$defs/stringArray" },
+        "rebuiltDerivedData": { "$ref": "#/$defs/stringArray" }
+      },
+      "additionalProperties": false
+    },
+    "archiveClassification": {
+      "enum": ["archive-v1", "legacy-archive-candidate", "unrecognized-zip", "malformed-zip"]
+    },
+    "archiveValidationIssueData": {
+      "type": "object",
+      "required": ["code", "location", "expected", "actual"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "location": { "type": "string", "minLength": 1 },
+        "expected": { "$ref": "#/$defs/nullableString" },
+        "actual": { "$ref": "#/$defs/nullableString" }
+      },
+      "additionalProperties": false
+    },
+    "archiveValidationData": {
+      "type": "object",
+      "required": ["classification", "issues", "issueCount"],
+      "properties": {
+        "classification": { "$ref": "#/$defs/archiveClassification" },
+        "issues": { "type": "array", "items": { "$ref": "#/$defs/archiveValidationIssueData" } },
+        "issueCount": { "$ref": "#/$defs/nonNegativeInteger" }
+      },
+      "additionalProperties": false
+    },
+    "notebookBackupData": {
+      "type": "object",
+      "required": ["source", "archivePath", "metadataCount", "pageCount", "archivePublished", "changed", "validation"],
+      "properties": {
+        "source": { "$ref": "#/$defs/notebookReference" },
+        "archivePath": { "$ref": "#/$defs/path" },
+        "metadataCount": { "type": ["integer", "null"], "minimum": 0 },
+        "pageCount": { "type": ["integer", "null"], "minimum": 0 },
+        "archivePublished": { "type": "boolean" },
+        "changed": { "type": "boolean" },
+        "validation": { "oneOf": [{ "$ref": "#/$defs/archiveValidationData" }, { "type": "null" }] }
+      },
+      "additionalProperties": false
+    },
+    "notebookRestoreData": {
+      "type": "object",
+      "required": ["archivePath", "destination", "dryRun", "metadataCount", "pageCount", "outputPublished", "changed", "validation"],
+      "properties": {
+        "archivePath": { "$ref": "#/$defs/path" },
+        "destination": { "$ref": "#/$defs/notebookReference" },
+        "dryRun": { "type": "boolean" },
+        "metadataCount": { "type": ["integer", "null"], "minimum": 0 },
+        "pageCount": { "type": ["integer", "null"], "minimum": 0 },
+        "outputPublished": { "type": "boolean" },
+        "changed": { "type": "boolean" },
+        "validation": { "oneOf": [{ "$ref": "#/$defs/archiveValidationData" }, { "type": "null" }] }
+      },
+      "additionalProperties": false
+    },
+    "migrationContentTypeCounts": {
+      "type": "object",
+      "required": ["null", "empty", "text", "other", "total"],
+      "properties": {
+        "null": { "$ref": "#/$defs/nonNegativeInteger" },
+        "empty": { "$ref": "#/$defs/nonNegativeInteger" },
+        "text": { "$ref": "#/$defs/nonNegativeInteger" },
+        "other": { "$ref": "#/$defs/nonNegativeInteger" },
+        "total": { "$ref": "#/$defs/nonNegativeInteger" }
+      },
+      "additionalProperties": false
+    },
+    "migrationCounts": {
+      "type": "object",
+      "required": ["sourceMetadata", "migratedMetadata", "sourcePages", "migratedPages", "skippedPages", "renamedPages", "tagOverrides", "nullTexts", "canonicalizedPageIds", "canonicalizedTimestamps", "droppedIndexes", "droppedContentTypes"],
+      "properties": {
+        "sourceMetadata": { "$ref": "#/$defs/nonNegativeInteger" },
+        "migratedMetadata": { "$ref": "#/$defs/nonNegativeInteger" },
+        "sourcePages": { "$ref": "#/$defs/nonNegativeInteger" },
+        "migratedPages": { "$ref": "#/$defs/nonNegativeInteger" },
+        "skippedPages": { "$ref": "#/$defs/nonNegativeInteger" },
+        "renamedPages": { "$ref": "#/$defs/nonNegativeInteger" },
+        "tagOverrides": { "$ref": "#/$defs/nonNegativeInteger" },
+        "nullTexts": { "$ref": "#/$defs/nonNegativeInteger" },
+        "canonicalizedPageIds": { "$ref": "#/$defs/nonNegativeInteger" },
+        "canonicalizedTimestamps": { "$ref": "#/$defs/nonNegativeInteger" },
+        "droppedIndexes": { "$ref": "#/$defs/nonNegativeInteger" },
+        "droppedContentTypes": { "$ref": "#/$defs/migrationContentTypeCounts" }
+      },
+      "additionalProperties": false
+    },
+    "migrationIssueData": {
+      "type": "object",
+      "required": ["code", "severity", "changeKind", "pageId", "sourceRowId", "sourceIndex", "field", "finalName", "count", "reason", "actual", "limit", "metadataKeys"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "severity": { "enum": ["error", "warning", "info"] },
+        "changeKind": { "enum": ["preserved", "canonicalized", "transformed", "dropped", "excluded"] },
+        "pageId": { "oneOf": [{ "$ref": "#/$defs/pageId" }, { "type": "null" }] },
+        "sourceRowId": { "type": ["integer", "null"] },
+        "sourceIndex": { "type": ["integer", "null"], "minimum": 0 },
+        "field": { "$ref": "#/$defs/nullableString" },
+        "finalName": { "$ref": "#/$defs/nullableString" },
+        "count": { "type": ["integer", "null"], "minimum": 0 },
+        "reason": { "$ref": "#/$defs/nullableString" },
+        "actual": { "type": ["integer", "null"] },
+        "limit": { "type": ["integer", "null"] },
+        "metadataKeys": { "oneOf": [{ "$ref": "#/$defs/stringArray" }, { "type": "null" }] }
+      },
+      "additionalProperties": false
+    },
+    "notebookMigrationData": {
+      "type": "object",
+      "required": ["sourceKind", "sourcePath", "destinationPath", "resolutionPath", "reportLevel", "dryRun", "counts", "errorCount", "warningCount", "infoCount", "reportedIssueCount", "issues", "logicalFingerprint", "hasPageErrors", "sourceModified", "outputPublished", "changed"],
+      "properties": {
+        "sourceKind": { "enum": ["schema-v1-notebook", "content-model-1-archive"] },
+        "sourcePath": { "$ref": "#/$defs/path" },
+        "destinationPath": { "$ref": "#/$defs/path" },
+        "resolutionPath": { "$ref": "#/$defs/nullableString" },
+        "reportLevel": { "enum": ["error", "warning", "info"] },
+        "dryRun": { "type": "boolean" },
+        "counts": { "$ref": "#/$defs/migrationCounts" },
+        "errorCount": { "$ref": "#/$defs/nonNegativeInteger" },
+        "warningCount": { "$ref": "#/$defs/nonNegativeInteger" },
+        "infoCount": { "$ref": "#/$defs/nonNegativeInteger" },
+        "reportedIssueCount": { "$ref": "#/$defs/nonNegativeInteger" },
+        "issues": { "type": "array", "items": { "$ref": "#/$defs/migrationIssueData" } },
+        "logicalFingerprint": { "type": "string", "minLength": 1 },
+        "hasPageErrors": { "type": "boolean" },
+        "sourceModified": { "type": "boolean" },
+        "outputPublished": { "type": "boolean" },
+        "changed": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "notebookImportData": {
+      "type": "object",
+      "required": ["target", "sourceDirectory", "extensions", "nameMode", "conflictPolicy", "dryRun", "createdCount", "replacedCount", "skippedCount", "changed"],
+      "properties": {
+        "target": { "$ref": "#/$defs/notebookReference" },
+        "sourceDirectory": { "$ref": "#/$defs/path" },
+        "extensions": { "$ref": "#/$defs/stringArray" },
+        "nameMode": { "enum": ["preserve-selected-extension", "strip-selected-extension"] },
+        "conflictPolicy": { "enum": ["fail", "skip", "replace"] },
+        "dryRun": { "type": "boolean" },
+        "createdCount": { "$ref": "#/$defs/nonNegativeInteger" },
+        "replacedCount": { "$ref": "#/$defs/nonNegativeInteger" },
+        "skippedCount": { "$ref": "#/$defs/nonNegativeInteger" },
+        "changed": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "notebookExportData": {
+      "type": "object",
+      "required": ["source", "destinationDirectory", "nameMode", "nameConflictPolicy", "exportedCount", "destinationPublished", "changed"],
+      "properties": {
+        "source": { "$ref": "#/$defs/notebookReference" },
+        "destinationDirectory": { "$ref": "#/$defs/path" },
+        "nameMode": { "enum": ["preserve-portable-extension", "append-text-extension"] },
+        "nameConflictPolicy": { "enum": ["fail", "id-suffix"] },
+        "exportedCount": { "$ref": "#/$defs/nonNegativeInteger" },
+        "destinationPublished": { "type": "boolean" },
+        "changed": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "pageData": {
+      "type": "object",
+      "required": ["pageId", "name", "createTimeUtc", "updateTimeUtc", "revision", "tags", "body"],
+      "properties": {
+        "pageId": { "$ref": "#/$defs/pageId" },
+        "name": { "type": "string" },
+        "createTimeUtc": { "$ref": "#/$defs/timestampUtc" },
+        "updateTimeUtc": { "$ref": "#/$defs/timestampUtc" },
+        "revision": { "$ref": "#/$defs/positiveInteger" },
+        "tags": { "$ref": "#/$defs/stringArray" },
+        "body": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "pageSummaryData": {
+      "type": "object",
+      "required": ["pageId", "name", "createTimeUtc", "updateTimeUtc", "revision", "tags"],
+      "properties": {
+        "pageId": { "$ref": "#/$defs/pageId" },
+        "name": { "type": "string" },
+        "createTimeUtc": { "$ref": "#/$defs/timestampUtc" },
+        "updateTimeUtc": { "$ref": "#/$defs/timestampUtc" },
+        "revision": { "$ref": "#/$defs/positiveInteger" },
+        "tags": { "oneOf": [{ "$ref": "#/$defs/stringArray" }, { "type": "null" }] }
+      },
+      "additionalProperties": false
+    },
+    "pageListData": {
+      "type": "object",
+      "required": ["pages", "hasMore"],
+      "properties": {
+        "pages": { "type": "array", "items": { "$ref": "#/$defs/pageSummaryData" } },
+        "hasMore": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "searchMatchData": {
+      "type": "object",
+      "required": ["start", "length"],
+      "properties": {
+        "start": { "$ref": "#/$defs/nonNegativeInteger" },
+        "length": { "$ref": "#/$defs/positiveInteger" }
+      },
+      "additionalProperties": false
+    },
+    "searchSnippetData": {
+      "type": "object",
+      "required": ["text", "offsetUnit", "matches"],
+      "properties": {
+        "text": { "type": "string" },
+        "offsetUnit": { "const": "utf16-code-unit" },
+        "matches": { "type": "array", "items": { "$ref": "#/$defs/searchMatchData" } }
+      },
+      "additionalProperties": false
+    },
+    "pageFindItemData": {
+      "type": "object",
+      "required": ["pageId", "name", "updateTimeUtc", "snippet"],
+      "properties": {
+        "pageId": { "$ref": "#/$defs/pageId" },
+        "name": { "type": "string" },
+        "updateTimeUtc": { "$ref": "#/$defs/timestampUtc" },
+        "snippet": { "oneOf": [{ "$ref": "#/$defs/searchSnippetData" }, { "type": "null" }] }
+      },
+      "additionalProperties": false
+    },
+    "pageFindData": {
+      "type": "object",
+      "required": ["pages", "hasMore"],
+      "properties": {
+        "pages": { "type": "array", "items": { "$ref": "#/$defs/pageFindItemData" } },
+        "hasMore": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "pageMutationData": {
+      "type": "object",
+      "required": ["pageId", "name", "previousRevision", "revision", "changed", "updateTimeUtc"],
+      "properties": {
+        "pageId": { "$ref": "#/$defs/pageId" },
+        "name": { "type": "string" },
+        "previousRevision": { "$ref": "#/$defs/nonNegativeInteger" },
+        "revision": { "$ref": "#/$defs/positiveInteger" },
+        "changed": { "type": "boolean" },
+        "updateTimeUtc": { "$ref": "#/$defs/timestampUtc" }
+      },
+      "additionalProperties": false
+    },
+    "pageDeleteData": {
+      "type": "object",
+      "required": ["pageId", "name", "previousRevision", "revision", "changed", "dryRun", "deleted", "updateTimeUtc"],
+      "properties": {
+        "pageId": { "$ref": "#/$defs/pageId" },
+        "name": { "type": "string" },
+        "previousRevision": { "$ref": "#/$defs/positiveInteger" },
+        "revision": { "$ref": "#/$defs/positiveInteger" },
+        "changed": { "type": "boolean" },
+        "dryRun": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "updateTimeUtc": { "$ref": "#/$defs/timestampUtc" }
+      },
+      "additionalProperties": false
+    },
+    "tagCatalogEntryData": {
+      "type": "object",
+      "required": ["label", "usageCount"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "usageCount": { "$ref": "#/$defs/positiveInteger" }
+      },
+      "additionalProperties": false
+    },
+    "tagCatalogData": {
+      "type": "object",
+      "required": ["tags"],
+      "properties": {
+        "tags": { "type": "array", "items": { "$ref": "#/$defs/tagCatalogEntryData" } }
+      },
+      "additionalProperties": false
+    },
+    "pageTagsData": {
+      "type": "object",
+      "required": ["pageId", "name", "revision", "tags"],
+      "properties": {
+        "pageId": { "$ref": "#/$defs/pageId" },
+        "name": { "type": "string" },
+        "revision": { "$ref": "#/$defs/positiveInteger" },
+        "tags": { "$ref": "#/$defs/stringArray" }
+      },
+      "additionalProperties": false
+    },
+    "tagMutationData": {
+      "type": "object",
+      "required": ["pageId", "name", "previousRevision", "revision", "changed", "tags"],
+      "properties": {
+        "pageId": { "$ref": "#/$defs/pageId" },
+        "name": { "type": "string" },
+        "previousRevision": { "$ref": "#/$defs/positiveInteger" },
+        "revision": { "$ref": "#/$defs/positiveInteger" },
+        "changed": { "type": "boolean" },
+        "tags": { "$ref": "#/$defs/stringArray" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

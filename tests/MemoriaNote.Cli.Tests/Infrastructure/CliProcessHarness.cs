@@ -134,7 +134,8 @@ internal sealed class CliProcessHarness : IDisposable
             throw new ArgumentOutOfRangeException(nameof(timeout));
 
         cancellationToken.ThrowIfCancellationRequested();
-        var startInfo = CreateStartInfo(arguments);
+        var argumentArray = arguments.ToArray();
+        var startInfo = CreateStartInfo(argumentArray);
         using var process = Process.Start(startInfo) ??
             throw new InvalidOperationException("The CLI process could not be started.");
         var standardOutput = ReadAllBytesAsync(process.StandardOutput.BaseStream);
@@ -188,10 +189,15 @@ internal sealed class CliProcessHarness : IDisposable
         }
 
         SqliteConnection.ClearAllPools();
-        return new CliProcessResult(
+        var result = new CliProcessResult(
             process.ExitCode,
             await standardOutput,
             await standardError);
+        ApiV1SchemaConformance.Validate(
+            argumentArray,
+            result.StandardOutput,
+            result.ExitCode);
+        return result;
     }
 
     ProcessStartInfo CreateStartInfo(IEnumerable<string> arguments)

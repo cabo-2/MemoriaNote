@@ -1,0 +1,1 @@
+{"format":"memorianote.cli-api","version":1,"operation":"pages.get","outcome":"success","exitStatus":0,"data":{"pageId":"744ffba0-0000-0000-0000-000000000000","name":"meeting-notes","createTimeUtc":"2026-12-13T01:02:03.0000000Z","updateTimeUtc":"2026-12-13T01:03:00.0000000Z","revision":2,"tags":["active","project"],"body":"Agenda\n"},"warnings":[]}

@@ -174,6 +174,77 @@ class ProcessContractTests(unittest.TestCase):
         self.assertIn("error", str(caught.exception))
 
 
+class ApiV1ContractTests(unittest.TestCase):
+    def test_single_document_requires_exact_envelope_and_exit(self) -> None:
+        result = VERIFY.CommandResult(
+            ("mn", "api", "v1", "workspace.status"),
+            0,
+            json.dumps(
+                {
+                    "format": "memorianote.cli-api",
+                    "version": 1,
+                    "operation": "workspace.status",
+                    "outcome": "success",
+                    "exitStatus": 0,
+                    "data": {},
+                    "warnings": [],
+                },
+                separators=(",", ":"),
+            ).encode("utf-8")
+            + b"\n",
+            b"",
+        )
+
+        document = VERIFY.require_api_document(result, "workspace.status")
+
+        self.assertEqual(document["operation"], "workspace.status")
+
+    def test_single_document_rejects_exit_mismatch(self) -> None:
+        result = VERIFY.CommandResult(
+            ("mn", "api", "v1", "workspace.status"),
+            2,
+            b'{"format":"memorianote.cli-api","version":1,'
+            b'"operation":"workspace.status","outcome":"success",'
+            b'"exitStatus":0,"data":{},"warnings":[]}\n',
+            b"",
+        )
+
+        with self.assertRaisesRegex(VERIFY.VerificationError, "invalid API v1 envelope"):
+            VERIFY.require_api_document(result, "workspace.status")
+
+    def test_stream_requires_sequence_and_matching_terminal(self) -> None:
+        result = VERIFY.CommandResult(
+            ("mn", "api", "v1", "pages.find", "term", "--stream"),
+            0,
+            b'{"format":"memorianote.cli-api-stream","version":1,'
+            b'"operation":"pages.find","record":"item","sequence":1,'
+            b'"data":{}}\n'
+            b'{"format":"memorianote.cli-api-stream","version":1,'
+            b'"operation":"pages.find","record":"result",'
+            b'"outcome":"success","exitStatus":0,"emittedCount":1,'
+            b'"hasMore":false,"warnings":[]}\n',
+            b"",
+        )
+
+        items, terminal = VERIFY.require_api_stream(result, "pages.find")
+
+        self.assertEqual(len(items), 1)
+        self.assertEqual(terminal["emittedCount"], 1)
+
+    def test_stream_rejects_missing_terminal(self) -> None:
+        result = VERIFY.CommandResult(
+            ("mn", "api", "v1", "pages.list", "--stream"),
+            0,
+            b'{"format":"memorianote.cli-api-stream","version":1,'
+            b'"operation":"pages.list","record":"item","sequence":1,'
+            b'"data":{}}\n',
+            b"",
+        )
+
+        with self.assertRaisesRegex(VERIFY.VerificationError, "missing its terminal"):
+            VERIFY.require_api_stream(result, "pages.list")
+
+
 class TemporaryStateTests(unittest.TestCase):
     def test_success_removes_temporary_state(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
