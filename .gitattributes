@@ -4,4 +4,5 @@ reference/archive/v1/content-models/*/examples/** text eol=lf
 performance/datasets/**/*.ndjson text eol=lf
 core/Persistence/SchemaV2/**/*.sql text eol=lf
 core/Persistence/SchemaV2/**/*.json text eol=lf
+reference/cli-api/v1/** text eol=lf
 LICENSE text eol=lf
