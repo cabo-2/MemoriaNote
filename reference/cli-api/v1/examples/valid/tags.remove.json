@@ -1,0 +1,1 @@
+{"format":"memorianote.cli-api","version":1,"operation":"tags.remove","outcome":"success","exitStatus":0,"data":{"pageId":"744ffba0-0000-0000-0000-000000000000","name":"meeting-notes","previousRevision":3,"revision":4,"changed":true,"tags":["project","review"]},"warnings":[]}

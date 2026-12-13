@@ -144,6 +144,10 @@ internal sealed class CliInProcessHarness : IDisposable
                 exitCode,
                 output.ToString(),
                 error.ToString());
+            ApiV1SchemaConformance.Validate(
+                argumentArray,
+                result.StandardOutput,
+                result.ExitCode);
         }
         catch (Exception exception)
         {

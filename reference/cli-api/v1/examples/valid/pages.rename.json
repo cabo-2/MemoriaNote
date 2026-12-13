@@ -1,0 +1,1 @@
+{"format":"memorianote.cli-api","version":1,"operation":"pages.rename","outcome":"success","exitStatus":0,"data":{"pageId":"744ffba0-0000-0000-0000-000000000000","name":"project-notes","previousRevision":2,"revision":3,"changed":true,"updateTimeUtc":"2026-12-13T01:04:00.0000000Z"},"warnings":[]}

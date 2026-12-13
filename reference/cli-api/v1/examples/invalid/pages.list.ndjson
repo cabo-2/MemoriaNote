@@ -1,0 +1,2 @@
+{"format":"memorianote.cli-api-stream","version":1,"operation":"pages.list","record":"item","sequence":0,"data":{}}
+{"format":"memorianote.cli-api-stream","version":1,"operation":"pages.list","record":"result","outcome":"success","exitStatus":0,"emittedCount":1,"hasMore":false,"warnings":[]}

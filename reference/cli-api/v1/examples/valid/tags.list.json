@@ -1,0 +1,1 @@
+{"format":"memorianote.cli-api","version":1,"operation":"tags.list","outcome":"success","exitStatus":0,"data":{"tags":[{"label":"active","usageCount":1},{"label":"project","usageCount":1}]},"warnings":[]}

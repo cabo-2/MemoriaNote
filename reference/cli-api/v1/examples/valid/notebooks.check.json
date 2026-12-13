@@ -1,0 +1,1 @@
+{"format":"memorianote.cli-api","version":1,"operation":"notebooks.check","outcome":"success","exitStatus":0,"data":{"sourcePath":"/home/example/notes/work.mnote","formatVersion":2,"valid":true,"sourceModified":false,"issueCount":0,"layers":[{"layer":"identity","status":"passed","issues":[]}]},"warnings":[]}

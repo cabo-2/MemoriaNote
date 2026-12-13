@@ -1,0 +1,1 @@
+{"format":"memorianote.cli-api","version":1,"operation":"workspace.status","outcome":"success","exitStatus":0,"data":{"workspacePath":"/home/example/notes","selection":null,"status":"root","subject":"workspace","formatVersion":null},"warnings":[]}
