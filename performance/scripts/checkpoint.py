@@ -50,6 +50,7 @@ DEFAULT_CACHE_ROOT = Path("performance/.cache")
 DEFAULT_RESULTS_ROOT = Path("performance/results")
 DEFAULT_REPORTS_ROOT = Path("performance/reports")
 DEFAULT_TEMPORARY_ROOT = Path("performance/.tmp/checkpoints")
+FIXTURE_SUPPORT_LEVELS = {"phase-14", "phase-16"}
 
 
 class WorkflowError(RuntimeError):
@@ -86,6 +87,17 @@ class FixtureInput:
     archive_path: Path
     descriptor_path: Path
     descriptor: dict
+
+
+@dataclass(frozen=True)
+class RunSelection:
+    scenario_ids_by_spec: Mapping[str, tuple[str, ...]]
+    run_specs: tuple[str, ...]
+    fixture_run_specs: tuple[str, ...]
+    scenarios: tuple[str, ...]
+    groups: tuple[str, ...]
+    conditions: tuple[str, ...]
+    is_full: bool
 
 
 DownloadFunction = Callable[[str, BinaryIO], None]
@@ -180,6 +192,24 @@ def parse_arguments(arguments: Sequence[str]) -> argparse.Namespace:
         "--keep-temporary",
         action="store_true",
         help="Retain the session temporary directory after the run.",
+    )
+    run.add_argument(
+        "--scenario",
+        action="append",
+        default=[],
+        help="Run an exact scenario ID; repeat to select more than one.",
+    )
+    run.add_argument(
+        "--scenario-group",
+        action="append",
+        default=[],
+        help="Run scenarios in a manifest group; repeat to select multiple groups.",
+    )
+    run.add_argument(
+        "--condition",
+        action="append",
+        default=[],
+        help="Run every variant of a comparison condition; repeatable.",
     )
 
     report = subparsers.add_parser(
@@ -868,6 +898,7 @@ def runner_arguments(
     power_mode_note: str | None,
     keep_temporary: bool,
     fixture: FixtureInput | None = None,
+    scenario_ids: Sequence[str] = (),
 ) -> list[str]:
     arguments = runner_base_arguments(action)
     arguments.extend(
@@ -926,10 +957,14 @@ def runner_arguments(
         arguments.extend(["--output", str(output_path)])
     if keep_temporary:
         arguments.append("--keep-temporary")
+    for scenario_id in scenario_ids:
+        arguments.extend(["--scenario", scenario_id])
     return arguments
 
 
-def session_input_records(profile_path: Path) -> list[dict]:
+def session_input_records(
+    profile_path: Path, specs: Sequence[RunSpec] = RUN_SPECS
+) -> list[dict]:
     records = [
         {
             "kind": "artifact-profile",
@@ -937,9 +972,9 @@ def session_input_records(profile_path: Path) -> list[dict]:
             "sha256": sha256_file(profile_path),
         }
     ]
-    paths = {spec.scenario_manifest for spec in RUN_SPECS}
+    paths = {spec.scenario_manifest for spec in specs}
     paths.update(
-        spec.dataset_manifest for spec in RUN_SPECS if spec.dataset_manifest is not None
+        spec.dataset_manifest for spec in specs if spec.dataset_manifest is not None
     )
     for relative_path in sorted(paths, key=lambda value: value.as_posix()):
         path = REPOSITORY_ROOT / relative_path
@@ -965,6 +1000,123 @@ def validate_roadmap_id(value: str) -> None:
 def validate_operator_text(value: str, field: str) -> None:
     if not value.strip() or "\n" in value or "\r" in value:
         raise WorkflowError(f"{field} must be a non-empty single-line value.")
+
+
+def resolve_run_selection(arguments: argparse.Namespace) -> RunSelection:
+    requested_scenarios = tuple(dict.fromkeys(getattr(arguments, "scenario", []) or []))
+    requested_groups = tuple(
+        dict.fromkeys(getattr(arguments, "scenario_group", []) or [])
+    )
+    requested_conditions = tuple(
+        dict.fromkeys(getattr(arguments, "condition", []) or [])
+    )
+    for field, values in (
+        ("scenario", requested_scenarios),
+        ("scenario-group", requested_groups),
+        ("condition", requested_conditions),
+    ):
+        for value in values:
+            if not IDENTIFIER_PATTERN.fullmatch(value):
+                raise WorkflowError(f"{field} contains unsupported characters: {value}")
+
+    if not (requested_scenarios or requested_groups or requested_conditions):
+        return RunSelection(
+            scenario_ids_by_spec={spec.name: () for spec in RUN_SPECS},
+            run_specs=tuple(spec.name for spec in RUN_SPECS),
+            fixture_run_specs=tuple(
+                spec.name for spec in RUN_SPECS if spec.fixture_scale is not None
+            ),
+            scenarios=(),
+            groups=(),
+            conditions=(),
+            is_full=True,
+        )
+
+    scenario_ids_by_spec: dict[str, tuple[str, ...]] = {}
+    known_scenarios: set[str] = set()
+    known_groups: set[str] = set()
+    known_conditions: set[str] = set()
+    fixture_run_specs: list[str] = []
+    for spec in RUN_SPECS:
+        document = read_json(
+            REPOSITORY_ROOT / spec.scenario_manifest,
+            f"Scenario manifest for {spec.name}",
+        )
+        scenarios = document.get("scenarios")
+        if not isinstance(scenarios, list):
+            raise WorkflowError(f"Scenario manifest for {spec.name} has no scenarios array.")
+        selected: list[str] = []
+        needs_fixture = False
+        for scenario in scenarios:
+            if not isinstance(scenario, dict):
+                raise WorkflowError(f"Scenario manifest for {spec.name} is malformed.")
+            scenario_id = require_text(scenario.get("scenarioId"), "scenarioId")
+            groups = scenario.get("groups", [])
+            comparison = scenario.get("comparison")
+            if not isinstance(groups, list) or not all(
+                isinstance(value, str) for value in groups
+            ):
+                raise WorkflowError(f"Scenario groups for {scenario_id} are malformed.")
+            condition = (
+                comparison.get("conditionId")
+                if isinstance(comparison, dict)
+                else None
+            )
+            known_scenarios.add(scenario_id)
+            known_groups.update(groups)
+            if isinstance(condition, str):
+                known_conditions.add(condition)
+            if requested_scenarios and scenario_id not in requested_scenarios:
+                continue
+            if requested_groups and not set(groups).intersection(requested_groups):
+                continue
+            if requested_conditions and condition not in requested_conditions:
+                continue
+            selected.append(scenario_id)
+            if "{datasetArchive}" in json.dumps(scenario, ensure_ascii=False):
+                needs_fixture = True
+        if selected:
+            scenario_ids_by_spec[spec.name] = tuple(selected)
+            if needs_fixture:
+                fixture_run_specs.append(spec.name)
+
+    for field, requested, known in (
+        ("scenario", requested_scenarios, known_scenarios),
+        ("scenario-group", requested_groups, known_groups),
+        ("condition", requested_conditions, known_conditions),
+    ):
+        unknown = sorted(set(requested) - known)
+        if unknown:
+            raise WorkflowError(f"Unknown {field} values: {', '.join(unknown)}")
+    if not scenario_ids_by_spec:
+        raise WorkflowError("Scenario selection did not match any scenario.")
+    return RunSelection(
+        scenario_ids_by_spec=scenario_ids_by_spec,
+        run_specs=tuple(
+            spec.name for spec in RUN_SPECS if spec.name in scenario_ids_by_spec
+        ),
+        fixture_run_specs=tuple(fixture_run_specs),
+        scenarios=requested_scenarios,
+        groups=requested_groups,
+        conditions=requested_conditions,
+        is_full=False,
+    )
+
+
+def support_level_uses_tagged_fixtures(value: object) -> bool:
+    return value in FIXTURE_SUPPORT_LEVELS
+
+
+def selected_tagged_fixture_specs(
+    support_level: object,
+    selection: RunSelection,
+    specs: Sequence[RunSpec],
+) -> tuple[RunSpec, ...]:
+    if not support_level_uses_tagged_fixtures(support_level):
+        return ()
+    return tuple(
+        spec for spec in specs if spec.name in selection.fixture_run_specs
+    )
 
 
 def prepare_workflow(arguments: argparse.Namespace) -> None:
@@ -997,6 +1149,8 @@ def create_session_record(
     profile: Mapping[str, object],
     host: HostIdentity,
     sdk_version: str,
+    selection: RunSelection,
+    specs: Sequence[RunSpec],
 ) -> dict:
     return {
         "schemaVersion": SESSION_SCHEMA_VERSION,
@@ -1023,7 +1177,15 @@ def create_session_record(
                 "scenarioSupportLevel",
             )
         },
-        "inputs": session_input_records(profile_path),
+        "inputs": session_input_records(profile_path, specs),
+        "selection": {
+            "scenarios": list(selection.scenarios),
+            "groups": list(selection.groups),
+            "conditions": list(selection.conditions),
+            "runSpecs": list(selection.run_specs),
+            "fixtureRunSpecs": list(selection.fixture_run_specs),
+            "full": selection.is_full,
+        },
         "fixtures": [],
         "results": [],
         "failures": [],
@@ -1036,6 +1198,10 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
     validate_operator_text(arguments.environment_label, "environment-label")
     if arguments.power_mode_note:
         validate_operator_text(arguments.power_mode_note, "power-mode-note")
+    selection = resolve_run_selection(arguments)
+    active_specs = tuple(
+        spec for spec in RUN_SPECS if spec.name in selection.run_specs
+    )
     host = detect_host()
     profile_path = resolve_from_repository(arguments.artifact_profile)
     repository_relative(profile_path)
@@ -1049,7 +1215,7 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
         profile, cache_root, arguments.artifact_input
     )
     prepared_roots: dict[str, Path] = {}
-    for spec in RUN_SPECS:
+    for spec in active_specs:
         if spec.dataset_manifest is not None:
             prepared_roots[spec.name] = verify_dataset(
                 REPOSITORY_ROOT / spec.dataset_manifest, cache_root
@@ -1086,6 +1252,8 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
         profile,
         host,
         sdk_version,
+        selection,
+        active_specs,
     )
     write_json_new_or_replace(session_path, session)
     stage = "artifact-preflight"
@@ -1095,39 +1263,39 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
         )
         verify_product_version(profile, executable)
         fixtures: dict[str, FixtureInput] = {}
-        if profile["scenarioSupportLevel"] == "phase-14":
-            for spec in RUN_SPECS:
-                if spec.fixture_scale is None:
-                    continue
-                stage = f"fixture:{spec.name}"
-                fixture = materialize_tagged_fixture(
-                    spec,
-                    prepared_roots[spec.name],
-                    work_root / "fixtures" / spec.name,
-                )
-                fixtures[spec.name] = fixture
-                descriptor = fixture.descriptor
-                archive = descriptor["archive"]
-                assert isinstance(archive, dict)
-                session["fixtures"].append(
-                    {
-                        "result": spec.name,
-                        "kind": "tagged-cm2",
-                        "version": descriptor["fixtureVersion"],
-                        "logicalId": descriptor["logicalId"],
-                        "datasetId": descriptor["datasetId"],
-                        "datasetVersion": descriptor["datasetVersion"],
-                        "preparedSha256": descriptor["preparedSha256"],
-                        "scaleId": descriptor["scaleId"],
-                        "archiveSha256": archive["sha256"],
-                        "pageCount": descriptor["pageCount"],
-                        "taggedPageCount": descriptor["taggedPageCount"],
-                        "untaggedPageCount": descriptor["untaggedPageCount"],
-                        "distinctTagCount": descriptor["distinctTagCount"],
-                    }
-                )
-                write_json_new_or_replace(session_path, session)
-        for spec in RUN_SPECS:
+        for spec in selected_tagged_fixture_specs(
+            profile["scenarioSupportLevel"], selection, active_specs
+        ):
+            stage = f"fixture:{spec.name}"
+            fixture = materialize_tagged_fixture(
+                spec,
+                prepared_roots[spec.name],
+                work_root / "fixtures" / spec.name,
+            )
+            fixtures[spec.name] = fixture
+            descriptor = fixture.descriptor
+            archive = descriptor["archive"]
+            assert isinstance(archive, dict)
+            session["fixtures"].append(
+                {
+                    "result": spec.name,
+                    "kind": "tagged-cm2",
+                    "version": descriptor["fixtureVersion"],
+                    "logicalId": descriptor["logicalId"],
+                    "datasetId": descriptor["datasetId"],
+                    "datasetVersion": descriptor["datasetVersion"],
+                    "preparedSha256": descriptor["preparedSha256"],
+                    "scaleId": descriptor["scaleId"],
+                    "archiveSha256": archive["sha256"],
+                    "pageCount": descriptor["pageCount"],
+                    "taggedPageCount": descriptor["taggedPageCount"],
+                    "untaggedPageCount": descriptor["untaggedPageCount"],
+                    "distinctTagCount": descriptor["distinctTagCount"],
+                }
+            )
+            write_json_new_or_replace(session_path, session)
+        for spec in active_specs:
+            selected_ids = selection.scenario_ids_by_spec[spec.name]
             stage = f"describe:{spec.name}"
             describe = run_command(
                 runner_arguments(
@@ -1143,6 +1311,7 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
                     arguments.power_mode_note,
                     arguments.keep_temporary,
                     fixtures.get(spec.name),
+                    selected_ids,
                 ),
                 REPOSITORY_ROOT,
             )
@@ -1164,6 +1333,7 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
                     arguments.power_mode_note,
                     arguments.keep_temporary,
                     fixtures.get(spec.name),
+                    selected_ids,
                 ),
                 REPOSITORY_ROOT,
             )
@@ -1250,7 +1420,7 @@ def validate_session_record(session: Mapping[str, object]) -> None:
         raise WorkflowError("Checkpoint session schemaVersion is not supported.")
     if schema_version == SESSION_SCHEMA_VERSION:
         required.add("fixtures")
-    require_exact_keys(session, required, set(), "Checkpoint session")
+    require_exact_keys(session, required, {"selection"}, "Checkpoint session")
     require_text(session["sessionId"], "sessionId")
     roadmap_id = require_text(session["roadmapId"], "roadmapId")
     validate_roadmap_id(roadmap_id)
@@ -1298,6 +1468,44 @@ def validate_session_record(session: Mapping[str, object]) -> None:
         require_text(artifact[field], f"artifact.{field}")
     if not COMMIT_PATTERN.fullmatch(str(artifact["sourceCommit"])):
         raise WorkflowError("artifact.sourceCommit must be a full lowercase Git commit SHA.")
+
+    selection = session.get("selection")
+    if selection is not None:
+        if not isinstance(selection, dict):
+            raise WorkflowError("Checkpoint session selection must be an object.")
+        selection_fields = {
+            "scenarios",
+            "groups",
+            "conditions",
+            "runSpecs",
+            "fixtureRunSpecs",
+            "full",
+        }
+        require_exact_keys(
+            selection, selection_fields, set(), "Checkpoint session selection"
+        )
+        for field in ("scenarios", "groups", "conditions", "runSpecs", "fixtureRunSpecs"):
+            values = selection[field]
+            if not isinstance(values, list) or not all(
+                isinstance(value, str) and IDENTIFIER_PATTERN.fullmatch(value)
+                for value in values
+            ):
+                raise WorkflowError(f"selection.{field} must contain identifiers.")
+            if len(values) != len(set(values)):
+                raise WorkflowError(f"selection.{field} cannot contain duplicates.")
+        if not isinstance(selection["full"], bool):
+            raise WorkflowError("selection.full must be a boolean.")
+        known_specs = {spec.name for spec in RUN_SPECS}
+        if not set(selection["runSpecs"]).issubset(known_specs):
+            raise WorkflowError("selection.runSpecs contains an unknown run spec.")
+        if not set(selection["fixtureRunSpecs"]).issubset(
+            set(selection["runSpecs"])
+        ):
+            raise WorkflowError("selection.fixtureRunSpecs must be selected run specs.")
+        if selection["full"] and any(
+            selection[field] for field in ("scenarios", "groups", "conditions")
+        ):
+            raise WorkflowError("A full selection cannot contain selectors.")
 
     inputs = session["inputs"]
     fixtures = session.get("fixtures", [])
@@ -1402,17 +1610,24 @@ def validate_session_record(session: Mapping[str, object]) -> None:
     if session["status"] == "valid":
         if runner is None:
             raise WorkflowError("Valid checkpoint session does not identify the runner.")
-        expected_names = [spec.name for spec in RUN_SPECS]
+        expected_names = (
+            list(selection["runSpecs"])
+            if isinstance(selection, dict)
+            else [spec.name for spec in RUN_SPECS]
+        )
         if result_names != expected_names:
             raise WorkflowError("Valid checkpoint session does not contain every result.")
         if any(item["status"] != "valid" or not item["validated"] for item in results):
             raise WorkflowError("Valid checkpoint session contains an invalid result entry.")
         support_level = artifact["scenarioSupportLevel"]
-        expected_fixture_results = (
-            [spec.name for spec in RUN_SPECS if spec.fixture_scale is not None]
-            if support_level == "phase-14"
-            else []
-        )
+        if support_level in FIXTURE_SUPPORT_LEVELS:
+            expected_fixture_results = (
+                list(selection["fixtureRunSpecs"])
+                if isinstance(selection, dict)
+                else [spec.name for spec in RUN_SPECS if spec.fixture_scale is not None]
+            )
+        else:
+            expected_fixture_results = []
         if fixture_results != expected_fixture_results:
             raise WorkflowError("Valid checkpoint session has incorrect fixture identities.")
     for item in failures:
@@ -1527,6 +1742,28 @@ def format_milliseconds(value: object) -> str:
     return f"{value / 1_000_000:.3f}"
 
 
+def nearest_rank(values: Sequence[int], percentile: float) -> int | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    rank = max(1, int(len(ordered) * percentile + 0.999999999))
+    return ordered[rank - 1]
+
+
+def format_sample_bytes(values: Sequence[int]) -> str:
+    if not values:
+        return "N/A"
+    minimum = min(values)
+    maximum = max(values)
+    return str(minimum) if minimum == maximum else f"{minimum}–{maximum} (varies)"
+
+
+def format_delta(value: object, baseline: object) -> str:
+    if not isinstance(value, int) or not isinstance(baseline, int) or baseline == 0:
+        return "N/A"
+    return f"{(value / baseline - 1) * 100:+.2f}%"
+
+
 def render_report(session: Mapping[str, object], results: Sequence[dict]) -> str:
     validate_session_record(session)
     validate_report_inputs(session, results)
@@ -1549,6 +1786,19 @@ def render_report(session: Mapping[str, object], results: Sequence[dict]) -> str
         f"- Started at: {code(session['startedAtUtc'])}",
         f"- Finished at: {code(session['endedAtUtc'] or 'N/A')}",
         f"- Raw results: {code('performance/results/' + str(session['roadmapId']).lower() + '/' + str(session['sessionId']))}",
+    ]
+    selection = session.get("selection")
+    if isinstance(selection, dict):
+        lines.extend(
+            [
+                f"- Scenario selection: {code('full' if selection['full'] else 'partial')}",
+                f"- Scenario groups: {code(', '.join(selection['groups']) or 'all')}",
+                f"- Comparison conditions: {code(', '.join(selection['conditions']) or 'all')}",
+                f"- Exact scenarios: {code(', '.join(selection['scenarios']) or 'all')}",
+            ]
+        )
+    lines.extend(
+        [
         "",
         "## Reference environment",
         "",
@@ -1562,7 +1812,8 @@ def render_report(session: Mapping[str, object], results: Sequence[dict]) -> str
         f"| Installed memory | {format_bytes(environment.get('installedMemoryBytes'))} |",
         f"| Filesystem | {markdown(environment.get('fileSystem', 'N/A'))} |",
         f"| .NET SDK | {markdown(session['dotnetSdkVersion'])} |",
-    ]
+        ]
+    )
     if environment.get("powerModeNote"):
         lines.append(f"| Power mode | {markdown(environment['powerModeNote'])} |")
 
@@ -1667,6 +1918,75 @@ def render_report(session: Mapping[str, object], results: Sequence[dict]) -> str
                 f"{format_milliseconds(summary.get('minNanoseconds'))} | "
                 f"{format_milliseconds(summary.get('maxNanoseconds'))} | "
                 f"{format_milliseconds(summary.get('arithmeticMeanNanoseconds'))} |"
+            )
+
+    comparison_entries = []
+    human_baselines = {}
+    for result, entry in zip(results, session_results, strict=True):
+        result_name = entry["name"]
+        for scenario in result.get("scenarioResults", []):
+            comparison = scenario.get("comparison")
+            summary = scenario.get("summary") or {}
+            if not isinstance(comparison, dict):
+                continue
+            key = (result_name, comparison.get("conditionId"))
+            if comparison.get("variant") == "human" and scenario.get("status") == "valid":
+                human_baselines[key] = (
+                    summary.get("p50Nanoseconds"),
+                    summary.get("p95Nanoseconds"),
+                )
+            comparison_entries.append((result_name, scenario, comparison, summary))
+
+    if comparison_entries:
+        lines.extend(
+            [
+                "",
+                "## Presentation comparisons",
+                "",
+                "Latency deltas use the human variant in the same result and logical condition. "
+                "Peak working set uses nearest-rank p50 over available samples.",
+                "",
+                "| Result | Condition | Variant | Items | Status | n | p50 ms | p95 ms | p50 delta | p95 delta | stdout bytes | peak working set p50 |",
+                "| --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for result_name, scenario, comparison, summary in comparison_entries:
+            samples = scenario.get("samples") or []
+            stdout_values = [
+                sample["standardOutputBytes"]
+                for sample in samples
+                if isinstance(sample.get("standardOutputBytes"), int)
+            ]
+            peak_values = [
+                sample["peakWorkingSetBytes"]
+                for sample in samples
+                if isinstance(sample.get("peakWorkingSetBytes"), int)
+            ]
+            key = (result_name, comparison.get("conditionId"))
+            baseline = human_baselines.get(key, (None, None))
+            variant = comparison.get("variant")
+            p50_delta = (
+                "baseline"
+                if variant == "human"
+                else format_delta(summary.get("p50Nanoseconds"), baseline[0])
+            )
+            p95_delta = (
+                "baseline"
+                if variant == "human"
+                else format_delta(summary.get("p95Nanoseconds"), baseline[1])
+            )
+            peak_p50 = nearest_rank(peak_values, 0.50)
+            lines.append(
+                f"| {markdown(result_name)} | {markdown(comparison.get('conditionId', 'N/A'))} | "
+                f"{markdown(variant or 'N/A')} | "
+                f"{markdown(comparison.get('expectedLogicalItemCount', 'N/A'))} | "
+                f"{markdown(scenario.get('status', 'N/A'))} | "
+                f"{markdown(summary.get('sampleCount', 'N/A'))} | "
+                f"{format_milliseconds(summary.get('p50Nanoseconds'))} | "
+                f"{format_milliseconds(summary.get('p95Nanoseconds'))} | "
+                f"{p50_delta} | {p95_delta} | "
+                f"{format_sample_bytes(stdout_values)} | "
+                f"{markdown(peak_p50 if peak_p50 is not None else 'N/A')} |"
             )
 
     failures = session["failures"]

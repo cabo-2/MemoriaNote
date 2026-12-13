@@ -10,6 +10,7 @@ internal static partial class ManifestValidators
     static readonly HashSet<string> CacheModes =
         ["process-cold", "warm-reopen", "fresh-state", "os-cold-diagnostic"];
     static readonly HashSet<string> ResetPolicies = ["per-trial", "reuse-state"];
+    static readonly HashSet<string> ApiJsonModes = ["single-document", "stream"];
 
     internal static IReadOnlyList<string> Validate(ScenarioManifestDocument manifest)
     {
@@ -24,6 +25,7 @@ internal static partial class ManifestValidators
             issues.Add("scenarios must contain at least one scenario.");
 
         var identifiers = new HashSet<string>(StringComparer.Ordinal);
+        var comparisons = new HashSet<string>(StringComparer.Ordinal);
         foreach (var scenario in manifest.Scenarios)
         {
             var prefix = string.IsNullOrWhiteSpace(scenario.ScenarioId)
@@ -38,6 +40,34 @@ internal static partial class ManifestValidators
                 scenario.Availability.Any(string.IsNullOrWhiteSpace))
             {
                 issues.Add($"{prefix}.availability must contain non-empty values.");
+            }
+            foreach (var group in scenario.Groups)
+                ValidateIdentifier(group, $"{prefix}.groups[]", issues);
+            if (scenario.Groups.Count != scenario.Groups.Distinct(StringComparer.Ordinal).Count())
+                issues.Add($"{prefix}.groups cannot contain duplicate values.");
+            if (scenario.Comparison != null)
+            {
+                ValidateIdentifier(
+                    scenario.Comparison.ConditionId,
+                    $"{prefix}.comparison.conditionId",
+                    issues);
+                ValidateIdentifier(
+                    scenario.Comparison.Variant,
+                    $"{prefix}.comparison.variant",
+                    issues);
+                if (scenario.Comparison.ExpectedLogicalItemCount < 0)
+                {
+                    issues.Add(
+                        $"{prefix}.comparison.expectedLogicalItemCount " +
+                        "cannot be negative.");
+                }
+                var comparisonKey =
+                    $"{scenario.Comparison.ConditionId}\0{scenario.Comparison.Variant}";
+                if (!comparisons.Add(comparisonKey))
+                {
+                    issues.Add(
+                        $"{prefix}.comparison condition and variant are duplicated.");
+                }
             }
             if (!ArtifactInputKinds.Contains(scenario.ArtifactInputKind))
                 issues.Add($"{prefix}.artifactInputKind is not supported.");
@@ -263,6 +293,8 @@ internal static partial class ManifestValidators
             issues.Add($"{path}.standardErrorContains cannot contain empty values.");
         if (expected.StandardOutputLineCount < 0)
             issues.Add($"{path}.standardOutputLineCount cannot be negative.");
+        if (expected.ApiJson != null)
+            ValidateApiJson(expected.ApiJson, $"{path}.apiJson", issues);
         for (var index = 0; index < expected.FileSystemEntries.Count; index++)
         {
             var entry = expected.FileSystemEntries[index];
@@ -277,6 +309,58 @@ internal static partial class ManifestValidators
             if (entry.SizeBytes < 0)
                 issues.Add($"{entryPath}.sizeBytes cannot be negative.");
             ValidateOptionalSha256(entry.Sha256, $"{entryPath}.sha256", issues);
+        }
+    }
+
+    static void ValidateApiJson(
+        ApiJsonExpectation expected,
+        string path,
+        List<string> issues)
+    {
+        if (!ApiJsonModes.Contains(expected.Mode))
+            issues.Add($"{path}.mode is not supported.");
+        ValidateIdentifier(expected.Operation, $"{path}.operation", issues);
+        if (expected.ItemCount < 0)
+            issues.Add($"{path}.itemCount cannot be negative.");
+        if (expected.Mode == "stream" && expected.ItemCount == null)
+            issues.Add($"{path}.itemCount is required for stream output.");
+        if (expected.Mode == "stream" && expected.ItemsPointer != null)
+            issues.Add($"{path}.itemsPointer is not valid for stream output.");
+        if ((expected.ItemCount == null) != (expected.ItemsPointer == null) &&
+            expected.Mode == "single-document")
+        {
+            issues.Add(
+                $"{path}.itemCount and itemsPointer must be specified together " +
+                "for single-document output.");
+        }
+        if (expected.ItemsPointer != null)
+            ValidateJsonPointer(expected.ItemsPointer, $"{path}.itemsPointer", issues);
+        foreach (var value in expected.ExpectedValues)
+            ValidateJsonPointer(value.Pointer, $"{path}.expectedValues[].pointer", issues);
+        if (expected.ExpectedValues.Select(value => value.Pointer)
+            .Distinct(StringComparer.Ordinal).Count() != expected.ExpectedValues.Count)
+        {
+            issues.Add($"{path}.expectedValues cannot contain duplicate pointers.");
+        }
+    }
+
+    static void ValidateJsonPointer(string value, string path, List<string> issues)
+    {
+        if (string.IsNullOrEmpty(value) || value[0] != '/')
+        {
+            issues.Add($"{path} must be a non-empty JSON Pointer.");
+            return;
+        }
+        for (var index = 0; index < value.Length; index++)
+        {
+            if (value[index] != '~')
+                continue;
+            if (index + 1 >= value.Length || value[index + 1] is not ('0' or '1'))
+            {
+                issues.Add($"{path} contains an invalid JSON Pointer escape.");
+                return;
+            }
+            index++;
         }
     }
 

@@ -41,10 +41,45 @@
         "standardOutputEmpty": { "type": "boolean" },
         "standardErrorEmpty": { "type": "boolean" },
         "standardOutputLineCount": { "type": "integer", "minimum": 0 },
+        "apiJson": { "$ref": "#/$defs/apiJson" },
         "fileSystemEntries": {
           "type": "array",
           "items": { "$ref": "#/$defs/fileSystemEntry" }
         }
+      }
+    },
+    "apiJson": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "operation"],
+      "properties": {
+        "mode": { "enum": ["single-document", "stream"] },
+        "operation": { "$ref": "#/$defs/identifier" },
+        "itemCount": { "type": "integer", "minimum": 0 },
+        "itemsPointer": { "type": "string", "minLength": 1 },
+        "expectedValues": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/expectedJsonValue" }
+        }
+      }
+    },
+    "expectedJsonValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pointer", "value"],
+      "properties": {
+        "pointer": { "type": "string", "minLength": 1 },
+        "value": {}
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conditionId", "variant"],
+      "properties": {
+        "conditionId": { "$ref": "#/$defs/identifier" },
+        "variant": { "$ref": "#/$defs/identifier" },
+        "expectedLogicalItemCount": { "type": "integer", "minimum": 0 }
       }
     },
     "fileSystemEntry": {
@@ -115,6 +150,12 @@
           "minItems": 1,
           "items": { "type": "string", "minLength": 1 }
         },
+        "groups": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/identifier" }
+        },
+        "comparison": { "$ref": "#/$defs/comparison" },
         "artifactInputKind": {
           "enum": ["publish-directory", "extracted-archive"]
         },

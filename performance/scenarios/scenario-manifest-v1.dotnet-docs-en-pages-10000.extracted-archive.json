@@ -5,7 +5,13 @@
       "scenarioId": "ls-pages-10000.dotnet-docs-en.extracted-archive",
       "scenarioVersion": "1",
       "description": "Lists all summaries from a notebook imported from the 10,000-page dotnet/docs corpus.",
-      "availability": ["v0.2.0", "phase-11", "phase-12", "phase-14"],
+      "availability": [
+        "v0.2.0",
+        "phase-11",
+        "phase-12",
+        "phase-14",
+        "phase-16"
+      ],
       "artifactInputKind": "extracted-archive",
       "datasetId": "dotnet-docs-en",
       "scaleId": "pages-10000",
@@ -13,13 +19,20 @@
       "arrange": [
         {
           "command": {
-            "arguments": ["--workspace", "{workspace}", "create", "benchmark"],
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
             "workingDirectory": "{working}",
             "environment": {}
           },
           "expected": {
             "exitCode": 0,
-            "standardOutputContains": ["benchmark.mnote"],
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
             "standardErrorContains": [],
             "standardOutputEmpty": false,
             "standardErrorEmpty": true,
@@ -48,7 +61,10 @@
           },
           "expected": {
             "exitCode": 0,
-            "standardOutputContains": ["Import completed:", "created=10000"],
+            "standardOutputContains": [
+              "Import completed:",
+              "created=10000"
+            ],
             "standardErrorContains": [],
             "standardOutputEmpty": false,
             "standardErrorEmpty": true
@@ -73,18 +89,248 @@
         "standardOutputContains": [],
         "standardErrorContains": [],
         "standardOutputEmpty": false,
-        "standardErrorEmpty": true
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 10000
       },
       "warmupCount": 3,
       "measurementCount": 30,
       "timeoutMilliseconds": 600000,
-      "resetPolicy": "reuse-state"
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "human-cli"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-all",
+        "variant": "human",
+        "expectedLogicalItemCount": 10000
+      }
+    },
+    {
+      "scenarioId": "pages-list-all-api-single.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-single for the pages-list-all logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        },
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "import",
+              "{dataset}/scales/pages-10000",
+              "--notebook",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Import completed:",
+              "created=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "single-document",
+          "operation": "pages.list",
+          "itemCount": 10000,
+          "itemsPointer": "/data/pages"
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-single"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-all",
+        "variant": "api-single",
+        "expectedLogicalItemCount": 10000
+      }
+    },
+    {
+      "scenarioId": "pages-list-all-api-stream.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-stream for the pages-list-all logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        },
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "import",
+              "{dataset}/scales/pages-10000",
+              "--notebook",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Import completed:",
+              "created=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--limit",
+          "10000",
+          "--stream"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "stream",
+          "operation": "pages.list",
+          "itemCount": 10000
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-stream"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-all",
+        "variant": "api-stream",
+        "expectedLogicalItemCount": 10000
+      }
     },
     {
       "scenarioId": "ls-glob-all-pages-10000.dotnet-docs-en.extracted-archive",
       "scenarioVersion": "1",
       "description": "Lists all 10,000 English corpus pages through the positional match-all glob.",
-      "availability": ["phase-11", "phase-12", "phase-14"],
+      "availability": [
+        "phase-11",
+        "phase-12",
+        "phase-14",
+        "phase-16"
+      ],
       "artifactInputKind": "extracted-archive",
       "datasetId": "dotnet-docs-en",
       "scaleId": "pages-10000",
@@ -92,13 +338,20 @@
       "arrange": [
         {
           "command": {
-            "arguments": ["--workspace", "{workspace}", "create", "benchmark"],
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
             "workingDirectory": "{working}",
             "environment": {}
           },
           "expected": {
             "exitCode": 0,
-            "standardOutputContains": ["benchmark.mnote"],
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
             "standardErrorContains": [],
             "standardOutputEmpty": false,
             "standardErrorEmpty": true
@@ -106,13 +359,24 @@
         },
         {
           "command": {
-            "arguments": ["--workspace", "{workspace}", "notebooks", "import", "{dataset}/scales/pages-10000", "--notebook", "benchmark"],
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "import",
+              "{dataset}/scales/pages-10000",
+              "--notebook",
+              "benchmark"
+            ],
             "workingDirectory": "{working}",
             "environment": {}
           },
           "expected": {
             "exitCode": 0,
-            "standardOutputContains": ["Import completed:", "created=10000"],
+            "standardOutputContains": [
+              "Import completed:",
+              "created=10000"
+            ],
             "standardErrorContains": [],
             "standardOutputEmpty": false,
             "standardErrorEmpty": true
@@ -120,432 +384,22 @@
         }
       ],
       "command": {
-        "arguments": ["--workspace", "{workspace}", "ls", "*", "--notebook", "benchmark", "--limit", "10000"],
+        "arguments": [
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "*",
+          "--notebook",
+          "benchmark",
+          "--limit",
+          "10000"
+        ],
         "workingDirectory": "{working}",
         "environment": {}
       },
       "expected": {
         "exitCode": 0,
         "standardOutputContains": [],
-        "standardErrorContains": [],
-        "standardOutputEmpty": false,
-        "standardErrorEmpty": true
-      },
-      "warmupCount": 3,
-      "measurementCount": 30,
-      "timeoutMilliseconds": 600000,
-      "resetPolicy": "reuse-state"
-    },
-    {
-      "scenarioId": "ls-glob-no-match-pages-10000.dotnet-docs-en.extracted-archive",
-      "scenarioVersion": "1",
-      "description": "Runs a deterministic no-match positional glob against 10,000 English corpus pages.",
-      "availability": ["phase-11", "phase-12", "phase-14"],
-      "artifactInputKind": "extracted-archive",
-      "datasetId": "dotnet-docs-en",
-      "scaleId": "pages-10000",
-      "cacheMode": "warm-reopen",
-      "arrange": [
-        {
-          "command": {
-            "arguments": ["--workspace", "{workspace}", "create", "benchmark"],
-            "workingDirectory": "{working}",
-            "environment": {}
-          },
-          "expected": {
-            "exitCode": 0,
-            "standardOutputContains": ["benchmark.mnote"],
-            "standardErrorContains": [],
-            "standardOutputEmpty": false,
-            "standardErrorEmpty": true
-          }
-        },
-        {
-          "command": {
-            "arguments": ["--workspace", "{workspace}", "notebooks", "import", "{dataset}/scales/pages-10000", "--notebook", "benchmark"],
-            "workingDirectory": "{working}",
-            "environment": {}
-          },
-          "expected": {
-            "exitCode": 0,
-            "standardOutputContains": ["Import completed:", "created=10000"],
-            "standardErrorContains": [],
-            "standardOutputEmpty": false,
-            "standardErrorEmpty": true
-          }
-        }
-      ],
-      "command": {
-        "arguments": ["--workspace", "{workspace}", "ls", "__memoria_note_benchmark_no_match__*", "--notebook", "benchmark"],
-        "workingDirectory": "{working}",
-        "environment": {}
-      },
-      "expected": {
-        "exitCode": 0,
-        "standardOutputContains": [],
-        "standardErrorContains": [],
-        "standardOutputEmpty": true,
-        "standardErrorEmpty": true
-      },
-      "warmupCount": 3,
-      "measurementCount": 30,
-      "timeoutMilliseconds": 600000,
-      "resetPolicy": "reuse-state"
-    },
-    {
-      "scenarioId": "find-body-no-match-pages-10000.dotnet-docs-en.extracted-archive",
-      "scenarioVersion": "1",
-      "description": "Scans all 10,000 English corpus page bodies for a deterministic absent keyword.",
-      "availability": ["phase-11", "phase-12", "phase-14"],
-      "artifactInputKind": "extracted-archive",
-      "datasetId": "dotnet-docs-en",
-      "scaleId": "pages-10000",
-      "cacheMode": "warm-reopen",
-      "arrange": [
-        {
-          "command": {
-            "arguments": ["--workspace", "{workspace}", "create", "benchmark"],
-            "workingDirectory": "{working}",
-            "environment": {}
-          },
-          "expected": {
-            "exitCode": 0,
-            "standardOutputContains": ["benchmark.mnote"],
-            "standardErrorContains": [],
-            "standardOutputEmpty": false,
-            "standardErrorEmpty": true
-          }
-        },
-        {
-          "command": {
-            "arguments": ["--workspace", "{workspace}", "notebooks", "import", "{dataset}/scales/pages-10000", "--notebook", "benchmark"],
-            "workingDirectory": "{working}",
-            "environment": {}
-          },
-          "expected": {
-            "exitCode": 0,
-            "standardOutputContains": ["Import completed:", "created=10000"],
-            "standardErrorContains": [],
-            "standardOutputEmpty": false,
-            "standardErrorEmpty": true
-          }
-        }
-      ],
-      "command": {
-        "arguments": ["--workspace", "{workspace}", "find", "memoria-note-benchmark-no-match-7f3c2d91", "--notebook", "benchmark"],
-        "workingDirectory": "{working}",
-        "environment": {}
-      },
-      "expected": {
-        "exitCode": 0,
-        "standardOutputContains": [],
-        "standardErrorContains": [],
-        "standardOutputEmpty": true,
-        "standardErrorEmpty": true
-      },
-      "warmupCount": 3,
-      "measurementCount": 30,
-      "timeoutMilliseconds": 600000,
-      "resetPolicy": "reuse-state"
-    },
-    {
-      "scenarioId": "tags-list-pages-10000.dotnet-docs-en.tagged.extracted-archive",
-      "scenarioVersion": "1",
-      "description": "Lists the distinct tag catalog restored from the tagged English CM2 fixture.",
-      "availability": ["phase-14"],
-      "artifactInputKind": "extracted-archive",
-      "datasetId": "dotnet-docs-en",
-      "scaleId": "pages-10000",
-      "cacheMode": "warm-reopen",
-      "arrange": [
-        {
-          "command": {
-            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
-            "workingDirectory": "{working}",
-            "environment": {}
-          },
-          "expected": {
-            "exitCode": 0,
-            "standardOutputContains": ["Restore completed:", "pages=10000."],
-            "standardErrorContains": [],
-            "standardOutputEmpty": false,
-            "standardErrorEmpty": true,
-            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
-          }
-        }
-      ],
-      "command": {
-        "arguments": ["--workspace", "{workspace}", "tags", "list", "--notebook", "benchmark", "--limit", "10000"],
-        "workingDirectory": "{working}",
-        "environment": {}
-      },
-      "expected": {
-        "exitCode": 0,
-        "standardOutputContains": ["framework"],
-        "standardErrorContains": [],
-        "standardOutputEmpty": false,
-        "standardErrorEmpty": true,
-        "standardOutputLineCount": 34
-      },
-      "warmupCount": 3,
-      "measurementCount": 30,
-      "timeoutMilliseconds": 600000,
-      "resetPolicy": "reuse-state"
-    },
-    {
-      "scenarioId": "ls-common-tag-pages-10000.dotnet-docs-en.tagged.extracted-archive",
-      "scenarioVersion": "1",
-      "description": "Lists English corpus pages carrying the common framework tag.",
-      "availability": ["phase-14"],
-      "artifactInputKind": "extracted-archive",
-      "datasetId": "dotnet-docs-en",
-      "scaleId": "pages-10000",
-      "cacheMode": "warm-reopen",
-      "arrange": [
-        {
-          "command": {
-            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
-            "workingDirectory": "{working}",
-            "environment": {}
-          },
-          "expected": {
-            "exitCode": 0,
-            "standardOutputContains": ["Restore completed:", "pages=10000."],
-            "standardErrorContains": [],
-            "standardOutputEmpty": false,
-            "standardErrorEmpty": true,
-            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
-          }
-        }
-      ],
-      "command": {
-        "arguments": ["--workspace", "{workspace}", "ls", "--notebook", "benchmark", "--tag", "framework", "--limit", "10000"],
-        "workingDirectory": "{working}",
-        "environment": {}
-      },
-      "expected": {
-        "exitCode": 0,
-        "standardOutputContains": ["framework/wcf/feature-details/security-protocols"],
-        "standardErrorContains": [],
-        "standardOutputEmpty": false,
-        "standardErrorEmpty": true,
-        "standardOutputLineCount": 3957
-      },
-      "warmupCount": 3,
-      "measurementCount": 30,
-      "timeoutMilliseconds": 600000,
-      "resetPolicy": "reuse-state"
-    },
-    {
-      "scenarioId": "ls-rare-tag-pages-10000.dotnet-docs-en.tagged.extracted-archive",
-      "scenarioVersion": "1",
-      "description": "Lists the single English corpus page carrying the get-started tag.",
-      "availability": ["phase-14"],
-      "artifactInputKind": "extracted-archive",
-      "datasetId": "dotnet-docs-en",
-      "scaleId": "pages-10000",
-      "cacheMode": "warm-reopen",
-      "arrange": [
-        {
-          "command": {
-            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
-            "workingDirectory": "{working}",
-            "environment": {}
-          },
-          "expected": {
-            "exitCode": 0,
-            "standardOutputContains": ["Restore completed:", "pages=10000."],
-            "standardErrorContains": [],
-            "standardOutputEmpty": false,
-            "standardErrorEmpty": true,
-            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
-          }
-        }
-      ],
-      "command": {
-        "arguments": ["--workspace", "{workspace}", "ls", "--notebook", "benchmark", "--tag", "get-started", "--limit", "10000"],
-        "workingDirectory": "{working}",
-        "environment": {}
-      },
-      "expected": {
-        "exitCode": 0,
-        "standardOutputContains": ["ai/get-started-app-chat-template"],
-        "standardErrorContains": [],
-        "standardOutputEmpty": false,
-        "standardErrorEmpty": true,
-        "standardOutputLineCount": 1
-      },
-      "warmupCount": 3,
-      "measurementCount": 30,
-      "timeoutMilliseconds": 600000,
-      "resetPolicy": "reuse-state"
-    },
-    {
-      "scenarioId": "ls-tag-and-pages-10000.dotnet-docs-en.tagged.extracted-archive",
-      "scenarioVersion": "1",
-      "description": "Lists English corpus pages matching how-to and standard tags with AND semantics.",
-      "availability": ["phase-14"],
-      "artifactInputKind": "extracted-archive",
-      "datasetId": "dotnet-docs-en",
-      "scaleId": "pages-10000",
-      "cacheMode": "warm-reopen",
-      "arrange": [
-        {
-          "command": {
-            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
-            "workingDirectory": "{working}",
-            "environment": {}
-          },
-          "expected": {
-            "exitCode": 0,
-            "standardOutputContains": ["Restore completed:", "pages=10000."],
-            "standardErrorContains": [],
-            "standardOutputEmpty": false,
-            "standardErrorEmpty": true,
-            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
-          }
-        }
-      ],
-      "command": {
-        "arguments": ["--workspace", "{workspace}", "ls", "--notebook", "benchmark", "--tag", "how-to", "--tag", "standard", "--limit", "10000"],
-        "workingDirectory": "{working}",
-        "environment": {}
-      },
-      "expected": {
-        "exitCode": 0,
-        "standardOutputContains": ["standard/datetime/access-utc-and-local"],
-        "standardErrorContains": [],
-        "standardOutputEmpty": false,
-        "standardErrorEmpty": true,
-        "standardOutputLineCount": 141
-      },
-      "warmupCount": 3,
-      "measurementCount": 30,
-      "timeoutMilliseconds": 600000,
-      "resetPolicy": "reuse-state"
-    },
-    {
-      "scenarioId": "ls-untagged-pages-10000.dotnet-docs-en.tagged.extracted-archive",
-      "scenarioVersion": "1",
-      "description": "Verifies the tagged English fixture contains no untagged pages.",
-      "availability": ["phase-14"],
-      "artifactInputKind": "extracted-archive",
-      "datasetId": "dotnet-docs-en",
-      "scaleId": "pages-10000",
-      "cacheMode": "warm-reopen",
-      "arrange": [
-        {
-          "command": {
-            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
-            "workingDirectory": "{working}",
-            "environment": {}
-          },
-          "expected": {
-            "exitCode": 0,
-            "standardOutputContains": ["Restore completed:", "pages=10000."],
-            "standardErrorContains": [],
-            "standardOutputEmpty": false,
-            "standardErrorEmpty": true,
-            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
-          }
-        }
-      ],
-      "command": {
-        "arguments": ["--workspace", "{workspace}", "ls", "--notebook", "benchmark", "--untagged", "--limit", "10000"],
-        "workingDirectory": "{working}",
-        "environment": {}
-      },
-      "expected": {
-        "exitCode": 0,
-        "standardOutputContains": [],
-        "standardErrorContains": [],
-        "standardOutputEmpty": true,
-        "standardErrorEmpty": true,
-        "standardOutputLineCount": 0
-      },
-      "warmupCount": 3,
-      "measurementCount": 30,
-      "timeoutMilliseconds": 600000,
-      "resetPolicy": "reuse-state"
-    },
-    {
-      "scenarioId": "find-body-common-tag-no-match-pages-10000.dotnet-docs-en.tagged.extracted-archive",
-      "scenarioVersion": "1",
-      "description": "Combines an absent body keyword with the common framework tag.",
-      "availability": ["phase-14"],
-      "artifactInputKind": "extracted-archive",
-      "datasetId": "dotnet-docs-en",
-      "scaleId": "pages-10000",
-      "cacheMode": "warm-reopen",
-      "arrange": [
-        {
-          "command": {
-            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
-            "workingDirectory": "{working}",
-            "environment": {}
-          },
-          "expected": {
-            "exitCode": 0,
-            "standardOutputContains": ["Restore completed:", "pages=10000."],
-            "standardErrorContains": [],
-            "standardOutputEmpty": false,
-            "standardErrorEmpty": true,
-            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
-          }
-        }
-      ],
-      "command": {
-        "arguments": ["--workspace", "{workspace}", "find", "memoria-note-benchmark-no-match-7f3c2d91", "--notebook", "benchmark", "--tag", "framework"],
-        "workingDirectory": "{working}",
-        "environment": {}
-      },
-      "expected": {
-        "exitCode": 0,
-        "standardOutputContains": [],
-        "standardErrorContains": [],
-        "standardOutputEmpty": true,
-        "standardErrorEmpty": true,
-        "standardOutputLineCount": 0
-      },
-      "warmupCount": 3,
-      "measurementCount": 30,
-      "timeoutMilliseconds": 600000,
-      "resetPolicy": "reuse-state"
-    },
-    {
-      "scenarioId": "ls-show-tags-pages-10000.dotnet-docs-en.tagged.extracted-archive",
-      "scenarioVersion": "1",
-      "description": "Lists all English corpus pages with authoritative tag projection.",
-      "availability": ["phase-14"],
-      "artifactInputKind": "extracted-archive",
-      "datasetId": "dotnet-docs-en",
-      "scaleId": "pages-10000",
-      "cacheMode": "warm-reopen",
-      "arrange": [
-        {
-          "command": {
-            "arguments": ["--workspace", "{workspace}", "notebooks", "restore", "{datasetArchive}", "--target", "benchmark"],
-            "workingDirectory": "{working}",
-            "environment": {}
-          },
-          "expected": {
-            "exitCode": 0,
-            "standardOutputContains": ["Restore completed:", "pages=10000."],
-            "standardErrorContains": [],
-            "standardOutputEmpty": false,
-            "standardErrorEmpty": true,
-            "fileSystemEntries": [{ "path": "{workspace}/benchmark.mnote", "kind": "file", "exists": true }]
-          }
-        }
-      ],
-      "command": {
-        "arguments": ["--workspace", "{workspace}", "ls", "--notebook", "benchmark", "--show-tags", "--limit", "10000"],
-        "workingDirectory": "{working}",
-        "environment": {}
-      },
-      "expected": {
-        "exitCode": 0,
-        "standardOutputContains": ["framework/wcf/feature-details/security-protocols", "{\"framework\"}"],
         "standardErrorContains": [],
         "standardOutputEmpty": false,
         "standardErrorEmpty": true,
@@ -554,7 +408,2545 @@
       "warmupCount": 3,
       "measurementCount": 30,
       "timeoutMilliseconds": 600000,
-      "resetPolicy": "reuse-state"
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "human-cli"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-name-match-all",
+        "variant": "human",
+        "expectedLogicalItemCount": 10000
+      }
+    },
+    {
+      "scenarioId": "pages-list-name-match-all-api-single.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-single for the pages-list-name-match-all logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        },
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "import",
+              "{dataset}/scales/pages-10000",
+              "--notebook",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Import completed:",
+              "created=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "*",
+          "--notebook",
+          "benchmark",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "single-document",
+          "operation": "pages.list",
+          "itemCount": 10000,
+          "itemsPointer": "/data/pages"
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-single"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-name-match-all",
+        "variant": "api-single",
+        "expectedLogicalItemCount": 10000
+      }
+    },
+    {
+      "scenarioId": "pages-list-name-match-all-api-stream.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-stream for the pages-list-name-match-all logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        },
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "import",
+              "{dataset}/scales/pages-10000",
+              "--notebook",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Import completed:",
+              "created=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "*",
+          "--notebook",
+          "benchmark",
+          "--limit",
+          "10000",
+          "--stream"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "stream",
+          "operation": "pages.list",
+          "itemCount": 10000
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-stream"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-name-match-all",
+        "variant": "api-stream",
+        "expectedLogicalItemCount": 10000
+      }
+    },
+    {
+      "scenarioId": "ls-glob-no-match-pages-10000.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs a deterministic no-match positional glob against 10,000 English corpus pages.",
+      "availability": [
+        "phase-11",
+        "phase-12",
+        "phase-14",
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        },
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "import",
+              "{dataset}/scales/pages-10000",
+              "--notebook",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Import completed:",
+              "created=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "__memoria_note_benchmark_no_match__*",
+          "--notebook",
+          "benchmark"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": true,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 0
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "human-cli"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-name-no-match",
+        "variant": "human",
+        "expectedLogicalItemCount": 0
+      }
+    },
+    {
+      "scenarioId": "pages-list-name-no-match-api-single.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-single for the pages-list-name-no-match logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        },
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "import",
+              "{dataset}/scales/pages-10000",
+              "--notebook",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Import completed:",
+              "created=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "__memoria_note_benchmark_no_match__*",
+          "--notebook",
+          "benchmark"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "single-document",
+          "operation": "pages.list",
+          "itemCount": 0,
+          "itemsPointer": "/data/pages"
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-single"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-name-no-match",
+        "variant": "api-single",
+        "expectedLogicalItemCount": 0
+      }
+    },
+    {
+      "scenarioId": "pages-list-name-no-match-api-stream.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-stream for the pages-list-name-no-match logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        },
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "import",
+              "{dataset}/scales/pages-10000",
+              "--notebook",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Import completed:",
+              "created=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "__memoria_note_benchmark_no_match__*",
+          "--notebook",
+          "benchmark",
+          "--stream"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "stream",
+          "operation": "pages.list",
+          "itemCount": 0
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-stream"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-name-no-match",
+        "variant": "api-stream",
+        "expectedLogicalItemCount": 0
+      }
+    },
+    {
+      "scenarioId": "find-body-no-match-pages-10000.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Scans all 10,000 English corpus page bodies for a deterministic absent keyword.",
+      "availability": [
+        "phase-11",
+        "phase-12",
+        "phase-14",
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        },
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "import",
+              "{dataset}/scales/pages-10000",
+              "--notebook",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Import completed:",
+              "created=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "--workspace",
+          "{workspace}",
+          "find",
+          "memoria-note-benchmark-no-match-7f3c2d91",
+          "--notebook",
+          "benchmark"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": true,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 0
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "human-cli"
+      ],
+      "comparison": {
+        "conditionId": "pages-find-body-no-match",
+        "variant": "human",
+        "expectedLogicalItemCount": 0
+      }
+    },
+    {
+      "scenarioId": "pages-find-body-no-match-api-single.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.find as api-single for the pages-find-body-no-match logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        },
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "import",
+              "{dataset}/scales/pages-10000",
+              "--notebook",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Import completed:",
+              "created=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.find",
+          "--workspace",
+          "{workspace}",
+          "memoria-note-benchmark-no-match-7f3c2d91",
+          "--notebook",
+          "benchmark"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "single-document",
+          "operation": "pages.find",
+          "itemCount": 0,
+          "itemsPointer": "/data/pages"
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-single"
+      ],
+      "comparison": {
+        "conditionId": "pages-find-body-no-match",
+        "variant": "api-single",
+        "expectedLogicalItemCount": 0
+      }
+    },
+    {
+      "scenarioId": "pages-find-body-no-match-api-stream.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.find as api-stream for the pages-find-body-no-match logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "create",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "benchmark.mnote"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        },
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "import",
+              "{dataset}/scales/pages-10000",
+              "--notebook",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Import completed:",
+              "created=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.find",
+          "--workspace",
+          "{workspace}",
+          "memoria-note-benchmark-no-match-7f3c2d91",
+          "--notebook",
+          "benchmark",
+          "--stream"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "stream",
+          "operation": "pages.find",
+          "itemCount": 0
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-stream"
+      ],
+      "comparison": {
+        "conditionId": "pages-find-body-no-match",
+        "variant": "api-stream",
+        "expectedLogicalItemCount": 0
+      }
+    },
+    {
+      "scenarioId": "tags-list-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Lists the distinct tag catalog restored from the tagged English CM2 fixture.",
+      "availability": [
+        "phase-14",
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "--workspace",
+          "{workspace}",
+          "tags",
+          "list",
+          "--notebook",
+          "benchmark",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [
+          "framework"
+        ],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 34
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "human-cli"
+      ],
+      "comparison": {
+        "conditionId": "tags-list-catalog",
+        "variant": "human",
+        "expectedLogicalItemCount": 34
+      }
+    },
+    {
+      "scenarioId": "tags-list-catalog-api-single.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 tags.list as api-single for the tags-list-catalog logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "tags.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "single-document",
+          "operation": "tags.list",
+          "itemCount": 34,
+          "itemsPointer": "/data/tags"
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-single"
+      ],
+      "comparison": {
+        "conditionId": "tags-list-catalog",
+        "variant": "api-single",
+        "expectedLogicalItemCount": 34
+      }
+    },
+    {
+      "scenarioId": "ls-common-tag-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Lists English corpus pages carrying the common framework tag.",
+      "availability": [
+        "phase-14",
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "framework",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [
+          "framework/wcf/feature-details/security-protocols"
+        ],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 3957
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "human-cli"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-common-tag",
+        "variant": "human",
+        "expectedLogicalItemCount": 3957
+      }
+    },
+    {
+      "scenarioId": "pages-list-common-tag-api-single.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-single for the pages-list-common-tag logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "framework",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "single-document",
+          "operation": "pages.list",
+          "itemCount": 3957,
+          "itemsPointer": "/data/pages"
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-single"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-common-tag",
+        "variant": "api-single",
+        "expectedLogicalItemCount": 3957
+      }
+    },
+    {
+      "scenarioId": "pages-list-common-tag-api-stream.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-stream for the pages-list-common-tag logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "framework",
+          "--limit",
+          "10000",
+          "--stream"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "stream",
+          "operation": "pages.list",
+          "itemCount": 3957
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-stream"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-common-tag",
+        "variant": "api-stream",
+        "expectedLogicalItemCount": 3957
+      }
+    },
+    {
+      "scenarioId": "ls-rare-tag-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Lists the single English corpus page carrying the get-started tag.",
+      "availability": [
+        "phase-14",
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "get-started",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [
+          "ai/get-started-app-chat-template"
+        ],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 1
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "human-cli"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-rare-tag",
+        "variant": "human",
+        "expectedLogicalItemCount": 1
+      }
+    },
+    {
+      "scenarioId": "pages-list-rare-tag-api-single.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-single for the pages-list-rare-tag logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "get-started",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "single-document",
+          "operation": "pages.list",
+          "itemCount": 1,
+          "itemsPointer": "/data/pages"
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-single"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-rare-tag",
+        "variant": "api-single",
+        "expectedLogicalItemCount": 1
+      }
+    },
+    {
+      "scenarioId": "pages-list-rare-tag-api-stream.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-stream for the pages-list-rare-tag logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "get-started",
+          "--limit",
+          "10000",
+          "--stream"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "stream",
+          "operation": "pages.list",
+          "itemCount": 1
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-stream"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-rare-tag",
+        "variant": "api-stream",
+        "expectedLogicalItemCount": 1
+      }
+    },
+    {
+      "scenarioId": "ls-tag-and-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Lists English corpus pages matching how-to and standard tags with AND semantics.",
+      "availability": [
+        "phase-14",
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "how-to",
+          "--tag",
+          "standard",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [
+          "standard/datetime/access-utc-and-local"
+        ],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 141
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "human-cli"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-tag-and",
+        "variant": "human",
+        "expectedLogicalItemCount": 141
+      }
+    },
+    {
+      "scenarioId": "pages-list-tag-and-api-single.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-single for the pages-list-tag-and logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "how-to",
+          "--tag",
+          "standard",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "single-document",
+          "operation": "pages.list",
+          "itemCount": 141,
+          "itemsPointer": "/data/pages"
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-single"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-tag-and",
+        "variant": "api-single",
+        "expectedLogicalItemCount": 141
+      }
+    },
+    {
+      "scenarioId": "pages-list-tag-and-api-stream.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-stream for the pages-list-tag-and logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "how-to",
+          "--tag",
+          "standard",
+          "--limit",
+          "10000",
+          "--stream"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "stream",
+          "operation": "pages.list",
+          "itemCount": 141
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-stream"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-tag-and",
+        "variant": "api-stream",
+        "expectedLogicalItemCount": 141
+      }
+    },
+    {
+      "scenarioId": "ls-untagged-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Verifies the tagged English fixture contains no untagged pages.",
+      "availability": [
+        "phase-14",
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--untagged",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": true,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 0
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "human-cli"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-untagged",
+        "variant": "human",
+        "expectedLogicalItemCount": 0
+      }
+    },
+    {
+      "scenarioId": "pages-list-untagged-api-single.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-single for the pages-list-untagged logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--untagged",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "single-document",
+          "operation": "pages.list",
+          "itemCount": 0,
+          "itemsPointer": "/data/pages"
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-single"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-untagged",
+        "variant": "api-single",
+        "expectedLogicalItemCount": 0
+      }
+    },
+    {
+      "scenarioId": "pages-list-untagged-api-stream.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-stream for the pages-list-untagged logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--untagged",
+          "--limit",
+          "10000",
+          "--stream"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "stream",
+          "operation": "pages.list",
+          "itemCount": 0
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-stream"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-untagged",
+        "variant": "api-stream",
+        "expectedLogicalItemCount": 0
+      }
+    },
+    {
+      "scenarioId": "find-body-common-tag-no-match-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Combines an absent body keyword with the common framework tag.",
+      "availability": [
+        "phase-14",
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "--workspace",
+          "{workspace}",
+          "find",
+          "memoria-note-benchmark-no-match-7f3c2d91",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "framework"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": true,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 0
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "human-cli"
+      ],
+      "comparison": {
+        "conditionId": "pages-find-body-common-tag-no-match",
+        "variant": "human",
+        "expectedLogicalItemCount": 0
+      }
+    },
+    {
+      "scenarioId": "pages-find-body-common-tag-no-match-api-single.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.find as api-single for the pages-find-body-common-tag-no-match logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.find",
+          "--workspace",
+          "{workspace}",
+          "memoria-note-benchmark-no-match-7f3c2d91",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "framework"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "single-document",
+          "operation": "pages.find",
+          "itemCount": 0,
+          "itemsPointer": "/data/pages"
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-single"
+      ],
+      "comparison": {
+        "conditionId": "pages-find-body-common-tag-no-match",
+        "variant": "api-single",
+        "expectedLogicalItemCount": 0
+      }
+    },
+    {
+      "scenarioId": "pages-find-body-common-tag-no-match-api-stream.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.find as api-stream for the pages-find-body-common-tag-no-match logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.find",
+          "--workspace",
+          "{workspace}",
+          "memoria-note-benchmark-no-match-7f3c2d91",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "framework",
+          "--stream"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "stream",
+          "operation": "pages.find",
+          "itemCount": 0
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-stream"
+      ],
+      "comparison": {
+        "conditionId": "pages-find-body-common-tag-no-match",
+        "variant": "api-stream",
+        "expectedLogicalItemCount": 0
+      }
+    },
+    {
+      "scenarioId": "ls-show-tags-pages-10000.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Lists all English corpus pages with authoritative tag projection.",
+      "availability": [
+        "phase-14",
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--show-tags",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [
+          "framework/wcf/feature-details/security-protocols",
+          "{\"framework\"}"
+        ],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "standardOutputLineCount": 10000
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "human-cli"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-tag-projection",
+        "variant": "human",
+        "expectedLogicalItemCount": 10000
+      }
+    },
+    {
+      "scenarioId": "pages-list-tag-projection-api-single.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-single for the pages-list-tag-projection logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--include-tags",
+          "--limit",
+          "10000"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "single-document",
+          "operation": "pages.list",
+          "itemCount": 10000,
+          "itemsPointer": "/data/pages"
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-single"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-tag-projection",
+        "variant": "api-single",
+        "expectedLogicalItemCount": 10000
+      }
+    },
+    {
+      "scenarioId": "pages-list-tag-projection-api-stream.dotnet-docs-en.tagged.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Runs API v1 pages.list as api-stream for the pages-list-tag-projection logical condition.",
+      "availability": [
+        "phase-16"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "--workspace",
+              "{workspace}",
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000."
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "api",
+          "v1",
+          "pages.list",
+          "--workspace",
+          "{workspace}",
+          "--notebook",
+          "benchmark",
+          "--include-tags",
+          "--limit",
+          "10000",
+          "--stream"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "apiJson": {
+          "mode": "stream",
+          "operation": "pages.list",
+          "itemCount": 10000
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 600000,
+      "resetPolicy": "reuse-state",
+      "groups": [
+        "api-v1",
+        "api-stream"
+      ],
+      "comparison": {
+        "conditionId": "pages-list-tag-projection",
+        "variant": "api-stream",
+        "expectedLogicalItemCount": 10000
+      }
     }
   ]
 }

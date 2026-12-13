@@ -213,6 +213,7 @@
         "scenarioId": { "type": "string", "minLength": 1 },
         "scenarioVersion": { "type": "string", "minLength": 1 },
         "cacheMode": { "type": "string", "minLength": 1 },
+        "comparison": { "$ref": "#/$defs/comparison" },
         "warmupCount": { "type": "integer", "minimum": 0 },
         "measurementCount": { "type": "integer", "minimum": 1 },
         "timeoutMilliseconds": { "type": "integer", "minimum": 1 },
@@ -224,6 +225,16 @@
         },
         "summary": { "$ref": "#/$defs/summary" },
         "validation": { "$ref": "#/$defs/validation" }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conditionId", "variant"],
+      "properties": {
+        "conditionId": { "type": "string", "minLength": 1 },
+        "variant": { "type": "string", "minLength": 1 },
+        "expectedLogicalItemCount": { "type": "integer", "minimum": 0 }
       }
     },
     "failure": {
