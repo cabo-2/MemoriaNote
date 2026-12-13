@@ -21,13 +21,13 @@ together; `mn` depends on the platform-native SQLite library beside it.
 ### Linux
 
 Extract the archive into a versioned application directory and link the executable from a directory
-on `PATH`. For release `v0.6.0`:
+on `PATH`. For release `v0.7.0`:
 
 ```bash
-tar -xzf mn-v0.6.0-linux-x64.tar.gz
+tar -xzf mn-v0.7.0-linux-x64.tar.gz
 mkdir -p "$HOME/.local/lib/memoria-note" "$HOME/.local/bin"
-mv mn-v0.6.0-linux-x64 "$HOME/.local/lib/memoria-note/0.6.0"
-ln -s "$HOME/.local/lib/memoria-note/0.6.0/mn" "$HOME/.local/bin/mn"
+mv mn-v0.7.0-linux-x64 "$HOME/.local/lib/memoria-note/0.7.0"
+ln -s "$HOME/.local/lib/memoria-note/0.7.0/mn" "$HOME/.local/bin/mn"
 mn --version
 ```
 
@@ -35,8 +35,8 @@ Ensure `$HOME/.local/bin` is on `PATH` before running `mn`.
 
 ### Windows
 
-Extract `mn-v0.6.0-win-x64.zip` into a versioned directory such as
-`%LOCALAPPDATA%\Programs\MemoriaNote\0.6.0`, add that complete directory to the user `PATH`, open a
+Extract `mn-v0.7.0-win-x64.zip` into a versioned directory such as
+`%LOCALAPPDATA%\Programs\MemoriaNote\0.7.0`, add that complete directory to the user `PATH`, open a
 new terminal, and run:
 
 ```powershell
@@ -48,13 +48,13 @@ update, rollback, and uninstall instructions.
 
 ## Migrating format 1 notebooks
 
-Memoria Note `v0.3.0` introduced notebook format `2`, which remains the current format in `v0.6.0`.
+Memoria Note `v0.3.0` introduced notebook format `2`, which remains the current format in `v0.7.0`.
 Existing format `1` notebooks must be migrated to format `2` before use. See
 [Schema v1 to v2 migration](reference/migration/schema-v1-to-v2.md) for details.
 
 ## Check and repair notebooks
 
-Memoria Note `v0.6.0` can check a format `2` notebook without changing it and can rebuild safely
+Memoria Note `v0.7.0` can check a format `2` notebook without changing it and can rebuild safely
 readable authoritative data into a separate, fully validated notebook:
 
 ```bash
@@ -100,10 +100,26 @@ mn put README.md --tag imported
 mn get README.md exported-README.md
 ```
 
-## Text import and export in v0.6.0
+## CLI API v1
 
-`v0.6.0` preserves selected file extensions in imported page names and preserves portable page
-extensions on export. This changes the default flat-directory naming used by `v0.5.0`. Use
+`v0.7.0` provides the stable, versioned JSON process API for external applications. Each invocation
+performs one operation and returns a typed JSON result with a stable error code and exit status:
+
+```bash
+mn api v1 workspace.status --workspace ./notes
+printf 'API-created body\n' | mn api v1 pages.create api-note --body-stdin \
+  --workspace ./notes --notebook work
+mn api v1 pages.list --stream --workspace ./notes --notebook work
+```
+
+Only `pages.list` and `pages.find` support NDJSON streaming. See the
+[CLI API v1 reference](reference/cli-api/v1/README.md) for all 26 operations, schemas, fixtures,
+error codes, framing, and compatibility rules.
+
+## Text import and export compatibility
+
+`v0.6.0` introduced preservation of selected file extensions in imported page names and portable
+page extensions on export. This changes the default flat-directory naming used by `v0.5.0`. Use
 `--strip-extension` when importing or `--append-txt` when exporting to request the old mapping. See
 the [user guide](reference/user-guide.md#backup-restore-and-data-transfer) for examples and
 compatibility details.
@@ -131,6 +147,8 @@ Restart zsh after changing the file. Regenerate `_mn` whenever `mn` is updated.
 
 - [User guide](reference/user-guide.md): concepts, every command, operations, migration, recovery,
   troubleshooting, and the CLI process contract
+- [CLI API v1](reference/cli-api/v1/README.md): versioned JSON operations, schemas, fixtures, errors,
+  and compatibility policy
 - [Notebook check and repair](reference/maintenance/notebook-check-and-repair.md): maintenance
   reports, safety rules, recovery choices, and exit status
 - [Notebook schema v2](reference/notebook/v2/schema.md): format identity, DDL, values, validation,
@@ -141,7 +159,8 @@ Restart zsh after changing the file. Regenerate `_mn` whenever `mn` is updated.
   checklist
 
 Memoria Note has stable exit-status and stream conventions for shell automation. Human-readable
-diagnostic text is not a versioned machine-readable interface; see
+diagnostic text is not a machine-readable interface; external applications should use CLI API v1.
+See
 [Automation and the CLI process contract](reference/user-guide.md#automation-and-the-cli-process-contract).
 
 ## Build from source
@@ -154,7 +173,7 @@ dotnet test MemoriaNote.sln --no-build
 ```
 
 Repository builds are development builds and display a version such as
-`0.6.0-dev+1a2b3c4`. Release archives display the corresponding release version without the
+`0.7.0-dev+1a2b3c4`. Release archives display the corresponding release version without the
 development suffix.
 
 ## Release limits

@@ -190,6 +190,7 @@ class DraftPreparationTests(unittest.TestCase):
         self.assertIn("--verify-tag", create)
         self.assertIn("--generate-notes", create)
         notes = create[create.index("--notes") + 1]
+        self.assertIn("CLI API v1 schema, fixture, and artifact smoke", notes)
         self.assertIn("Page-tag and text-transfer artifact smoke", notes)
         self.assertIn("Schema v2 and archive v1/CM2 compatibility", notes)
         self.assertIn("v0.5 text-transfer compatibility mappings", notes)

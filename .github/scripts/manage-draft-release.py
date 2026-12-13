@@ -321,6 +321,7 @@ def release_body(tag: str, repository: str) -> str:
         f"({checklist_url}) is complete.\n\n"
         "## Release evidence\n\n"
         "- [ ] Native Linux and Windows jobs succeeded.\n"
+        "- [ ] CLI API v1 schema, fixture, and artifact smoke checks succeeded.\n"
         "- [ ] Page-tag and text-transfer artifact smoke checks succeeded.\n"
         "- [ ] Schema v2 and archive v1/CM2 compatibility checks succeeded.\n"
         "- [ ] The v0.5 text-transfer compatibility mappings were checked.\n"

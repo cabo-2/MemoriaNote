@@ -1,6 +1,6 @@
 # Memoria Note user guide
 
-This guide documents the public command-line interface for Memoria Note `v0.6.0`. Use
+This guide documents the public command-line interface for Memoria Note `v0.7.0`. Use
 `mn --help` and `mn <command> --help` for concise syntax at the terminal. This guide is the
 maintained reference for installation, workflows, operations, recovery, and process behavior.
 
@@ -13,6 +13,7 @@ maintained reference for installation, workflows, operations, recovery, and proc
 ```text
 mn [--workspace <directory>] [--version] [--help]
 mn <command> [arguments] [options]
+mn api v1 <operation> [arguments] [options]
 mn <command> --help
 ```
 
@@ -69,21 +70,21 @@ the expected tag and RID.
 On Windows, calculate the archive digest and compare it with the matching line in `SHA256SUMS`:
 
 ```powershell
-Get-FileHash .\mn-v0.6.0-win-x64.zip -Algorithm SHA256
-Select-String "mn-v0.6.0-win-x64.zip" .\SHA256SUMS
+Get-FileHash .\mn-v0.7.0-win-x64.zip -Algorithm SHA256
+Select-String "mn-v0.7.0-win-x64.zip" .\SHA256SUMS
 ```
 
 The hexadecimal values must be equal, ignoring letter case.
 
 ### Linux installation
 
-Install each release beside earlier versions and expose it through a symbolic link. For `v0.6.0`:
+Install each release beside earlier versions and expose it through a symbolic link. For `v0.7.0`:
 
 ```bash
-tar -xzf mn-v0.6.0-linux-x64.tar.gz
+tar -xzf mn-v0.7.0-linux-x64.tar.gz
 mkdir -p "$HOME/.local/lib/memoria-note" "$HOME/.local/bin"
-mv mn-v0.6.0-linux-x64 "$HOME/.local/lib/memoria-note/0.6.0"
-ln -s "$HOME/.local/lib/memoria-note/0.6.0/mn" "$HOME/.local/bin/mn"
+mv mn-v0.7.0-linux-x64 "$HOME/.local/lib/memoria-note/0.7.0"
+ln -s "$HOME/.local/lib/memoria-note/0.7.0/mn" "$HOME/.local/bin/mn"
 mn --version
 ```
 
@@ -96,7 +97,7 @@ beside it.
 Extract the ZIP, then move or rename its complete root directory to a versioned location such as:
 
 ```text
-%LOCALAPPDATA%\Programs\MemoriaNote\0.6.0
+%LOCALAPPDATA%\Programs\MemoriaNote\0.7.0
 ```
 
 Add that version directory—not just `mn.exe`—to the user `PATH`. Open a new terminal and verify the
@@ -120,12 +121,11 @@ For an application rollback, point the Linux link or Windows `PATH` entry back t
 intact version. Installing, updating, rolling back, or removing the application does not alter
 workspaces, notebook files, workspace selection, or user configuration.
 
-`v0.6.0` adds page-tag and text-file transfer workflows but does not change the notebook, archive,
-workspace configuration, user configuration, or application package formats. A retained `v0.5.0`
-installation is therefore the supported immediate application rollback target. The default flat
-text import/export name mapping does change; use `--strip-extension` and `--append-txt` when
-exchanging a directory with `v0.5.0`, as described in
-[Backup, restore, and data transfer](#backup-restore-and-data-transfer).
+`v0.7.0` adds CLI API v1 but does not change the notebook, archive, workspace configuration, user
+configuration, or application package formats. A retained `v0.6.0` installation is therefore the
+supported immediate application rollback target. API v1 clients require `v0.7.0` or later; do not
+route them to a rolled-back executable. The default flat text import/export name mapping introduced
+in `v0.6.0` remains unchanged.
 
 Before moving from a format `1` release to a format `2` release, keep the original notebook or a
 CM1 archive; migration creates a separate format `2` notebook. For later updates, create a native CM2
@@ -767,7 +767,7 @@ Archive v1 is a logical backup of every authoritative value in one notebook; it 
 SQLite file bytes. It is validated before publication and fully validated before a restore target
 is created. Checksums detect corruption but do not authenticate the archive's source.
 
-The native `v0.3.0` through `v0.6.0` tuple is archive format `1`, content model `2`, and source
+The native `v0.3.0` through `v0.7.0` tuple is archive format `1`, content model `2`, and source
 notebook format `2`.
 The legacy tuple `(1, 1, "1")` is read only by explicit migration. Mixed and unknown tuples are
 rejected rather than interpreted as a nearby version. The normative layout and compatibility
@@ -859,6 +859,9 @@ is observed by the command.
 - `notebooks restore` can read binary archive bytes from standard input.
 - `notebooks metadata <text-option> -` reads the value from standard input.
 - `mn completion zsh` writes only the completion script to standard output.
+- A recognized `mn api v1` operation writes its JSON or NDJSON response to standard output,
+  including expected failures. Standard error is reserved for failures outside that recognized API
+  boundary or when a response cannot be published.
 
 Do not merge standard error into a raw output stream that will be stored or piped as page,
 archive, or completion content.
@@ -880,11 +883,14 @@ Scripts must check the exit status as well as consuming state-reporting output.
 ### Stability boundary
 
 Exit-status classifications, stream placement, and outputs explicitly documented as raw are the
-automation contract. Human-readable help, notifications, diagnostic sentences, tables, labels,
-and whitespace are not a versioned machine-readable format and must not be parsed as an external
-application API.
+human-command automation contract. Human-readable help, notifications, diagnostic sentences,
+tables, labels, and whitespace must not be parsed as an external application API.
 
-The release does not provide general-purpose versioned JSON output, a batch protocol, or a REST API.
+External applications that require typed, versioned results should use `mn api v1`. It provides 26
+notebook, page, tag, transfer, archive, migration, and maintenance operations as single JSON
+documents, with optional NDJSON streaming for `pages.list` and `pages.find`. It does not provide a
+batch protocol, persistent process, or REST API. The [CLI API v1 reference](cli-api/v1/README.md)
+defines operation syntax, response schemas, fixtures, stable error codes, and compatibility rules.
 
 ### Non-interactive commands
 
@@ -1011,7 +1017,8 @@ directory changes which `config.toml` the process uses; it does not change the w
 - Text import and export are flat and do not carry tags or full page identity metadata.
 - Static zsh completion is the only supported shell completion and does not query persisted data.
 - There is no installer, automatic updater, package-manager package, or automatic data migration.
-- There is no versioned machine-readable output interface.
+- CLI API v1 performs one operation per process; there is no batch, persistent-process, or REST
+  interface.
 - Archive v1 checksums detect damage but are not signatures and do not prove provenance.
 
 For maintainer checks performed before publishing a release, see the
