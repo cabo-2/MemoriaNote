@@ -3,34 +3,92 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
+using MemoriaNote.Domain;
 
 namespace MemoriaNote.Cli.Operations;
 
+internal readonly record struct WorkspaceNotebookEntryCandidate(
+    NotebookFileName FileName);
+
 internal interface IWorkspaceNotebookCandidateSource
 {
-    Task<IReadOnlyList<WorkspaceNotebookCandidate>> QueryAsync(
+    Task<IReadOnlyList<WorkspaceNotebookEntryCandidate>> QueryAsync(
         string workspacePath,
-        WorkspaceNotebookCandidateQueryRequest request,
+        string prefix,
+        int limit,
         CancellationToken cancellationToken);
 }
 
 internal sealed class WorkspaceNotebookCandidateSource : IWorkspaceNotebookCandidateSource
 {
-    public Task<IReadOnlyList<WorkspaceNotebookCandidate>> QueryAsync(
+    public Task<IReadOnlyList<WorkspaceNotebookEntryCandidate>> QueryAsync(
         string workspacePath,
-        WorkspaceNotebookCandidateQueryRequest request,
-        CancellationToken cancellationToken) =>
-        WorkspaceNotebookApplication.QueryCandidatesAsync(
-            workspacePath,
-            request,
-            cancellationToken);
+        string prefix,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(workspacePath);
+        ArgumentNullException.ThrowIfNull(prefix);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var candidates = new SortedDictionary<string, WorkspaceNotebookEntryCandidate>(
+            StringComparer.Ordinal);
+        var workspace = new DirectoryInfo(Path.GetFullPath(workspacePath));
+        foreach (var entry in workspace.EnumerateFileSystemInfos())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!entry.Name.StartsWith(prefix, StringComparison.Ordinal) ||
+                !TryGetFileName(entry, out var fileName))
+            {
+                continue;
+            }
+
+            candidates.Add(
+                fileName!.Value,
+                new WorkspaceNotebookEntryCandidate(fileName));
+            if (candidates.Count > limit)
+                candidates.Remove(candidates.Last().Key);
+        }
+
+        return Task.FromResult<IReadOnlyList<WorkspaceNotebookEntryCandidate>>(
+            candidates.Values.ToArray());
+    }
+
+    private static bool TryGetFileName(
+        FileSystemInfo entry,
+        out NotebookFileName? fileName)
+    {
+        fileName = null;
+        if (!entry.Name.EndsWith(NotebookFileName.Extension, StringComparison.Ordinal))
+            return false;
+
+        var isSymbolicLink = entry.LinkTarget is not null;
+        if ((entry.Attributes & FileAttributes.Directory) != 0 ||
+            (isSymbolicLink && Directory.Exists(entry.FullName)))
+        {
+            return false;
+        }
+
+        try
+        {
+            fileName = NotebookFileName.FromStoredValue(entry.Name);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
 }
 
 internal sealed class WorkspaceNotebookCandidateOperation
 {
+    internal const int MaximumCandidateCount = 100;
+
     private readonly WorkspaceTargetResolver _workspaceResolver;
     private readonly IWorkspaceNotebookCandidateSource _source;
 
@@ -43,7 +101,7 @@ internal sealed class WorkspaceNotebookCandidateOperation
         _source = source ?? throw new ArgumentNullException(nameof(source));
     }
 
-    internal async Task<InvocationResult<IReadOnlyList<WorkspaceNotebookCandidate>>> QueryAsync(
+    internal async Task<InvocationResult<IReadOnlyList<WorkspaceNotebookEntryCandidate>>> QueryAsync(
         InvocationTargetRequest targetRequest,
         string prefix,
         int limit,
@@ -57,16 +115,16 @@ internal sealed class WorkspaceNotebookCandidateOperation
         var workspace = _workspaceResolver.Resolve(targetRequest);
         if (!workspace.IsSuccess)
         {
-            return InvocationResult<IReadOnlyList<WorkspaceNotebookCandidate>>.Failed(
+            return InvocationResult<IReadOnlyList<WorkspaceNotebookEntryCandidate>>.Failed(
                 workspace.Failure!);
         }
 
-        if (limit is <= 0 or > WorkspaceNotebookCandidateQueryRequest.MaximumLimit)
+        if (limit is <= 0 or > MaximumCandidateCount)
         {
             return ValidationFailure(
                 "notebook.candidate.invalid_limit",
                 $"A notebook candidate limit must be between 1 and " +
-                $"{WorkspaceNotebookCandidateQueryRequest.MaximumLimit}.",
+                $"{MaximumCandidateCount}.",
                 workspace.Value!);
         }
         if (!BoundedQueryDeadline.IsValid(deadline))
@@ -87,10 +145,11 @@ internal sealed class WorkspaceNotebookCandidateOperation
             cancellationToken.ThrowIfCancellationRequested();
             var candidates = await _source.QueryAsync(
                     workspace.Value!,
-                    new WorkspaceNotebookCandidateQueryRequest(prefix, limit),
+                    prefix,
+                    limit,
                     effectiveCancellation.Token)
                 .ConfigureAwait(false);
-            return InvocationResult<IReadOnlyList<WorkspaceNotebookCandidate>>.Succeeded(
+            return InvocationResult<IReadOnlyList<WorkspaceNotebookEntryCandidate>>.Succeeded(
                 candidates);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -99,7 +158,7 @@ internal sealed class WorkspaceNotebookCandidateOperation
         }
         catch (OperationCanceledException) when (deadlineCancellation.IsCancellationRequested)
         {
-            return InvocationResult<IReadOnlyList<WorkspaceNotebookCandidate>>.Failed(
+            return InvocationResult<IReadOnlyList<WorkspaceNotebookEntryCandidate>>.Failed(
                 new InvocationFailure(
                     InvocationFailureCategory.Timeout,
                     "notebook.candidate.timeout",
@@ -124,25 +183,25 @@ internal sealed class WorkspaceNotebookCandidateOperation
         }
     }
 
-    private static InvocationResult<IReadOnlyList<WorkspaceNotebookCandidate>>
+    private static InvocationResult<IReadOnlyList<WorkspaceNotebookEntryCandidate>>
         ValidationFailure(
             string code,
             string detail,
             string workspacePath) =>
-        InvocationResult<IReadOnlyList<WorkspaceNotebookCandidate>>.Failed(
+        InvocationResult<IReadOnlyList<WorkspaceNotebookEntryCandidate>>.Failed(
             new InvocationFailure(
                 InvocationFailureCategory.Validation,
                 code,
                 detail,
                 new InvocationTargetContext(workspacePath)));
 
-    private static InvocationResult<IReadOnlyList<WorkspaceNotebookCandidate>>
+    private static InvocationResult<IReadOnlyList<WorkspaceNotebookEntryCandidate>>
         StorageFailure(
             InvocationFailureCategory category,
             string code,
             Exception exception,
             string workspacePath) =>
-        InvocationResult<IReadOnlyList<WorkspaceNotebookCandidate>>.Failed(
+        InvocationResult<IReadOnlyList<WorkspaceNotebookEntryCandidate>>.Failed(
             new InvocationFailure(
                 category,
                 code,

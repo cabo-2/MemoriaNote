@@ -2,6 +2,7 @@
 
 using System;
 using System.CommandLine;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using MemoriaNote.Cli.Completion;
@@ -58,7 +59,7 @@ internal static class CompletionCandidateCommandFactory
             var currentValue = result.GetValue(current);
             if (currentValue is null ||
                 currentValue < 1 ||
-                currentValue >= tokenValues.Length)
+                currentValue > tokenValues.Length)
             {
                 result.AddError(
                     "The completion cursor must identify a token after the executable.");
@@ -71,9 +72,12 @@ internal static class CompletionCandidateCommandFactory
                 var provider = new CompletionCandidateProvider(
                     new CompletionContextResolver(root, metadata),
                     CompletionReadOperations.CreateDefault());
+                var tokenValues = CompleteCurrentToken(
+                    result.GetValue(tokens)!,
+                    result.GetValue(current)!.Value);
                 var candidates = await provider.QueryAsync(
                         Directory.GetCurrentDirectory(),
-                        result.GetValue(tokens)!,
+                        tokenValues,
                         result.GetValue(current)!.Value,
                         cancellationToken)
                     .ConfigureAwait(false);
@@ -91,5 +95,15 @@ internal static class CompletionCandidateCommandFactory
             }
         });
         return command;
+    }
+
+    private static IReadOnlyList<string> CompleteCurrentToken(
+        IReadOnlyList<string> tokens,
+        int currentIndex)
+    {
+        if (currentIndex < tokens.Count)
+            return tokens;
+
+        return tokens.Append(string.Empty).ToArray();
     }
 }

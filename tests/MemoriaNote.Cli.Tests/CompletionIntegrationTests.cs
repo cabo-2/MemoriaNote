@@ -95,13 +95,16 @@ public sealed class CompletionIntegrationTests
         }
     }
 
-    /// <summary>Verifies use completion returns normalized live notebook candidates.</summary>
+    /// <summary>Verifies use completion returns normalized notebook entry candidates.</summary>
     [Test]
     public async Task CompletionCandidates_Use_ReturnsNotebookRecords()
     {
         using var harness = new CliInProcessHarness();
         Assert.That((await harness.RunAsync("create", "work")).ExitCode, Is.Zero);
         Assert.That((await harness.RunAsync("create", "other")).ExitCode, Is.Zero);
+        await File.WriteAllTextAsync(
+            Path.Combine(harness.WorkingDirectory, "worn.mnote"),
+            "not a SQLite database");
 
         var result = await harness.RunAsync(
             "completion", "candidates",
@@ -109,6 +112,35 @@ public sealed class CompletionIntegrationTests
             "--current", "2",
             "--",
             "mn", "use", "wo");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Is.EqualTo(
+                "mn-completion-candidates\t1\n" +
+                "candidate\tnotebook\twork.mnote\twork.mnote\t\n" +
+                "candidate\tnotebook\tworn.mnote\tworn.mnote\t\n" +
+                "end\t2\n"));
+        }
+    }
+
+    /// <summary>Verifies a process request reconstructs an omitted empty current token.</summary>
+    [Test]
+    [Category("Process")]
+    public async Task CompletionCandidates_ProcessRestoresTrailingEmptyToken()
+    {
+        using var harness = new CliProcessHarness();
+        await File.WriteAllTextAsync(
+            Path.Combine(harness.WorkingDirectory, "work.mnote"),
+            "not a SQLite database");
+
+        var result = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "2",
+            "--",
+            "mn", "use");
 
         using (Assert.EnterMultipleScope())
         {
@@ -172,7 +204,7 @@ public sealed class CompletionIntegrationTests
         var result = await harness.RunAsync(
             "completion", "candidates",
             "--protocol", "1",
-            "--current", "3",
+            "--current", "4",
             "--",
             "mn", "use", string.Empty);
 

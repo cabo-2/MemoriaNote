@@ -15,8 +15,8 @@ public sealed class CompletionCandidateProviderTests
     {
         var operations = new RecordingReadOperations(
         [
-            new CompletionNotebookCandidate("alpha.mnote", IsReadOnly: false),
-            new CompletionNotebookCandidate("archive.mnote", IsReadOnly: true)
+            new CompletionNotebookCandidate("alpha.mnote"),
+            new CompletionNotebookCandidate("archive.mnote")
         ]);
         var provider = CreateProvider(operations);
 
@@ -39,7 +39,7 @@ public sealed class CompletionCandidateProviderTests
             Assert.That(candidates.Select(candidate => candidate.Value),
                 Is.EqualTo(new[] { "alpha.mnote", "archive.mnote" }));
             Assert.That(candidates.Select(candidate => candidate.Description),
-                Is.EqualTo(new[] { string.Empty, "read-only" }));
+                Is.EqualTo(new[] { string.Empty, string.Empty }));
         }
     }
 

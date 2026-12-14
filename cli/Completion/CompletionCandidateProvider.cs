@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using MemoriaNote.Application;
 using MemoriaNote.Cli.Operations;
 
 namespace MemoriaNote.Cli.Completion;
@@ -21,8 +20,7 @@ internal interface ICompletionReadOperations
 }
 
 internal readonly record struct CompletionNotebookCandidate(
-    string FileName,
-    bool IsReadOnly);
+    string FileName);
 
 internal sealed class CompletionReadOperations : ICompletionReadOperations
 {
@@ -56,8 +54,7 @@ internal sealed class CompletionReadOperations : ICompletionReadOperations
 
         return result.Value!
             .Select(candidate => new CompletionNotebookCandidate(
-                candidate.FileName.Value,
-                candidate.Status == WorkspaceNotebookStatusKind.ReadOnly))
+                candidate.FileName.Value))
             .ToArray();
     }
 }
@@ -117,10 +114,7 @@ internal sealed class CompletionCandidateProvider
             .Select(candidate => new CompletionCandidate(
                 CompletionCandidateKind.Notebook,
                 candidate.FileName,
-                candidate.FileName,
-                candidate.IsReadOnly
-                    ? "read-only"
-                    : string.Empty))
+                candidate.FileName))
             .ToArray();
     }
 

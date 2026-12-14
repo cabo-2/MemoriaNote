@@ -1,4 +1,3 @@
-using MemoriaNote.Application;
 using MemoriaNote.Cli.Operations;
 using NUnit.Framework;
 
@@ -8,6 +7,35 @@ namespace MemoriaNote.Cli.Tests.Operations;
 [TestFixture]
 public sealed class WorkspaceNotebookCandidateOperationTests
 {
+    /// <summary>Verifies candidates depend only on canonical workspace entries.</summary>
+    [Test]
+    public async Task QueryAsync_ReturnsBoundedNotebookEntriesWithoutOpeningThem()
+    {
+        using var directory = new TemporaryDirectory();
+        directory.CreateFile("alpine.mnote", "not a SQLite database");
+        directory.CreateFile("alpha.mnote", string.Empty);
+        directory.CreateFile("archived.mnote", "invalid notebook content");
+        directory.CreateFile("alpha.MNOTE", string.Empty);
+        directory.CreateFile("notes.txt", string.Empty);
+        Directory.CreateDirectory(directory.GetPath("directory.mnote"));
+        var operation = CreateOperation(new WorkspaceNotebookCandidateSource());
+
+        var result = await operation.QueryAsync(
+            new InvocationTargetRequest(directory.Path),
+            "a",
+            limit: 2,
+            TimeSpan.FromSeconds(1),
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(
+                result.Value!.Select(candidate => candidate.FileName.Value),
+                Is.EqualTo(new[] { "alpha.mnote", "alpine.mnote" }));
+        }
+    }
+
     /// <summary>Verifies deadline cancellation becomes a typed timeout.</summary>
     [Test]
     public async Task QueryAsync_MapsDeadlineToTypedTimeout()
@@ -84,9 +112,10 @@ public sealed class WorkspaceNotebookCandidateOperationTests
 
     private sealed class BlockingSource : IWorkspaceNotebookCandidateSource
     {
-        public async Task<IReadOnlyList<WorkspaceNotebookCandidate>> QueryAsync(
+        public async Task<IReadOnlyList<WorkspaceNotebookEntryCandidate>> QueryAsync(
             string workspacePath,
-            WorkspaceNotebookCandidateQueryRequest request,
+            string prefix,
+            int limit,
             CancellationToken cancellationToken)
         {
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
@@ -98,13 +127,14 @@ public sealed class WorkspaceNotebookCandidateOperationTests
     {
         internal int CallCount { get; private set; }
 
-        public Task<IReadOnlyList<WorkspaceNotebookCandidate>> QueryAsync(
+        public Task<IReadOnlyList<WorkspaceNotebookEntryCandidate>> QueryAsync(
             string workspacePath,
-            WorkspaceNotebookCandidateQueryRequest request,
+            string prefix,
+            int limit,
             CancellationToken cancellationToken)
         {
             CallCount++;
-            return Task.FromResult<IReadOnlyList<WorkspaceNotebookCandidate>>([]);
+            return Task.FromResult<IReadOnlyList<WorkspaceNotebookEntryCandidate>>([]);
         }
     }
 
@@ -120,6 +150,11 @@ public sealed class WorkspaceNotebookCandidateOperationTests
         }
 
         internal string Path { get; }
+
+        internal string GetPath(string name) => System.IO.Path.Combine(Path, name);
+
+        internal void CreateFile(string name, string content) =>
+            File.WriteAllText(GetPath(name), content);
 
         public void Dispose()
         {
