@@ -1,0 +1,365 @@
+using System.Diagnostics;
+using System.Text;
+using MemoriaNote.Cli.Api.V1;
+using MemoriaNote.Cli.Commands;
+using MemoriaNote.Cli.Completion;
+using NUnit.Framework;
+
+namespace MemoriaNote.Cli.Tests;
+
+/// <summary>Verifies the generated dynamic completion adapter in actual zsh.</summary>
+[TestFixture]
+[Category("Process")]
+public sealed class ZshCompletionAdapterTests
+{
+    static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(10);
+
+    static IEnumerable<TestCaseData> UseRequests()
+    {
+        yield return new TestCaseData(
+                new[] { "mn", "use", "wo $x '*[]' 日本", "ignored $(command)" },
+                3)
+            .SetName("UseCompletion_PartialPrefix_PassesOnlyCursorTokens");
+        yield return new TestCaseData(
+                new[] { "mn", "--workspace", "root space", "use", string.Empty },
+                5)
+            .SetName("UseCompletion_EmptyPrefix_PassesInheritedWorkspace");
+        yield return new TestCaseData(
+                new[] { "mn", "use", "--workspace", "local space", "wo" },
+                5)
+            .SetName("UseCompletion_PartialPrefix_PassesCommandWorkspace");
+    }
+
+    static IEnumerable<TestCaseData> InvalidResponses()
+    {
+        yield return InvalidResponse(
+            "mn-completion-candidates\t2\nend\t0\n",
+            "ProtocolVersion");
+        yield return InvalidResponse(
+            "mn-completion-candidates\t1\n" +
+            "candidate\tnotebook\tbad%2fvalue\tbad\t\nend\t1\n",
+            "LowercasePercentEncoding");
+        yield return InvalidResponse(
+            "mn-completion-candidates\t1\n" +
+            "candidate\tnotebook\t%E0%80%80\tbad\t\nend\t1\n",
+            "InvalidUtf8");
+        yield return InvalidResponse(
+            "mn-completion-candidates\t1\n" +
+            "candidate\tunknown\tvalue\tvalue\t\nend\t1\n",
+            "UnknownKind");
+        yield return InvalidResponse(
+            "mn-completion-candidates\t1\n" +
+            "candidate\tnotebook\tvalue\tvalue\t\nend\t0\n",
+            "CountMismatch");
+        yield return InvalidResponse(
+            "mn-completion-candidates\t1\nend\t0\nend\t0\n",
+            "DuplicateTerminal");
+        yield return InvalidResponse(
+            "mn-completion-candidates\t1\nend\t1+0\n",
+            "NonDecimalCount");
+        yield return InvalidResponse(
+            "mn-completion-candidates\t1\nend\t0",
+            "MissingFinalLf");
+    }
+
+    /// <summary>Verifies use requests and decoded candidates remain array data.</summary>
+    [TestCaseSource(nameof(UseRequests))]
+    public void UseCompletion_PassesContextAndCandidateAsData(
+        string[] tokens,
+        int current)
+    {
+        const string value = "team $x 'quote' `tick` [draft]* 日本.mnote";
+        var response = CompletionCandidateProtocol.Serialize(
+            new[]
+            {
+                new CompletionCandidate(
+                    CompletionCandidateKind.Notebook,
+                    value,
+                    value,
+                    "read-only")
+            });
+
+        var result = RunAdapter(response, 0, createProvider: true, current, tokens);
+        var expectedRequest = new[]
+        {
+            "completion", "candidates", "--protocol", "1",
+            "--current", (current - 1).ToString(), "--"
+        }.Concat(tokens.Take(current));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.RequestArguments, Is.EqualTo(expectedRequest));
+            Assert.That(
+                result.StandardOutput,
+                Is.EqualTo(
+                    "group\tnotebooks\n" +
+                    $"candidate\t{value}\t{value} -- read-only\n" +
+                    "status\t0\n"));
+            Assert.That(result.StandardOutput, Does.Not.Contain("function-called"));
+        }
+    }
+
+    /// <summary>Verifies malformed responses are discarded as one unit.</summary>
+    [TestCaseSource(nameof(InvalidResponses))]
+    public void DynamicAdapter_WithInvalidResponse_DiscardsAllCandidates(
+        string response)
+    {
+        var result = RunAdapter(
+            response,
+            0,
+            createProvider: true,
+            3,
+            new[] { "mn", "use", string.Empty });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Is.EqualTo("status\t1\n"));
+        }
+    }
+
+    /// <summary>Verifies a provider process failure preserves shell responsiveness.</summary>
+    [Test]
+    public void DynamicAdapter_WithProviderFailure_DiscardsResponse()
+    {
+        var result = RunAdapter(
+            "mn-completion-candidates\t1\nend\t0\n",
+            7,
+            createProvider: true,
+            3,
+            new[] { "mn", "use", string.Empty });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Is.EqualTo("status\t1\n"));
+        }
+    }
+
+    /// <summary>Verifies an unavailable provider preserves shell responsiveness.</summary>
+    [Test]
+    public void DynamicAdapter_WithoutProvider_PreservesShell()
+    {
+        var result = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: false,
+            3,
+            new[] { "mn", "use", string.Empty });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Is.EqualTo("status\t1\n"));
+        }
+    }
+
+    static TestCaseData InvalidResponse(string response, string name) =>
+        new(response) { TestName = $"DynamicAdapter_Invalid{name}_DiscardsAll" };
+
+    static AdapterResult RunAdapter(
+        string response,
+        int providerExitCode,
+        bool createProvider,
+        int current,
+        IReadOnlyList<string> tokens)
+    {
+        var zshPath = FindZsh();
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Actual zsh verification runs on supported Unix hosts.");
+        Assert.That(
+            zshPath,
+            Is.Not.Null,
+            "zsh is required for actual shell completion verification.");
+
+        var root = Path.Combine(
+            Path.GetTempPath(),
+            $"MemoriaNote.ZshCompletionTests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var completionPath = Path.Combine(root, "_mn");
+            var driverPath = Path.Combine(root, "driver.zsh");
+            var responsePath = Path.Combine(root, "response.txt");
+            var requestPath = Path.Combine(root, "request.txt");
+            File.WriteAllText(
+                completionPath,
+                GenerateProductionScript(),
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.WriteAllText(
+                driverPath,
+                DriverScript,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.WriteAllText(
+                responsePath,
+                response,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+            if (createProvider)
+            {
+                var providerPath = Path.Combine(root, "mn");
+                File.WriteAllText(
+                    providerPath,
+                    ProviderScript,
+                    new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(
+                        providerPath,
+                        UnixFileMode.UserRead |
+                        UnixFileMode.UserWrite |
+                        UnixFileMode.UserExecute);
+                }
+            }
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = zshPath!,
+                WorkingDirectory = root,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            startInfo.ArgumentList.Add("-f");
+            startInfo.ArgumentList.Add(driverPath);
+            startInfo.ArgumentList.Add(current.ToString());
+            foreach (var token in tokens)
+                startInfo.ArgumentList.Add(token);
+            startInfo.Environment["PATH"] = root;
+            startInfo.Environment["MN_TEST_COMPLETION_SCRIPT"] = completionPath;
+            startInfo.Environment["MN_TEST_RESPONSE"] = responsePath;
+            startInfo.Environment["MN_TEST_REQUEST_LOG"] = requestPath;
+            startInfo.Environment["MN_TEST_EXIT_CODE"] = providerExitCode.ToString();
+
+            using var process = Process.Start(startInfo) ??
+                throw new InvalidOperationException("zsh could not be started.");
+            var standardOutput = process.StandardOutput.ReadToEndAsync();
+            var standardError = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(ProcessTimeout))
+            {
+                process.Kill(entireProcessTree: true);
+                throw new TimeoutException("The zsh adapter test timed out.");
+            }
+
+            return new AdapterResult(
+                process.ExitCode,
+                standardOutput.GetAwaiter().GetResult(),
+                standardError.GetAwaiter().GetResult(),
+                File.Exists(requestPath)
+                    ? File.ReadAllLines(requestPath, Encoding.UTF8)
+                    : Array.Empty<string>());
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    static string? FindZsh()
+    {
+        if (OperatingSystem.IsWindows())
+            return null;
+
+        return new[] { "/usr/bin/zsh", "/bin/zsh" }
+            .FirstOrDefault(File.Exists);
+    }
+
+    static string GenerateProductionScript()
+    {
+        var tree = CliCommandTreeFactory.Create(
+            () => throw new InvalidOperationException(
+                "Completion generation must not create command handlers."),
+            ApiV1WorkspaceNotebookCommandFactory.Create(
+                () => throw new InvalidOperationException(
+                    "Completion generation must not create API operations.")));
+        return ZshCompletionGenerator.Generate(tree.RootCommand, tree.Metadata);
+    }
+
+    const string ProviderScript = """
+        #!/bin/sh
+        : > "$MN_TEST_REQUEST_LOG"
+        for argument in "$@"; do
+          printf '%s\n' "$argument" >> "$MN_TEST_REQUEST_LOG"
+        done
+        /bin/cat "$MN_TEST_RESPONSE"
+        exit "$MN_TEST_EXIT_CODE"
+        """;
+
+    const string DriverScript = """
+        source "$MN_TEST_COMPLETION_SCRIPT"
+
+        _arguments() {
+          case ${funcstack[2]} in
+            _mn)
+              state=arguments
+              line=(use)
+              ;;
+            _mn_use)
+              state=mn_dynamic
+              ;;
+          esac
+        }
+
+        _describe() {
+          return 0
+        }
+
+        compadd() {
+          local group display_name
+          local -a values displays
+          while (( $# )); do
+            case $1 in
+              -V)
+                group=$2
+                shift 2
+                ;;
+              -d)
+                display_name=$2
+                shift 2
+                ;;
+              --)
+                shift
+                values=("$@")
+                break
+                ;;
+              *)
+                shift
+                ;;
+            esac
+          done
+          displays=("${(@P)display_name}")
+          print -r -- $'group\t'"$group"
+          local -i index
+          for (( index = 1; index <= ${#values}; index++ )); do
+            print -r -- $'candidate\t'"$values[index]"$'\t'"$displays[index]"
+          done
+        }
+
+        mn() {
+          print -r -- function-called
+          return 99
+        }
+
+        local current=$1
+        shift
+        words=("$@")
+        CURRENT=$current
+        _mn
+        print -r -- $'status\t'"$?"
+        exit 0
+        """;
+
+    sealed record AdapterResult(
+        int ExitCode,
+        string StandardOutput,
+        string StandardError,
+        IReadOnlyList<string> RequestArguments);
+}

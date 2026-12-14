@@ -116,7 +116,9 @@ public sealed class ZshCompletionGeneratorTests
                 script,
                 Does.Contain(
                     "'(-r --reverse)-r[Reverse every key of the selected sort order]'"));
-            Assert.That(script, Does.Contain("'1:page-name-pattern:'"));
+            Assert.That(
+                script,
+                Does.Contain("'1:page-name-pattern:->mn_dynamic'"));
             Assert.That(
                 script,
                 Does.Contain(
@@ -157,11 +159,12 @@ public sealed class ZshCompletionGeneratorTests
         }
     }
 
-    /// <summary>Verifies obsolete commands and dynamic data access are not generated.</summary>
+    /// <summary>Verifies obsolete commands stay absent and dynamic access is isolated.</summary>
     [Test]
-    public void Generate_ForProductionTree_OmitsLegacyAndDynamicCompletion()
+    public void Generate_ForProductionTree_UsesOnlyHiddenDynamicProvider()
     {
         var script = GenerateProductionScript();
+        var useFunction = GetFunction(script, "_mn_use");
 
         using (Assert.EnterMultipleScope())
         {
@@ -170,6 +173,44 @@ public sealed class ZshCompletionGeneratorTests
             Assert.That(script, Does.Not.Contain("'work:"));
             Assert.That(script, Does.Not.Contain("'page:"));
             Assert.That(script, Does.Not.Contain("_call_program"));
+            Assert.That(script, Does.Not.Contain("eval"));
+            Assert.That(
+                script,
+                Does.Contain("command mn completion candidates --protocol 1"));
+            Assert.That(
+                script,
+                Does.Contain("_mn_request_words=(\"${words[@]}\")"));
+            Assert.That(
+                script,
+                Does.Contain("--current \"$((_mn_request_current - 1))\""));
+            Assert.That(useFunction, Does.Contain("'1:notebook:->mn_dynamic'"));
+            Assert.That(useFunction, Does.Contain("_mn_dynamic_candidates"));
+            Assert.That(
+                GetFunction(script, "_mn_api_v1"),
+                Does.Not.Contain("mn_dynamic"));
+        }
+    }
+
+    /// <summary>Verifies the adapter validates a complete bounded protocol frame.</summary>
+    [Test]
+    public void Generate_DynamicAdapter_ValidatesBeforeRegisteringCandidates()
+    {
+        var script = GenerateProductionScript();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(script, Does.Contain("${#response} <= 262144"));
+            Assert.That(script, Does.Contain("++record_count <= 100"));
+            Assert.That(
+                script,
+                Does.Contain("terminal_count == record_count"));
+            Assert.That(
+                script,
+                Does.Contain("$'mn-completion-candidates\\t1'"));
+            Assert.That(script, Does.Contain("_mn_decode_candidate_field"));
+            Assert.That(
+                script,
+                Does.Contain("compadd -V notebooks -d notebook_displays"));
         }
     }
 
