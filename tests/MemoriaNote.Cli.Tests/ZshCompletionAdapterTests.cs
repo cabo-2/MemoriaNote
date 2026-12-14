@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Text;
 using MemoriaNote.Cli.Api.V1;
 using MemoriaNote.Cli.Commands;
@@ -95,10 +96,106 @@ public sealed class ZshCompletionAdapterTests
                 result.StandardOutput,
                 Is.EqualTo(
                     "group\tnotebooks\n" +
+                    "explanation\t%Bnotebooks%b\n" +
                     $"candidate\t{value}\t{value} -- read-only\n" +
                     "status\t0\n"));
             Assert.That(result.StandardOutput, Does.Not.Contain("function-called"));
         }
+    }
+
+    /// <summary>Verifies every dynamic kind has a bold default group heading.</summary>
+    [Test]
+    public void DynamicAdapter_GroupsCandidateKindsWithBoldHeadings()
+    {
+        var response = CompletionCandidateProtocol.Serialize(
+        [
+            new CompletionCandidate(
+                CompletionCandidateKind.Notebook,
+                "notes.mnote",
+                "notes.mnote"),
+            new CompletionCandidate(
+                CompletionCandidateKind.PageName,
+                "page",
+                "page"),
+            new CompletionCandidate(
+                CompletionCandidateKind.PageId,
+                "0123456789abcdef0123456789abcdef",
+                "01234567"),
+            new CompletionCandidate(
+                CompletionCandidateKind.TagLabel,
+                "tag",
+                "tag")
+        ]);
+
+        var result = RunAdapter(
+            response,
+            0,
+            createProvider: true,
+            3,
+            new[] { "mn", "use", string.Empty });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Does.Contain(
+                "group\tnotebooks\nexplanation\t%Bnotebooks%b\n"));
+            Assert.That(result.StandardOutput, Does.Contain(
+                "group\tpages\nexplanation\t%Bpages%b\n"));
+            Assert.That(result.StandardOutput, Does.Contain(
+                "group\tpage IDs\nexplanation\t%Bpage IDs%b\n"));
+            Assert.That(result.StandardOutput, Does.Contain(
+                "group\ttags\nexplanation\t%Btags%b\n"));
+            Assert.That(result.StandardOutput, Does.EndWith("status\t0\n"));
+        }
+    }
+
+    /// <summary>Verifies actual zsh reaches the real provider with an empty prefix.</summary>
+    [Test]
+    public void UseCompletion_EmptyPrefix_UsesRealProviderProcess()
+    {
+        var result = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            3,
+            new[] { "mn", "use", string.Empty },
+            useRealProvider: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Is.EqualTo(
+                "group\tnotebooks\n" +
+                "explanation\t%Bnotebooks%b\n" +
+                "candidate\twork.mnote\twork.mnote\n" +
+                "status\t0\n"));
+        }
+    }
+
+    /// <summary>Verifies user description formatting overrides the bold default.</summary>
+    [Test]
+    public void DynamicAdapter_WithDescriptionStyle_UsesConfiguredHeading()
+    {
+        var response = CompletionCandidateProtocol.Serialize(
+        [
+            new CompletionCandidate(
+                CompletionCandidateKind.Notebook,
+                "notes.mnote",
+                "notes.mnote")
+        ]);
+
+        var result = RunAdapter(
+            response,
+            0,
+            createProvider: true,
+            3,
+            new[] { "mn", "use", string.Empty },
+            groupFormat: "-- %d --");
+
+        Assert.That(result.StandardOutput, Does.Contain(
+            "explanation\t-- notebooks --\n"));
     }
 
     /// <summary>Verifies malformed responses are discarded as one unit.</summary>
@@ -167,7 +264,9 @@ public sealed class ZshCompletionAdapterTests
         int providerExitCode,
         bool createProvider,
         int current,
-        IReadOnlyList<string> tokens)
+        IReadOnlyList<string> tokens,
+        bool useRealProvider = false,
+        string? groupFormat = null)
     {
         var zshPath = FindZsh();
         if (OperatingSystem.IsWindows())
@@ -199,13 +298,20 @@ public sealed class ZshCompletionAdapterTests
                 responsePath,
                 response,
                 new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            if (useRealProvider)
+            {
+                File.WriteAllText(
+                    Path.Combine(root, "work.mnote"),
+                    "not a SQLite database",
+                    new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            }
 
             if (createProvider)
             {
                 var providerPath = Path.Combine(root, "mn");
                 File.WriteAllText(
                     providerPath,
-                    ProviderScript,
+                    useRealProvider ? RealProviderScript : ProviderScript,
                     new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
                 if (!OperatingSystem.IsWindows())
                 {
@@ -232,11 +338,21 @@ public sealed class ZshCompletionAdapterTests
             startInfo.ArgumentList.Add(current.ToString());
             foreach (var token in tokens)
                 startInfo.ArgumentList.Add(token);
-            startInfo.Environment["PATH"] = root;
+            startInfo.Environment["PATH"] = useRealProvider
+                ? root + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH")
+                : root;
             startInfo.Environment["MN_TEST_COMPLETION_SCRIPT"] = completionPath;
             startInfo.Environment["MN_TEST_RESPONSE"] = responsePath;
             startInfo.Environment["MN_TEST_REQUEST_LOG"] = requestPath;
             startInfo.Environment["MN_TEST_EXIT_CODE"] = providerExitCode.ToString();
+            if (useRealProvider)
+            {
+                startInfo.Environment["MN_TEST_DOTNET_HOST"] =
+                    Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
+                startInfo.Environment["MN_TEST_CLI_ASSEMBLY"] = GetCliAssemblyPath();
+            }
+            if (groupFormat is not null)
+                startInfo.Environment["MN_TEST_GROUP_FORMAT"] = groupFormat;
 
             using var process = Process.Start(startInfo) ??
                 throw new InvalidOperationException("zsh could not be started.");
@@ -283,6 +399,13 @@ public sealed class ZshCompletionAdapterTests
         return ZshCompletionGenerator.Generate(tree.RootCommand, tree.Metadata);
     }
 
+    static string GetCliAssemblyPath() =>
+        Assembly.GetExecutingAssembly()
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(attribute => attribute.Key == "CliAssemblyPath")
+            .Value ?? throw new InvalidOperationException(
+                "The CLI assembly path is unavailable.");
+
     const string ProviderScript = """
         #!/bin/sh
         : > "$MN_TEST_REQUEST_LOG"
@@ -293,8 +416,17 @@ public sealed class ZshCompletionAdapterTests
         exit "$MN_TEST_EXIT_CODE"
         """;
 
+    const string RealProviderScript = """
+        #!/bin/sh
+        exec "$MN_TEST_DOTNET_HOST" "$MN_TEST_CLI_ASSEMBLY" "$@"
+        """;
+
     const string DriverScript = """
         source "$MN_TEST_COMPLETION_SCRIPT"
+
+        if [[ -n ${MN_TEST_GROUP_FORMAT+x} ]]; then
+          zstyle ':completion:*:descriptions' format "$MN_TEST_GROUP_FORMAT"
+        fi
 
         _arguments() {
           case ${funcstack[2]} in
@@ -313,7 +445,7 @@ public sealed class ZshCompletionAdapterTests
         }
 
         compadd() {
-          local group display_name
+          local group explanation display_name
           local -a values displays
           while (( $# )); do
             case $1 in
@@ -323,6 +455,10 @@ public sealed class ZshCompletionAdapterTests
                 ;;
               -d)
                 display_name=$2
+                shift 2
+                ;;
+              -X)
+                explanation=$2
                 shift 2
                 ;;
               --)
@@ -337,6 +473,7 @@ public sealed class ZshCompletionAdapterTests
           done
           displays=("${(@P)display_name}")
           print -r -- $'group\t'"$group"
+          print -r -- $'explanation\t'"$explanation"
           local -i index
           for (( index = 1; index <= ${#values}; index++ )); do
             print -r -- $'candidate\t'"$values[index]"$'\t'"$displays[index]"

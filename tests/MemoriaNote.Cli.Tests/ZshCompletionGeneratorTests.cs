@@ -210,7 +210,9 @@ public sealed class ZshCompletionGeneratorTests
             Assert.That(script, Does.Contain("_mn_decode_candidate_field"));
             Assert.That(
                 script,
-                Does.Contain("compadd -V notebooks -d notebook_displays"));
+                Does.Contain(
+                    "compadd -V notebooks -X \"$REPLY\" -d notebook_displays"));
+            Assert.That(script, Does.Contain("REPLY=\"%B${label}%b\""));
         }
     }
 

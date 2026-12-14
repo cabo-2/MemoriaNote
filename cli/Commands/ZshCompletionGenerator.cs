@@ -146,6 +146,16 @@ namespace MemoriaNote.Cli.Commands
                   printf -v REPLY '%b' "$escaped"
                 }
 
+                _mn_group_explanation() {
+                  emulate -L zsh
+                  local tag=$1 label=$2 format
+                  REPLY="%B${label}%b"
+                  if zstyle -s ":completion:${curcontext}:$tag" format format ||
+                      zstyle -s ":completion:${curcontext}:descriptions" format format; then
+                    zformat -f REPLY "$format" "d:$label"
+                  fi
+                }
+
                 _mn_dynamic_candidates() {
                   emulate -L zsh
                   setopt extendedglob noaliases
@@ -243,26 +253,33 @@ namespace MemoriaNote.Cli.Commands
                   (( saw_header && saw_terminal &&
                       terminal_count == record_count )) || return 1
                   if (( ${#notebook_values} )); then
-                    compadd -V notebooks -d notebook_displays -- \
+                    _mn_group_explanation notebooks notebooks || return 1
+                    compadd -V notebooks -X "$REPLY" -d notebook_displays -- \
                       "${notebook_values[@]}" && result=0
                   fi
                   if (( ${#page_values} )); then
-                    compadd -V pages -d page_displays -- \
+                    _mn_group_explanation pages pages || return 1
+                    compadd -V pages -X "$REPLY" -d page_displays -- \
                       "${page_values[@]}" && result=0
                   fi
                   if (( ${#page_id_values} )); then
-                    compadd -V 'page IDs' -d page_id_displays -- \
+                    _mn_group_explanation page-ids 'page IDs' || return 1
+                    compadd -V 'page IDs' -X "$REPLY" -d page_id_displays -- \
                       "${page_id_values[@]}" && result=0
                   fi
                   if (( ${#tag_values} )); then
-                    compadd -V tags -d tag_displays -- \
+                    _mn_group_explanation tags tags || return 1
+                    compadd -V tags -X "$REPLY" -d tag_displays -- \
                       "${tag_values[@]}" && result=0
                   fi
                   return $result
                 }
 
                 """;
-            output.Append(adapter.Replace(
+            var normalizedAdapter = adapter
+                .Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Replace('\r', '\n');
+            output.Append(normalizedAdapter.Replace(
                 "__MN_COMMAND__",
                 EscapeCommandToken(rootName),
                 StringComparison.Ordinal))
