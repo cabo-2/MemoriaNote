@@ -35,9 +35,32 @@ namespace MemoriaNote.Cli.Commands
     internal enum CliCompletionKind
     {
         None,
-        File,
-        Directory,
-        Values
+        Values,
+        ExistingFile,
+        NewFilePath,
+        ExistingDirectory,
+        NewDirectoryPath,
+        Executable,
+        Notebook,
+        PageName,
+        PageNamePattern,
+        PageId,
+        TagLabel,
+        TagPattern
+    }
+
+    internal enum CliCompletionContextRole
+    {
+        None,
+        Workspace,
+        Notebook,
+        PageName,
+        PageNamePattern,
+        PageId,
+        TagLabel,
+        TagPattern,
+        Untagged,
+        RootSelection
     }
 
     /// <summary>Describes static shell completion behavior for a command symbol.</summary>
@@ -46,12 +69,23 @@ namespace MemoriaNote.Cli.Commands
         internal CliCompletionHint(
             CliCompletionKind kind,
             params string[] values)
+            : this(kind, CliCompletionContextRole.None, values)
+        {
+        }
+
+        internal CliCompletionHint(
+            CliCompletionKind kind,
+            CliCompletionContextRole contextRole,
+            params string[] values)
         {
             Kind = kind;
+            ContextRole = contextRole;
             Values = values ?? Array.Empty<string>();
         }
 
         internal CliCompletionKind Kind { get; }
+
+        internal CliCompletionContextRole ContextRole { get; }
 
         internal IReadOnlyList<string> Values { get; }
     }

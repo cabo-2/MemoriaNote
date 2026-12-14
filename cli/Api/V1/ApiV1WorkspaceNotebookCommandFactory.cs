@@ -71,7 +71,7 @@ internal static class ApiV1WorkspaceNotebookCommandFactory
         command.Options.Add(workspace);
         metadata.SetCompletion(
             workspace,
-            new CliCompletionHint(CliCompletionKind.Directory));
+            new CliCompletionHint(CliCompletionKind.ExistingDirectory));
         command.SetAction((result, cancellationToken) =>
             getOperations().GetWorkspaceStatusAsync(
                 result.GetValue(workspace),
@@ -88,7 +88,7 @@ internal static class ApiV1WorkspaceNotebookCommandFactory
         command.Options.Add(workspace);
         metadata.SetCompletion(
             workspace,
-            new CliCompletionHint(CliCompletionKind.Directory));
+            new CliCompletionHint(CliCompletionKind.ExistingDirectory));
         command.SetAction((result, cancellationToken) =>
             getOperations().ListNotebooksAsync(
                 result.GetValue(workspace),
@@ -260,5 +260,5 @@ internal static class ApiV1WorkspaceNotebookCommandFactory
         Option<string> workspace) =>
         metadata.SetCompletion(
             workspace,
-            new CliCompletionHint(CliCompletionKind.Directory));
+            new CliCompletionHint(CliCompletionKind.ExistingDirectory));
 }

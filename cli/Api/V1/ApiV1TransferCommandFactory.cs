@@ -161,7 +161,7 @@ internal static class ApiV1TransferCommandFactory
         Argument<string> directory,
         Option<string> workspace)
     {
-        metadata.SetCompletion(directory, new CliCompletionHint(CliCompletionKind.Directory));
-        metadata.SetCompletion(workspace, new CliCompletionHint(CliCompletionKind.Directory));
+        metadata.SetCompletion(directory, new CliCompletionHint(CliCompletionKind.ExistingDirectory));
+        metadata.SetCompletion(workspace, new CliCompletionHint(CliCompletionKind.ExistingDirectory));
     }
 }

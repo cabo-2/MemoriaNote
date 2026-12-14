@@ -111,7 +111,7 @@ public sealed class ZshCompletionGeneratorTests
                 script,
                 Does.Contain(
                     "'(--sort)--sort[Sort by name, updated, or created; " +
-                    "default is name]:mode:'"));
+                    "default is name]:mode:(name updated created)'"));
             Assert.That(
                 script,
                 Does.Contain(

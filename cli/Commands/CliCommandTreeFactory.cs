@@ -169,9 +169,19 @@ namespace MemoriaNote.Cli.Commands
                 "notebook",
                 NotebookArgumentDescription,
                 ArgumentArity.ZeroOrOne);
+            metadata.SetCompletion(
+                notebook,
+                new CliCompletionHint(
+                    CliCompletionKind.Notebook,
+                    CliCompletionContextRole.Notebook));
             var root = BoolOption(
                 "--root",
                 "Select the virtual workspace root");
+            metadata.SetCompletion(
+                root,
+                new CliCompletionHint(
+                    CliCompletionKind.None,
+                    CliCompletionContextRole.RootSelection));
             command.Arguments.Add(notebook);
             command.Options.Add(root);
             var workspace = AddWorkspace(command, metadata);
@@ -314,7 +324,7 @@ namespace MemoriaNote.Cli.Commands
             command.Arguments.Add(source);
             metadata.SetCompletion(
                 source,
-                new CliCompletionHint(CliCompletionKind.File));
+                new CliCompletionHint(CliCompletionKind.ExistingFile));
             command.Validators.Add(result =>
             {
                 if (string.IsNullOrWhiteSpace(result.GetValue(source)))
@@ -356,10 +366,10 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(output);
             metadata.SetCompletion(
                 source,
-                new CliCompletionHint(CliCompletionKind.File));
+                new CliCompletionHint(CliCompletionKind.ExistingFile));
             metadata.SetCompletion(
                 output,
-                new CliCompletionHint(CliCompletionKind.File));
+                new CliCompletionHint(CliCompletionKind.ExistingFile));
             command.Validators.Add(result =>
             {
                 if (string.IsNullOrWhiteSpace(result.GetValue(source)))
@@ -397,12 +407,12 @@ namespace MemoriaNote.Cli.Commands
                 "archive",
                 "New archive file; omit or use - for standard output",
                 ArgumentArity.ZeroOrOne);
-            var notebook = NotebookOption();
+            var notebook = NotebookOption(metadata);
             command.Arguments.Add(archive);
             command.Options.Add(notebook);
             metadata.SetCompletion(
                 archive,
-                new CliCompletionHint(CliCompletionKind.File));
+                new CliCompletionHint(CliCompletionKind.ExistingFile));
             command.SetAction((result, cancellationToken) =>
                 getHandlers().NotebookBackup.ExecuteAsync(
                     Workspace(result, workspace, rootWorkspace),
@@ -447,7 +457,7 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(dryRun);
             metadata.SetCompletion(
                 archive,
-                new CliCompletionHint(CliCompletionKind.File));
+                new CliCompletionHint(CliCompletionKind.ExistingFile));
             command.Validators.Add(result =>
             {
                 if (string.IsNullOrWhiteSpace(result.GetValue(target)))
@@ -505,13 +515,13 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(reportLevel);
             metadata.SetCompletion(
                 source,
-                new CliCompletionHint(CliCompletionKind.File));
+                new CliCompletionHint(CliCompletionKind.ExistingFile));
             metadata.SetCompletion(
                 output,
-                new CliCompletionHint(CliCompletionKind.File));
+                new CliCompletionHint(CliCompletionKind.ExistingFile));
             metadata.SetCompletion(
                 resolution,
-                new CliCompletionHint(CliCompletionKind.File));
+                new CliCompletionHint(CliCompletionKind.ExistingFile));
             metadata.SetCompletion(
                 reportLevel,
                 new CliCompletionHint(
@@ -551,7 +561,7 @@ namespace MemoriaNote.Cli.Commands
                 "directory",
                 "Existing directory containing flat lowercase .txt files",
                 ArgumentArity.ZeroOrOne);
-            var notebook = NotebookOption();
+            var notebook = NotebookOption(metadata);
             var extensions = StringArrayOption(
                 "--extension",
                 "extension",
@@ -574,7 +584,7 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(dryRun);
             metadata.SetCompletion(
                 directory,
-                new CliCompletionHint(CliCompletionKind.Directory));
+                new CliCompletionHint(CliCompletionKind.ExistingDirectory));
             metadata.SetCompletion(
                 conflict,
                 new CliCompletionHint(
@@ -624,7 +634,7 @@ namespace MemoriaNote.Cli.Commands
                 "directory",
                 "New destination directory for flat UTF-8 text files",
                 ArgumentArity.ZeroOrOne);
-            var notebook = NotebookOption();
+            var notebook = NotebookOption(metadata);
             var appendTextExtension = BoolOption(
                 "--append-txt",
                 "Append .txt after every encoded complete page name");
@@ -638,7 +648,7 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(conflict);
             metadata.SetCompletion(
                 directory,
-                new CliCompletionHint(CliCompletionKind.Directory));
+                new CliCompletionHint(CliCompletionKind.ExistingDirectory));
             metadata.SetCompletion(
                 conflict,
                 new CliCompletionHint(
@@ -684,7 +694,7 @@ namespace MemoriaNote.Cli.Commands
                 command,
                 "Specify at most one metadata update option. Use - as a text " +
                 "value to read it from redirected standard input.");
-            var notebook = NotebookOption();
+            var notebook = NotebookOption(metadata);
             var title = StringOption(
                 "--title",
                 "value",
@@ -760,9 +770,9 @@ namespace MemoriaNote.Cli.Commands
                 "edit",
                 "Edit one page with an external editor",
                 metadata);
-            var pageName = PageNameArgument();
-            var pageId = PageIdOption();
-            var notebook = NotebookOption();
+            var pageName = PageNameArgument(metadata);
+            var pageId = PageIdOption(metadata);
+            var notebook = NotebookOption(metadata);
             var editor = StringOption(
                 "--editor",
                 "executable",
@@ -771,8 +781,8 @@ namespace MemoriaNote.Cli.Commands
                 "--editor-arg",
                 "argument",
                 "Pass an argument to --editor; may be repeated");
-            var tags = TagPatternOption();
-            var untagged = UntaggedOption();
+            var tags = TagPatternOption(metadata);
+            var untagged = UntaggedOption(metadata);
             command.Arguments.Add(pageName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
@@ -813,7 +823,7 @@ namespace MemoriaNote.Cli.Commands
                 "page-name",
                 "New page name",
                 ArgumentArity.ZeroOrOne);
-            var notebook = NotebookOption();
+            var notebook = NotebookOption(metadata);
             var editor = StringOption(
                 "--editor",
                 "executable",
@@ -822,7 +832,7 @@ namespace MemoriaNote.Cli.Commands
                 "--editor-arg",
                 "argument",
                 "Pass an argument to --editor; may be repeated");
-            var tags = TagLabelOption();
+            var tags = TagLabelOption(metadata);
             command.Arguments.Add(name);
             command.Options.Add(notebook);
             command.Options.Add(editor);
@@ -864,15 +874,15 @@ namespace MemoriaNote.Cli.Commands
                 "--name",
                 "page-name",
                 "Use this exact page name instead of the input leaf name");
-            var tags = TagLabelOption();
-            var notebook = NotebookOption();
+            var tags = TagLabelOption(metadata);
+            var notebook = NotebookOption(metadata);
             command.Arguments.Add(file);
             command.Options.Add(name);
             command.Options.Add(tags);
             command.Options.Add(notebook);
             metadata.SetCompletion(
                 file,
-                new CliCompletionHint(CliCompletionKind.File));
+                new CliCompletionHint(CliCompletionKind.ExistingFile));
             var workspace = AddWorkspace(command, metadata);
             command.Validators.Add(result =>
             {
@@ -911,9 +921,9 @@ namespace MemoriaNote.Cli.Commands
                 "file",
                 "New output file",
                 ArgumentArity.ZeroOrOne);
-            var tags = TagPatternOption();
-            var untagged = UntaggedOption();
-            var notebook = NotebookOption();
+            var tags = TagPatternOption(metadata);
+            var untagged = UntaggedOption(metadata);
+            var notebook = NotebookOption(metadata);
             command.Arguments.Add(pageName);
             command.Arguments.Add(file);
             command.Options.Add(tags);
@@ -921,7 +931,7 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(notebook);
             metadata.SetCompletion(
                 file,
-                new CliCompletionHint(CliCompletionKind.File));
+                new CliCompletionHint(CliCompletionKind.ExistingFile));
             var workspace = AddWorkspace(command, metadata);
             command.Validators.Add(result =>
             {
@@ -1066,11 +1076,23 @@ namespace MemoriaNote.Cli.Commands
                 "page-name-pattern",
                 "Optional MemoriaNote glob matched against the complete page name",
                 ArgumentArity.ZeroOrOne);
-            var notebook = NotebookOption();
+            metadata.SetCompletion(
+                pattern,
+                new CliCompletionHint(
+                    CliCompletionKind.PageNamePattern,
+                    CliCompletionContextRole.PageNamePattern));
+            var notebook = NotebookOption(metadata);
             var sort = StringOption(
                 "--sort",
                 "mode",
                 "Sort by name, updated, or created; default is name");
+            metadata.SetCompletion(
+                sort,
+                new CliCompletionHint(
+                    CliCompletionKind.Values,
+                    "name",
+                    "updated",
+                    "created"));
             var reverse = BoolOption(
                 "--reverse",
                 "Reverse every key of the selected sort order",
@@ -1083,8 +1105,8 @@ namespace MemoriaNote.Cli.Commands
                 "--long",
                 "Show all page metadata columns",
                 "-l");
-            var tags = TagPatternOption();
-            var untagged = UntaggedOption();
+            var tags = TagPatternOption(metadata);
+            var untagged = UntaggedOption(metadata);
             var showTags = BoolOption(
                 "--show-tags",
                 "Append the canonical authoritative page tag set");
@@ -1154,7 +1176,7 @@ namespace MemoriaNote.Cli.Commands
                 Description = "One or more literal body-search keywords",
                 Arity = ArgumentArity.ZeroOrMore
             };
-            var notebook = NotebookOption();
+            var notebook = NotebookOption(metadata);
             var sort = StringOption(
                 "--sort",
                 "mode",
@@ -1173,8 +1195,8 @@ namespace MemoriaNote.Cli.Commands
                 "--name",
                 "page-name-pattern",
                 "Match the complete page name with a MemoriaNote glob");
-            var tags = TagPatternOption();
-            var untagged = UntaggedOption();
+            var tags = TagPatternOption(metadata);
+            var untagged = UntaggedOption(metadata);
             command.Arguments.Add(keywords);
             command.Options.Add(notebook);
             command.Options.Add(sort);
@@ -1301,7 +1323,7 @@ namespace MemoriaNote.Cli.Commands
                 "--limit",
                 "positive-count",
                 "Limit the number of tags after filtering and sorting");
-            var notebook = NotebookOption();
+            var notebook = NotebookOption(metadata);
             command.Arguments.Add(pattern);
             command.Options.Add(@long);
             command.Options.Add(limit);
@@ -1342,9 +1364,9 @@ namespace MemoriaNote.Cli.Commands
                 "show",
                 "Show the canonical tags of one page",
                 metadata);
-            var pageName = PageNameArgument();
-            var pageId = PageIdOption();
-            var notebook = NotebookOption();
+            var pageName = PageNameArgument(metadata);
+            var pageId = PageIdOption(metadata);
+            var notebook = NotebookOption(metadata);
             command.Arguments.Add(pageName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
@@ -1373,13 +1395,13 @@ namespace MemoriaNote.Cli.Commands
             CliCommandMetadata metadata)
         {
             var command = Command(name, description, metadata);
-            var pageName = PageNameArgument();
+            var pageName = PageNameArgument(metadata);
             var tags = StringArrayOption(
                 "--tag",
                 "label",
                 "Use a literal tag label; may be repeated");
-            var pageId = PageIdOption();
-            var notebook = NotebookOption();
+            var pageId = PageIdOption(metadata);
+            var notebook = NotebookOption(metadata);
             command.Arguments.Add(pageName);
             command.Options.Add(tags);
             command.Options.Add(pageId);
@@ -1427,9 +1449,9 @@ namespace MemoriaNote.Cli.Commands
                 "clear",
                 "Remove all tags from one page",
                 metadata);
-            var pageName = PageNameArgument();
-            var pageId = PageIdOption();
-            var notebook = NotebookOption();
+            var pageName = PageNameArgument(metadata);
+            var pageId = PageIdOption(metadata);
+            var notebook = NotebookOption(metadata);
             command.Arguments.Add(pageName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
@@ -1457,11 +1479,11 @@ namespace MemoriaNote.Cli.Commands
                 "cat",
                 "Write one page body to standard output",
                 metadata);
-            var pageName = PageNameArgument();
-            var pageId = PageIdOption();
-            var notebook = NotebookOption();
-            var tags = TagPatternOption();
-            var untagged = UntaggedOption();
+            var pageName = PageNameArgument(metadata);
+            var pageId = PageIdOption(metadata);
+            var notebook = NotebookOption(metadata);
+            var tags = TagPatternOption(metadata);
+            var untagged = UntaggedOption(metadata);
             command.Arguments.Add(pageName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
@@ -1502,10 +1524,10 @@ namespace MemoriaNote.Cli.Commands
                 "new-name",
                 "Replacement page name; omit when using --id",
                 ArgumentArity.ZeroOrOne);
-            var pageId = PageIdOption();
-            var notebook = NotebookOption();
-            var tags = TagPatternOption();
-            var untagged = UntaggedOption();
+            var pageId = PageIdOption(metadata);
+            var notebook = NotebookOption(metadata);
+            var tags = TagPatternOption(metadata);
+            var untagged = UntaggedOption(metadata);
             command.Arguments.Add(pageName);
             command.Arguments.Add(newName);
             command.Options.Add(pageId);
@@ -1559,17 +1581,17 @@ namespace MemoriaNote.Cli.Commands
                 "delete",
                 "Delete one page after confirmation",
                 metadata);
-            var pageName = PageNameArgument();
-            var pageId = PageIdOption();
-            var notebook = NotebookOption();
+            var pageName = PageNameArgument(metadata);
+            var pageId = PageIdOption(metadata);
+            var notebook = NotebookOption(metadata);
             var force = BoolOption(
                 "--force",
                 "Delete without an interactive confirmation");
             var dryRun = BoolOption(
                 "--dry-run",
                 "Validate and show the target without deleting");
-            var tags = TagPatternOption();
-            var untagged = UntaggedOption();
+            var tags = TagPatternOption(metadata);
+            var untagged = UntaggedOption(metadata);
             command.Arguments.Add(pageName);
             command.Options.Add(pageId);
             command.Options.Add(notebook);
@@ -1652,7 +1674,9 @@ namespace MemoriaNote.Cli.Commands
             option.Recursive = recursive;
             metadata.SetCompletion(
                 option,
-                new CliCompletionHint(CliCompletionKind.Directory));
+                new CliCompletionHint(
+                    CliCompletionKind.ExistingDirectory,
+                    CliCompletionContextRole.Workspace));
             return option;
         }
 
@@ -1664,52 +1688,88 @@ namespace MemoriaNote.Cli.Commands
             return result.GetValue(workspace) ?? result.GetValue(rootWorkspace);
         }
 
-        static Option<string> NotebookOption()
+        static Option<string> NotebookOption(CliCommandMetadata metadata)
         {
-            return StringOption(
+            var option = StringOption(
                 "--notebook",
                 "notebook",
                 NotebookOptionDescription);
+            metadata.SetCompletion(
+                option,
+                new CliCompletionHint(
+                    CliCompletionKind.Notebook,
+                    CliCompletionContextRole.Notebook));
+            return option;
         }
 
-        static Argument<string> PageNameArgument()
+        static Argument<string> PageNameArgument(CliCommandMetadata metadata)
         {
-            return StringArgument(
+            var argument = StringArgument(
                 "page-name",
                 "Exact page name; omit when using --id",
                 ArgumentArity.ZeroOrOne);
+            metadata.SetCompletion(
+                argument,
+                new CliCompletionHint(
+                    CliCompletionKind.PageName,
+                    CliCompletionContextRole.PageName));
+            return argument;
         }
 
-        static Option<string> PageIdOption()
+        static Option<string> PageIdOption(CliCommandMetadata metadata)
         {
-            return StringOption(
+            var option = StringOption(
                 "--id",
                 "uuid-or-prefix",
                 "Select by a complete Page ID or a hexadecimal prefix");
+            metadata.SetCompletion(
+                option,
+                new CliCompletionHint(
+                    CliCompletionKind.PageId,
+                    CliCompletionContextRole.PageId));
+            return option;
         }
 
-        static Option<string[]> TagPatternOption()
+        static Option<string[]> TagPatternOption(CliCommandMetadata metadata)
         {
-            return StringArrayOption(
+            var option = StringArrayOption(
                 "--tag",
                 "tag-pattern",
                 "Require a tag-label MemoriaNote glob match; quote shell " +
                 "metacharacters; may be repeated");
+            metadata.SetCompletion(
+                option,
+                new CliCompletionHint(
+                    CliCompletionKind.TagPattern,
+                    CliCompletionContextRole.TagPattern));
+            return option;
         }
 
-        static Option<string[]> TagLabelOption()
+        static Option<string[]> TagLabelOption(CliCommandMetadata metadata)
         {
-            return StringArrayOption(
+            var option = StringArrayOption(
                 "--tag",
                 "label",
                 "Set a literal initial tag label; may be repeated");
+            metadata.SetCompletion(
+                option,
+                new CliCompletionHint(
+                    CliCompletionKind.TagLabel,
+                    CliCompletionContextRole.TagLabel));
+            return option;
         }
 
-        static Option<bool> UntaggedOption()
+        static Option<bool> UntaggedOption(CliCommandMetadata metadata)
         {
-            return BoolOption(
+            var option = BoolOption(
                 "--untagged",
                 "Match only pages without tags");
+            metadata.SetCompletion(
+                option,
+                new CliCompletionHint(
+                    CliCompletionKind.None,
+                    CliCompletionContextRole.Untagged));
+            return option;
         }
 
         static void AddTagFilterValidator(

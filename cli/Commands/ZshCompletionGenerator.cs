@@ -215,10 +215,19 @@ namespace MemoriaNote.Cli.Commands
 
             return hint.Kind switch
             {
-                CliCompletionKind.File => "_files",
-                CliCompletionKind.Directory => "_directories",
+                CliCompletionKind.ExistingFile or
+                    CliCompletionKind.NewFilePath => "_files",
+                CliCompletionKind.ExistingDirectory or
+                    CliCompletionKind.NewDirectoryPath => "_directories",
+                CliCompletionKind.Executable => "_command_names -e",
                 CliCompletionKind.Values =>
                     "(" + string.Join(" ", hint.Values) + ")",
+                CliCompletionKind.Notebook or
+                    CliCompletionKind.PageName or
+                    CliCompletionKind.PageNamePattern or
+                    CliCompletionKind.PageId or
+                    CliCompletionKind.TagLabel or
+                    CliCompletionKind.TagPattern => string.Empty,
                 _ => throw new ArgumentOutOfRangeException(nameof(hint))
             };
         }
