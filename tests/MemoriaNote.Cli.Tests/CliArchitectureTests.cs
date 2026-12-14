@@ -228,6 +228,33 @@ public sealed class CliArchitectureTests
             Is.Empty);
     }
 
+    /// <summary>Verifies completion provider composition remains read-only and headless.</summary>
+    [Test]
+    public void CompletionProvider_DoesNotReferenceWriteOrHumanServices()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var sourcePath = Path.Combine(
+            repositoryRoot,
+            "cli",
+            "Completion",
+            "CompletionCandidateProvider.cs");
+        var source = File.ReadAllText(sourcePath);
+        var forbidden = new[]
+        {
+            "CliComposition",
+            "TemporaryFileStore",
+            "ILogger",
+            "ExternalEditor",
+            "NotebookApplicationSession",
+            "INotebookPageWriter",
+            "INotebookPageTagWriter"
+        };
+
+        Assert.That(
+            forbidden.Where(source.Contains),
+            Is.Empty);
+    }
+
     /// <summary>Verifies API framing does not require human or user-configuration services.</summary>
     [Test]
     public void ApiFoundation_DoesNotReferenceHumanOrUserConfigurationServices()

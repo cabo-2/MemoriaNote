@@ -1050,6 +1050,8 @@ namespace MemoriaNote.Cli.Commands
                 }
             });
             command.Subcommands.Add(zsh);
+            command.Subcommands.Add(
+                CompletionCandidateCommandFactory.Create(root, metadata));
             return command;
         }
 

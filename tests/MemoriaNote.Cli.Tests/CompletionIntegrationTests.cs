@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using MemoriaNote.Cli.Tests.Infrastructure;
 using NUnit.Framework;
@@ -10,6 +11,9 @@ namespace MemoriaNote.Cli.Tests;
 [NonParallelizable]
 public sealed class CompletionIntegrationTests
 {
+    const string ZeroCandidateResponse =
+        "mn-completion-candidates\t1\nend\t0\n";
+
     /// <summary>Verifies completion writes only a deterministic zsh script.</summary>
     [Test]
     public async Task CompletionZsh_WritesDeterministicScriptToStandardOutput()
@@ -73,6 +77,159 @@ public sealed class CompletionIntegrationTests
         }
     }
 
+    /// <summary>Verifies the internal provider command is absent from user-facing help.</summary>
+    [Test]
+    public async Task CompletionCandidates_IsHiddenFromHelp()
+    {
+        using var harness = new CliInProcessHarness();
+
+        var rootHelp = await harness.RunAsync("--help");
+        var completionHelp = await harness.RunAsync("completion", "--help");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rootHelp.ExitCode, Is.Zero);
+            Assert.That(completionHelp.ExitCode, Is.Zero);
+            Assert.That(rootHelp.StandardOutput, Does.Not.Contain("candidates"));
+            Assert.That(completionHelp.StandardOutput, Does.Not.Contain("candidates"));
+        }
+    }
+
+    /// <summary>Verifies use completion returns normalized live notebook candidates.</summary>
+    [Test]
+    public async Task CompletionCandidates_Use_ReturnsNotebookRecords()
+    {
+        using var harness = new CliInProcessHarness();
+        Assert.That((await harness.RunAsync("create", "work")).ExitCode, Is.Zero);
+        Assert.That((await harness.RunAsync("create", "other")).ExitCode, Is.Zero);
+
+        var result = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "2",
+            "--",
+            "mn", "use", "wo");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Is.EqualTo(
+                "mn-completion-candidates\t1\n" +
+                "candidate\tnotebook\twork.mnote\twork.mnote\t\n" +
+                "end\t1\n"));
+        }
+    }
+
+    /// <summary>Verifies valid unsupported contexts return a complete zero response.</summary>
+    [Test]
+    public async Task CompletionCandidates_UnsupportedContext_ReturnsZeroResponse()
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "2",
+            "--",
+            "mn", "ls", string.Empty);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero);
+            Assert.That(result.StandardOutput, Is.EqualTo(ZeroCandidateResponse));
+            Assert.That(result.StandardError, Is.Empty);
+        }
+    }
+
+    /// <summary>Verifies malformed internal requests publish no candidate frame.</summary>
+    [Test]
+    public async Task CompletionCandidates_UnsupportedProtocol_ReturnsValidationError()
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "2",
+            "--current", "2",
+            "--",
+            "mn", "use", string.Empty);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.Validation));
+            Assert.That(result.StandardOutput, Is.Empty);
+            Assert.That(result.StandardError, Does.Contain("protocol"));
+        }
+    }
+
+    /// <summary>Verifies an invalid cursor publishes no candidate frame.</summary>
+    [Test]
+    public async Task CompletionCandidates_InvalidCursor_ReturnsValidationError()
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "3",
+            "--",
+            "mn", "use", string.Empty);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.Validation));
+            Assert.That(result.StandardOutput, Is.Empty);
+            Assert.That(result.StandardError, Does.Contain("cursor"));
+        }
+    }
+
+    /// <summary>Verifies lookup failures are silent complete empty responses.</summary>
+    [Test]
+    public async Task CompletionCandidates_MissingWorkspace_ReturnsZeroResponse()
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "4",
+            "--",
+            "mn", "use", "--workspace", "missing", string.Empty);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero);
+            Assert.That(result.StandardOutput, Is.EqualTo(ZeroCandidateResponse));
+            Assert.That(result.StandardError, Is.Empty);
+        }
+    }
+
+    /// <summary>Verifies provider reads do not modify notebooks or create side effects.</summary>
+    [Test]
+    public async Task CompletionCandidates_DoesNotModifyWorkspaceOrRuntimeState()
+    {
+        using var harness = new CliInProcessHarness();
+        Assert.That((await harness.RunAsync("create", "work")).ExitCode, Is.Zero);
+        var before = SnapshotEntries(harness.TestRoot);
+
+        var result = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "2",
+            "--",
+            "mn", "use", string.Empty);
+        var after = SnapshotEntries(harness.TestRoot);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(after, Is.EqualTo(before));
+            Assert.That(Directory.Exists(harness.ApplicationDataDirectory), Is.False);
+        }
+    }
+
     /// <summary>Verifies process output is UTF-8 without BOM and uses LF.</summary>
     [Test]
     [Category("Process")]
@@ -97,6 +254,33 @@ public sealed class CompletionIntegrationTests
         }
     }
 
+    /// <summary>Verifies candidate process framing is UTF-8 without BOM and uses LF.</summary>
+    [Test]
+    [Category("Process")]
+    public async Task CompletionCandidates_ProcessOutputUsesUtf8WithoutBomAndLf()
+    {
+        using var harness = new CliProcessHarness();
+
+        var result = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "2",
+            "--",
+            "mn", "ls", string.Empty);
+        var bytes = result.StandardOutputBytes;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(bytes.Take(3), Is.Not.EqualTo(Encoding.UTF8.GetPreamble()));
+            Assert.That(bytes, Does.Not.Contain((byte)'\r'));
+            Assert.That(bytes[^1], Is.EqualTo((byte)'\n'));
+            Assert.That(Encoding.UTF8.GetString(bytes),
+                Is.EqualTo(ZeroCandidateResponse));
+        }
+    }
+
     static string[] EnumerateRelativePaths(string root)
     {
         return Directory.EnumerateFileSystemEntries(
@@ -107,4 +291,16 @@ public sealed class CompletionIntegrationTests
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToArray();
     }
+
+    static EntrySnapshot[] SnapshotEntries(string root) =>
+        Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .Select(path => new EntrySnapshot(
+                Path.GetRelativePath(root, path),
+                File.Exists(path)
+                    ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)))
+                    : null))
+            .ToArray();
+
+    sealed record EntrySnapshot(string Path, string? Sha256);
 }
