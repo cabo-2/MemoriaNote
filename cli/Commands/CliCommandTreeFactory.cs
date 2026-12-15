@@ -143,7 +143,7 @@ namespace MemoriaNote.Cli.Commands
                 ArgumentArity.ZeroOrOne);
             var workspace = AddWorkspace(command, metadata);
             command.Arguments.Add(notebook);
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 if (result.GetValue(notebook) == null)
                     result.AddError("A notebook is required.");
@@ -188,7 +188,7 @@ namespace MemoriaNote.Cli.Commands
             metadata.SetUsage(
                 command,
                 "Usage: mn use [options] (<notebook> | --root)");
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 if ((result.GetValue(notebook) != null) == result.GetValue(root))
                 {
@@ -325,7 +325,7 @@ namespace MemoriaNote.Cli.Commands
             metadata.SetCompletion(
                 source,
                 new CliCompletionHint(CliCompletionKind.ExistingFile));
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 if (string.IsNullOrWhiteSpace(result.GetValue(source)))
                     result.AddError("Specify a notebook source file.");
@@ -370,7 +370,7 @@ namespace MemoriaNote.Cli.Commands
             metadata.SetCompletion(
                 output,
                 new CliCompletionHint(CliCompletionKind.ExistingFile));
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 if (string.IsNullOrWhiteSpace(result.GetValue(source)))
                     result.AddError("Specify a notebook source file.");
@@ -458,7 +458,7 @@ namespace MemoriaNote.Cli.Commands
             metadata.SetCompletion(
                 archive,
                 new CliCompletionHint(CliCompletionKind.ExistingFile));
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 if (string.IsNullOrWhiteSpace(result.GetValue(target)))
                     result.AddError("Specify --target <notebook>.");
@@ -529,7 +529,7 @@ namespace MemoriaNote.Cli.Commands
                     "error",
                     "warning",
                     "info"));
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 if (string.IsNullOrWhiteSpace(result.GetValue(source)))
                     result.AddError("Specify a migration source file.");
@@ -592,7 +592,7 @@ namespace MemoriaNote.Cli.Commands
                     "fail",
                     "skip",
                     "replace"));
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 var path = result.GetValue(directory);
                 var policy = result.GetValue(conflict);
@@ -655,7 +655,7 @@ namespace MemoriaNote.Cli.Commands
                     CliCompletionKind.Values,
                     "fail",
                     "id-suffix"));
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 var path = result.GetValue(directory);
                 var policy = result.GetValue(conflict);
@@ -727,7 +727,7 @@ namespace MemoriaNote.Cli.Commands
                     CliCompletionKind.Values,
                     "true",
                     "false"));
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 var updateCount = 0;
                 if (result.GetValue(title) != null) updateCount++;
@@ -839,7 +839,7 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(editorArguments);
             command.Options.Add(tags);
             var workspace = AddWorkspace(command, metadata);
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 if (result.GetValue(name) == null)
                     result.AddError("A page name is required.");
@@ -884,7 +884,7 @@ namespace MemoriaNote.Cli.Commands
                 file,
                 new CliCompletionHint(CliCompletionKind.ExistingFile));
             var workspace = AddWorkspace(command, metadata);
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 if (result.GetValue(file) == null)
                     result.AddError("An input file is required.");
@@ -933,7 +933,7 @@ namespace MemoriaNote.Cli.Commands
                 file,
                 new CliCompletionHint(CliCompletionKind.ExistingFile));
             var workspace = AddWorkspace(command, metadata);
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 if (result.GetValue(pageName) == null)
                     result.AddError("A page name is required.");
@@ -1122,7 +1122,7 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(untagged);
             command.Options.Add(showTags);
             var workspace = AddWorkspace(command, metadata);
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 if (result.GetValue(limit) <= 0)
                     result.AddError("Limit must be greater than zero.");
@@ -1209,7 +1209,7 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(tags);
             command.Options.Add(untagged);
             var workspace = AddWorkspace(command, metadata);
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 var values = result.GetValue(keywords);
                 var count = result.GetValue(limit);
@@ -1333,7 +1333,7 @@ namespace MemoriaNote.Cli.Commands
             metadata.SetUsage(
                 command,
                 "Usage: mn tags list [options] [<tag-pattern>]");
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 var patternValue = result.GetValue(pattern);
                 if (patternValue != null)
@@ -1413,7 +1413,7 @@ namespace MemoriaNote.Cli.Commands
                 $"Usage: mn tags {name} [options] --tag <label>... " +
                 "(<page-name> | --id <uuid-or-prefix>)");
             AddPageTargetValidator(command, pageName, pageId);
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 var values = result.GetValue(tags);
                 if (values == null || values.Length == 0)
@@ -1541,7 +1541,7 @@ namespace MemoriaNote.Cli.Commands
                 command,
                 "Usage: mn rename [options] <page-name> <new-name>" +
                 "\n       mn rename [options] --id <uuid-or-prefix> <new-name>");
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 var id = result.GetValue(pageId);
                 var currentName = result.GetValue(pageName);
@@ -1774,12 +1774,66 @@ namespace MemoriaNote.Cli.Commands
             return option;
         }
 
+        static void AddValidator(
+            Command command,
+            Action<CommandResult> validator)
+        {
+            command.Validators.Add(result =>
+            {
+                if (HasParseErrors(result))
+                    return;
+
+                validator(result);
+            });
+        }
+
+        static bool HasParseErrors(CommandResult result)
+        {
+            for (SymbolResult current = result;
+                current != null;
+                current = current.Parent)
+            {
+                if (current.Errors.Any())
+                    return true;
+
+                if (current is CommandResult commandResult &&
+                    commandResult.Children.Any(HasParseErrors))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        static bool HasParseErrors(SymbolResult result)
+        {
+            if (result.Errors.Any())
+                return true;
+
+            if (result is not OptionResult optionResult ||
+                optionResult.IdentifierTokenCount == 0)
+            {
+                return false;
+            }
+
+            if (optionResult.Tokens.Count() <
+                optionResult.Option.Arity.MinimumNumberOfValues)
+            {
+                return true;
+            }
+
+            return optionResult.Option.ValueType == typeof(int?) &&
+                optionResult.Tokens.Any(token =>
+                    !int.TryParse(token.Value, out _));
+        }
+
         static void AddTagFilterValidator(
             Command command,
             Option<string[]> tags,
             Option<bool> untagged)
         {
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 if (!PageTagCommandParser.TryCreateFilter(
                     result.GetValue(tags),
@@ -1797,7 +1851,7 @@ namespace MemoriaNote.Cli.Commands
             Argument<string> pageName,
             Option<string> pageId)
         {
-            command.Validators.Add(result =>
+            AddValidator(command, result =>
             {
                 if ((result.GetValue(pageName) == null) ==
                     (result.GetValue(pageId) == null))
