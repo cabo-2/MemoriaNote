@@ -47,4 +47,31 @@ public sealed class CliValidationIntegrationTests
             }
         }
     }
+
+    /// <summary>
+    /// Verifies typed option diagnostics do not expose .NET runtime type names.
+    /// </summary>
+    [Test]
+    public async Task InvalidTypedOptionValue_UsesCommonDiagnostic()
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync("ls", "--limit", "test");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                result.ExitCode,
+                Is.EqualTo((int)CliExitCode.Validation));
+            Assert.That(result.StandardOutput, Is.Empty);
+            Assert.That(
+                result.StandardError,
+                Is.EqualTo(
+                    "Error: Invalid value 'test' for option '--limit'." +
+                    Environment.NewLine +
+                    "Specify --help for a list of available options and commands." +
+                    Environment.NewLine));
+            Assert.That(result.StandardError, Does.Not.Contain("System."));
+        }
+    }
 }
