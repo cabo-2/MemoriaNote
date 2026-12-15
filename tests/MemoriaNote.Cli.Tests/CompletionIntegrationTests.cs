@@ -230,6 +230,125 @@ public sealed class CompletionIntegrationTests
         }
     }
 
+    /// <summary>Verifies cat completion returns every pilot candidate kind.</summary>
+    [Test]
+    public async Task CompletionCandidates_Cat_ReturnsPilotRecords()
+    {
+        using var harness = new CliInProcessHarness();
+        Assert.That((await harness.RunAsync("create", "work")).ExitCode, Is.Zero);
+        var databasePath = Path.Combine(harness.WorkingDirectory, "work.mnote");
+        var matchingPage = await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project-*",
+            "matching body",
+            ["active", "project-*"]);
+        await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project-two",
+            tags: ["review", "project-two"]);
+        await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "other",
+            tags: ["active"]);
+        var pageId = matchingPage.PageId.Value.ToString("D");
+        var pageIdPrefix = matchingPage.PageId.Value.ToString("N")[..4];
+
+        var notebook = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "3",
+            "--",
+            "mn", "cat", "--notebook", "wo");
+        var page = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "6",
+            "--",
+            "mn", "cat", "--notebook", "work",
+            "--tag", "active", "project");
+        var id = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "7",
+            "--",
+            "mn", "cat", "--notebook", "work",
+            "--tag", "active", "--id", pageIdPrefix);
+        var tag = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "5",
+            "--",
+            "mn", "cat", "--notebook", "work",
+            "--tag", "project");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(notebook.ExitCode, Is.Zero, notebook.StandardError);
+            Assert.That(notebook.StandardOutput, Does.Contain(
+                "candidate\tnotebook\twork.mnote\twork.mnote\t"));
+            Assert.That(page.ExitCode, Is.Zero, page.StandardError);
+            Assert.That(page.StandardOutput, Is.EqualTo(
+                CompletionCandidateProtocol.Serialize(
+                [
+                    new CompletionCandidate(
+                        CompletionCandidateKind.PageName,
+                        "project-*",
+                        "project-*",
+                        matchingPage.PageId.Value.ToString("N")[..8])
+                ])));
+            Assert.That(id.ExitCode, Is.Zero, id.StandardError);
+            Assert.That(id.StandardOutput, Is.EqualTo(
+                CompletionCandidateProtocol.Serialize(
+                [
+                    new CompletionCandidate(
+                        CompletionCandidateKind.PageId,
+                        pageId,
+                        pageId,
+                        "project-*")
+                ])));
+            Assert.That(tag.ExitCode, Is.Zero, tag.StandardError);
+            Assert.That(tag.StandardOutput, Is.EqualTo(
+                CompletionCandidateProtocol.Serialize(
+                [
+                    new CompletionCandidate(
+                        CompletionCandidateKind.TagPattern,
+                        @"project-\*",
+                        "project-*"),
+                    new CompletionCandidate(
+                        CompletionCandidateKind.TagPattern,
+                        "project-two",
+                        "project-two")
+                ])));
+        }
+    }
+
+    /// <summary>Verifies cat page candidates retain exact literal semantics.</summary>
+    [Test]
+    public async Task CompletionCandidates_CatExactName_MatchesOneValue()
+    {
+        using var harness = new CliInProcessHarness();
+        Assert.That((await harness.RunAsync("create", "work")).ExitCode, Is.Zero);
+        var databasePath = Path.Combine(harness.WorkingDirectory, "work.mnote");
+        await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project-*",
+            "matching body");
+        await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project-other",
+            "other body");
+
+        var result = await harness.RunAsync(
+            "cat", "--notebook", "work", "project-*");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Is.EqualTo("matching body"));
+        }
+    }
+
     /// <summary>Verifies ls candidate values retain exact normal-command semantics.</summary>
     [Test]
     public async Task CompletionCandidates_LsExactPatterns_MatchOneValue()

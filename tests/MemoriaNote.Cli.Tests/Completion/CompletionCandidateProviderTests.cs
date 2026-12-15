@@ -103,6 +103,8 @@ public sealed class CompletionCandidateProviderTests
             Assert.That(operations.Target?.WorkspaceOverride, Is.EqualTo("/notes"));
             Assert.That(operations.Target?.NotebookOverride, Is.EqualTo("work"));
             Assert.That(operations.Prefix, Is.EqualTo("project*"));
+            Assert.That(operations.PrefixKind,
+                Is.EqualTo(NotebookPageCandidatePrefixKind.Name));
             Assert.That(operations.TagFilter?.Patterns,
                 Is.EqualTo(new[] { "active", "project-*" }));
             Assert.That(operations.TagFilter?.Untagged, Is.False);
@@ -191,6 +193,137 @@ public sealed class CompletionCandidateProviderTests
         }
     }
 
+    /// <summary>Verifies cat notebook completion reuses workspace discovery.</summary>
+    [Test]
+    public async Task QueryAsync_CatNotebook_MapsWorkspaceCandidates()
+    {
+        var operations = new RecordingReadOperations(
+        [
+            new CompletionNotebookCandidate("alpha.mnote")
+        ]);
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            ["mn", "cat", "--notebook", "a"],
+            currentIndex: 3,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.NotebookCallCount, Is.EqualTo(1));
+            Assert.That(operations.Prefix, Is.EqualTo("a"));
+            Assert.That(candidates.Select(candidate => candidate.Value),
+                Is.EqualTo(new[] { "alpha.mnote" }));
+        }
+    }
+
+    /// <summary>Verifies cat page names remain literal and carry tag filters.</summary>
+    [Test]
+    public async Task QueryAsync_CatPageName_MapsFilteredExactNames()
+    {
+        var operations = new RecordingReadOperations([])
+        {
+            PageResult =
+            [
+                new CompletionPageCandidate(
+                    "01234567-89ab-cdef-0123-456789abcdef",
+                    "project-*")
+            ]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            ["mn", "cat", "--tag", "active", "project-*"],
+            currentIndex: 4,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.PageCallCount, Is.EqualTo(1));
+            Assert.That(operations.Prefix, Is.EqualTo("project-*"));
+            Assert.That(operations.PrefixKind,
+                Is.EqualTo(NotebookPageCandidatePrefixKind.Name));
+            Assert.That(operations.TagFilter?.Patterns,
+                Is.EqualTo(new[] { "active" }));
+            Assert.That(candidates, Has.Count.EqualTo(1));
+            Assert.That(candidates[0].Kind,
+                Is.EqualTo(CompletionCandidateKind.PageName));
+            Assert.That(candidates[0].Value, Is.EqualTo("project-*"));
+            Assert.That(candidates[0].Display, Is.EqualTo("project-*"));
+            Assert.That(candidates[0].Description, Is.EqualTo("01234567"));
+        }
+    }
+
+    /// <summary>Verifies cat Page IDs are complete and carry the untagged filter.</summary>
+    [Test]
+    public async Task QueryAsync_CatPageId_MapsCompleteIds()
+    {
+        const string pageId = "01234567-89ab-cdef-0123-456789abcdef";
+        var operations = new RecordingReadOperations([])
+        {
+            PageResult =
+            [
+                new CompletionPageCandidate(pageId, "project")
+            ]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            ["mn", "cat", "--untagged", "--id", "0123"],
+            currentIndex: 4,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.PageCallCount, Is.EqualTo(1));
+            Assert.That(operations.Prefix, Is.EqualTo("0123"));
+            Assert.That(operations.PrefixKind,
+                Is.EqualTo(NotebookPageCandidatePrefixKind.PageId));
+            Assert.That(operations.TagFilter?.Patterns, Is.Empty);
+            Assert.That(operations.TagFilter?.Untagged, Is.True);
+            Assert.That(candidates, Has.Count.EqualTo(1));
+            Assert.That(candidates[0].Kind,
+                Is.EqualTo(CompletionCandidateKind.PageId));
+            Assert.That(candidates[0].Value, Is.EqualTo(pageId));
+            Assert.That(candidates[0].Display, Is.EqualTo(pageId));
+            Assert.That(candidates[0].Description, Is.EqualTo("project"));
+        }
+    }
+
+    /// <summary>Verifies cat tag completion returns exact tag patterns.</summary>
+    [Test]
+    public async Task QueryAsync_CatTagPattern_MapsCatalogLabels()
+    {
+        var operations = new RecordingReadOperations([])
+        {
+            TagResult =
+            [
+                new CompletionTagCandidate("project-*")
+            ]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            ["mn", "cat", "--tag", "project"],
+            currentIndex: 3,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.TagCallCount, Is.EqualTo(1));
+            Assert.That(operations.Prefix, Is.EqualTo("project"));
+            Assert.That(candidates, Has.Count.EqualTo(1));
+            Assert.That(candidates[0].Kind,
+                Is.EqualTo(CompletionCandidateKind.TagPattern));
+            Assert.That(candidates[0].Value, Is.EqualTo(@"project-\*"));
+            Assert.That(candidates[0].Display, Is.EqualTo("project-*"));
+        }
+    }
+
     /// <summary>Verifies explicit globs preserve free pattern input without reads.</summary>
     [TestCase("page-*", false)]
     [TestCase("tag?", true)]
@@ -229,7 +362,7 @@ public sealed class CompletionCandidateProviderTests
 
         var candidates = await provider.QueryAsync(
             "/current",
-            ["mn", "cat", "pa"],
+            ["mn", "edit", "pa"],
             currentIndex: 2,
             CancellationToken.None);
 
@@ -336,6 +469,8 @@ public sealed class CompletionCandidateProviderTests
 
         internal NotebookPageTagFilter? TagFilter { get; private set; }
 
+        internal NotebookPageCandidatePrefixKind? PrefixKind { get; private set; }
+
         internal IReadOnlyList<CompletionPageCandidate>? PageResult { get; init; }
 
         internal IReadOnlyList<CompletionTagCandidate>? TagResult { get; init; }
@@ -364,6 +499,7 @@ public sealed class CompletionCandidateProviderTests
         public Task<IReadOnlyList<CompletionPageCandidate>?> QueryPagesAsync(
             InvocationTargetRequest targetRequest,
             string prefix,
+            NotebookPageCandidatePrefixKind prefixKind,
             NotebookPageTagFilter? tagFilter,
             int limit,
             TimeSpan deadline,
@@ -373,6 +509,7 @@ public sealed class CompletionCandidateProviderTests
             PageCallCount++;
             Target = targetRequest;
             Prefix = prefix;
+            PrefixKind = prefixKind;
             TagFilter = tagFilter;
             Limit = limit;
             Deadline = deadline;

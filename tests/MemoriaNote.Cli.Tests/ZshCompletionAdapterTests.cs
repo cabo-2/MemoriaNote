@@ -157,6 +157,67 @@ public sealed class ZshCompletionAdapterTests
         }
     }
 
+    /// <summary>Verifies cat exact targets and filters remain array data.</summary>
+    [Test]
+    public void CatCompletion_PassesExactTargetsAsData()
+    {
+        const string pageName = "team $x `tick` [draft]* 日本";
+        const string pageId = "01234567-89ab-cdef-0123-456789abcdef";
+        const string tagValue = @"team\[1\]";
+        var response = CompletionCandidateProtocol.Serialize(
+        [
+            new CompletionCandidate(
+                CompletionCandidateKind.PageName,
+                pageName,
+                pageName,
+                "01234567"),
+            new CompletionCandidate(
+                CompletionCandidateKind.PageId,
+                pageId,
+                pageId,
+                pageName),
+            new CompletionCandidate(
+                CompletionCandidateKind.TagPattern,
+                tagValue,
+                "team[1]")
+        ]);
+        var tokens = new[]
+        {
+            "mn", "cat", "--notebook", "work",
+            "--tag", "active", "--id", "0123 $x"
+        };
+
+        var result = RunAdapter(
+            response,
+            0,
+            createProvider: true,
+            current: 8,
+            tokens);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.RequestArguments, Is.EqualTo(new[]
+            {
+                "completion", "candidates", "--protocol", "1",
+                "--current", "7", "--"
+            }.Concat(tokens)));
+            Assert.That(result.StandardOutput, Is.EqualTo(
+                "group\tpages\n" +
+                "explanation\t%Bpages%b\n" +
+                $"candidate\t{pageName}\t{pageName} -- 01234567\n" +
+                "group\tpage IDs\n" +
+                "explanation\t%Bpage IDs%b\n" +
+                $"candidate\t{pageId}\t{pageId} -- {pageName}\n" +
+                "group\ttags\n" +
+                "explanation\t%Btags%b\n" +
+                $"candidate\t{tagValue}\tteam[1]\n" +
+                "status\t0\n"));
+            Assert.That(result.StandardOutput, Does.Not.Contain("function-called"));
+        }
+    }
+
     /// <summary>Verifies every dynamic kind has a bold default group heading.</summary>
     [Test]
     public void DynamicAdapter_GroupsCandidateKindsWithBoldHeadings()
@@ -240,7 +301,7 @@ public sealed class ZshCompletionAdapterTests
             new[] { "mn", "ls", "--notebook", "work", string.Empty },
             useRealProvider: true,
             realProviderDeadlineMilliseconds: 2000,
-            configureRealWorkspace: ConfigureLsWorkspace);
+            configureRealWorkspace: ConfigurePilotWorkspace);
 
         using (Assert.EnterMultipleScope())
         {
@@ -250,6 +311,33 @@ public sealed class ZshCompletionAdapterTests
                 "group\tpages\n" +
                 "explanation\t%Bpages%b\n" +
                 "candidate\tproject-\\*\tproject-* -- 01234567\n" +
+                "status\t0\n"));
+        }
+    }
+
+    /// <summary>Verifies actual zsh reaches the real cat Page ID provider.</summary>
+    [Test]
+    public void CatCompletion_PageIdPrefix_UsesRealProviderProcess()
+    {
+        var result = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            6,
+            new[] { "mn", "cat", "--notebook", "work", "--id", "0123" },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigurePilotWorkspace);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Is.EqualTo(
+                "group\tpage IDs\n" +
+                "explanation\t%Bpage IDs%b\n" +
+                "candidate\t01234567-89ab-cdef-0123-456789abcdef\t" +
+                "01234567-89ab-cdef-0123-456789abcdef -- project-*\n" +
                 "status\t0\n"));
         }
     }
@@ -434,9 +522,8 @@ public sealed class ZshCompletionAdapterTests
             startInfo.Environment["MN_TEST_RESPONSE"] = responsePath;
             startInfo.Environment["MN_TEST_REQUEST_LOG"] = requestPath;
             startInfo.Environment["MN_TEST_EXIT_CODE"] = providerExitCode.ToString();
-            startInfo.Environment["MN_TEST_COMMAND"] = tokens.Contains("ls")
-                ? "ls"
-                : "use";
+            startInfo.Environment["MN_TEST_COMMAND"] = tokens.FirstOrDefault(
+                token => token is "use" or "ls" or "cat") ?? "use";
             if (useRealProvider)
             {
                 startInfo.Environment["MN_TEST_DOTNET_HOST"] =
@@ -503,7 +590,7 @@ public sealed class ZshCompletionAdapterTests
             .Value ?? throw new InvalidOperationException(
                 "The CLI assembly path is unavailable.");
 
-    static void ConfigureLsWorkspace(string root)
+    static void ConfigurePilotWorkspace(string root)
     {
         var databasePath = Path.Combine(root, "work.mnote");
         var created = NotebookApplication.CreateAsync(
@@ -557,7 +644,7 @@ public sealed class ZshCompletionAdapterTests
               state=arguments
               line=($MN_TEST_COMMAND)
               ;;
-            _mn_use|_mn_ls)
+            _mn_use|_mn_ls|_mn_cat)
               state=mn_dynamic
               ;;
           esac

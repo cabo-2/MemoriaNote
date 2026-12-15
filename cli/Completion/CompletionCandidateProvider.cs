@@ -22,6 +22,7 @@ internal interface ICompletionReadOperations
     Task<IReadOnlyList<CompletionPageCandidate>?> QueryPagesAsync(
         InvocationTargetRequest targetRequest,
         string prefix,
+        NotebookPageCandidatePrefixKind prefixKind,
         NotebookPageTagFilter? tagFilter,
         int limit,
         TimeSpan deadline,
@@ -84,6 +85,7 @@ internal sealed class CompletionReadOperations : ICompletionReadOperations
     public async Task<IReadOnlyList<CompletionPageCandidate>?> QueryPagesAsync(
         InvocationTargetRequest targetRequest,
         string prefix,
+        NotebookPageCandidatePrefixKind prefixKind,
         NotebookPageTagFilter? tagFilter,
         int limit,
         TimeSpan deadline,
@@ -93,7 +95,7 @@ internal sealed class CompletionReadOperations : ICompletionReadOperations
                 targetRequest,
                 new NotebookPageCandidateQueryRequest(
                     prefix,
-                    NotebookPageCandidatePrefixKind.Name,
+                    prefixKind,
                     tagFilter,
                     limit,
                     deadline),
@@ -180,8 +182,14 @@ internal sealed class CompletionCandidateProvider
         if (IsLsPagePatternContext(context))
             return await QueryLsPagesAsync(currentDirectory, context, cancellationToken)
                 .ConfigureAwait(false);
-        if (IsLsTagPatternContext(context))
-            return await QueryLsTagsAsync(currentDirectory, context, cancellationToken)
+        if (IsCatPageNameContext(context))
+            return await QueryCatPageNamesAsync(currentDirectory, context, cancellationToken)
+                .ConfigureAwait(false);
+        if (IsCatPageIdContext(context))
+            return await QueryCatPageIdsAsync(currentDirectory, context, cancellationToken)
+                .ConfigureAwait(false);
+        if (IsTagPatternContext(context))
+            return await QueryTagPatternsAsync(currentDirectory, context, cancellationToken)
                 .ConfigureAwait(false);
         return Array.Empty<CompletionCandidate>();
     }
@@ -222,6 +230,7 @@ internal sealed class CompletionCandidateProvider
         var result = await _readOperations.QueryPagesAsync(
                 TargetRequest(currentDirectory, context),
                 prefix,
+                NotebookPageCandidatePrefixKind.Name,
                 CreateTagFilter(context),
                 CompletionCandidateProtocol.MaximumCandidateCount,
                 _deadline,
@@ -239,7 +248,59 @@ internal sealed class CompletionCandidateProvider
             .ToArray();
     }
 
-    private async Task<IReadOnlyList<CompletionCandidate>> QueryLsTagsAsync(
+    private async Task<IReadOnlyList<CompletionCandidate>> QueryCatPageNamesAsync(
+        string currentDirectory,
+        CompletionContext context,
+        CancellationToken cancellationToken)
+    {
+        var result = await _readOperations.QueryPagesAsync(
+                TargetRequest(currentDirectory, context),
+                context.Prefix,
+                NotebookPageCandidatePrefixKind.Name,
+                CreateTagFilter(context),
+                CompletionCandidateProtocol.MaximumCandidateCount,
+                _deadline,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (result is null)
+            return Array.Empty<CompletionCandidate>();
+
+        return result
+            .Select(candidate => new CompletionCandidate(
+                CompletionCandidateKind.PageName,
+                candidate.Name,
+                candidate.Name,
+                ShortPageId(candidate.PageId)))
+            .ToArray();
+    }
+
+    private async Task<IReadOnlyList<CompletionCandidate>> QueryCatPageIdsAsync(
+        string currentDirectory,
+        CompletionContext context,
+        CancellationToken cancellationToken)
+    {
+        var result = await _readOperations.QueryPagesAsync(
+                TargetRequest(currentDirectory, context),
+                context.Prefix,
+                NotebookPageCandidatePrefixKind.PageId,
+                CreateTagFilter(context),
+                CompletionCandidateProtocol.MaximumCandidateCount,
+                _deadline,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (result is null)
+            return Array.Empty<CompletionCandidate>();
+
+        return result
+            .Select(candidate => new CompletionCandidate(
+                CompletionCandidateKind.PageId,
+                candidate.PageId,
+                candidate.PageId,
+                candidate.Name))
+            .ToArray();
+    }
+
+    private async Task<IReadOnlyList<CompletionCandidate>> QueryTagPatternsAsync(
         string currentDirectory,
         CompletionContext context,
         CancellationToken cancellationToken)
@@ -283,14 +344,22 @@ internal sealed class CompletionCandidateProvider
         value.Replace("-", string.Empty, StringComparison.Ordinal)[..8];
 
     private static bool IsNotebookContext(CompletionContext context) =>
-        context.Command.Name is "use" or "ls" &&
+        context.Command.Name is "use" or "ls" or "cat" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.Notebook;
 
     private static bool IsLsPagePatternContext(CompletionContext context) =>
         context.Command.Name == "ls" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.PageNamePattern;
 
-    private static bool IsLsTagPatternContext(CompletionContext context) =>
-        context.Command.Name == "ls" &&
+    private static bool IsCatPageNameContext(CompletionContext context) =>
+        context.Command.Name == "cat" &&
+        context.CurrentHint?.Kind == Commands.CliCompletionKind.PageName;
+
+    private static bool IsCatPageIdContext(CompletionContext context) =>
+        context.Command.Name == "cat" &&
+        context.CurrentHint?.Kind == Commands.CliCompletionKind.PageId;
+
+    private static bool IsTagPatternContext(CompletionContext context) =>
+        context.Command.Name is "ls" or "cat" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.TagPattern;
 }
