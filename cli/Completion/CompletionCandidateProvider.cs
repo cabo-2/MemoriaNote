@@ -135,7 +135,9 @@ internal sealed class CompletionReadOperations : ICompletionReadOperations
 
 internal sealed class CompletionCandidateProvider
 {
-    internal static readonly TimeSpan DefaultDeadline = TimeSpan.FromMilliseconds(200);
+    internal const int DefaultDeadlineMilliseconds = 200;
+    internal static readonly TimeSpan DefaultDeadline =
+        TimeSpan.FromMilliseconds(DefaultDeadlineMilliseconds);
 
     private readonly CompletionContextResolver _contextResolver;
     private readonly ICompletionReadOperations _readOperations;

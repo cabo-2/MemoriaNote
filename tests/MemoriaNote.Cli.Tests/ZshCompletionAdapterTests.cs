@@ -239,6 +239,7 @@ public sealed class ZshCompletionAdapterTests
             5,
             new[] { "mn", "ls", "--notebook", "work", string.Empty },
             useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
             configureRealWorkspace: ConfigureLsWorkspace);
 
         using (Assert.EnterMultipleScope())
@@ -345,6 +346,7 @@ public sealed class ZshCompletionAdapterTests
         int current,
         IReadOnlyList<string> tokens,
         bool useRealProvider = false,
+        int? realProviderDeadlineMilliseconds = null,
         string? groupFormat = null,
         Action<string>? configureRealWorkspace = null)
     {
@@ -440,6 +442,11 @@ public sealed class ZshCompletionAdapterTests
                 startInfo.Environment["MN_TEST_DOTNET_HOST"] =
                     Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
                 startInfo.Environment["MN_TEST_CLI_ASSEMBLY"] = GetCliAssemblyPath();
+                if (realProviderDeadlineMilliseconds.HasValue)
+                {
+                    startInfo.Environment["MN_TEST_QUERY_DEADLINE_MS"] =
+                        realProviderDeadlineMilliseconds.Value.ToString();
+                }
             }
             if (groupFormat is not null)
                 startInfo.Environment["MN_TEST_GROUP_FORMAT"] = groupFormat;
@@ -526,6 +533,14 @@ public sealed class ZshCompletionAdapterTests
 
     const string RealProviderScript = """
         #!/bin/sh
+        if [ -n "$MN_TEST_QUERY_DEADLINE_MS" ]; then
+          command_name=$1
+          subcommand_name=$2
+          shift 2
+          exec "$MN_TEST_DOTNET_HOST" "$MN_TEST_CLI_ASSEMBLY" \
+            "$command_name" "$subcommand_name" \
+            --query-deadline-ms "$MN_TEST_QUERY_DEADLINE_MS" "$@"
+        fi
         exec "$MN_TEST_DOTNET_HOST" "$MN_TEST_CLI_ASSEMBLY" "$@"
         """;
 

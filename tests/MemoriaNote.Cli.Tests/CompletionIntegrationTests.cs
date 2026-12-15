@@ -32,6 +32,9 @@ public sealed class CompletionIntegrationTests
             Assert.That(first.StandardOutput, Does.StartWith("#compdef mn\n"));
             Assert.That(first.StandardOutput, Does.EndWith("\n"));
             Assert.That(first.StandardOutput, Does.Not.Contain("\r"));
+            Assert.That(
+                first.StandardOutput,
+                Does.Not.Contain("--query-deadline-ms"));
         }
     }
 
@@ -93,6 +96,26 @@ public sealed class CompletionIntegrationTests
             Assert.That(completionHelp.ExitCode, Is.Zero);
             Assert.That(rootHelp.StandardOutput, Does.Not.Contain("candidates"));
             Assert.That(completionHelp.StandardOutput, Does.Not.Contain("candidates"));
+        }
+    }
+
+    /// <summary>Verifies internal provider help documents its bounded deadline.</summary>
+    [Test]
+    public async Task CompletionCandidates_HelpDocumentsQueryDeadline()
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync(
+            "completion", "candidates", "--help");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(
+                result.StandardOutput,
+                Does.Contain("--query-deadline-ms <milliseconds>"));
+            Assert.That(result.StandardOutput, Does.Contain("(default: 200)"));
         }
     }
 
@@ -331,6 +354,55 @@ public sealed class CompletionIntegrationTests
             Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.Validation));
             Assert.That(result.StandardOutput, Is.Empty);
             Assert.That(result.StandardError, Does.Contain("cursor"));
+        }
+    }
+
+    /// <summary>Verifies provider deadline overrides remain positive and bounded.</summary>
+    [TestCase("0")]
+    [TestCase("5001")]
+    public async Task CompletionCandidates_InvalidQueryDeadline_ReturnsValidationError(
+        string deadline)
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "2",
+            "--query-deadline-ms", deadline,
+            "--",
+            "mn", "use", string.Empty);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.Validation));
+            Assert.That(result.StandardOutput, Is.Empty);
+            Assert.That(result.StandardError, Does.Contain("between 1 and 5000"));
+        }
+    }
+
+    /// <summary>Verifies a bounded provider deadline override is accepted.</summary>
+    [Test]
+    public async Task CompletionCandidates_QueryDeadlineOverride_IsAccepted()
+    {
+        using var harness = new CliInProcessHarness();
+        await File.WriteAllTextAsync(
+            Path.Combine(harness.WorkingDirectory, "work.mnote"),
+            "not a SQLite database");
+
+        var result = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "2",
+            "--query-deadline-ms", "2000",
+            "--",
+            "mn", "use", "wo");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Does.Contain("work.mnote"));
         }
     }
 

@@ -1,8 +1,9 @@
 #nullable enable
 
 using System;
-using System.CommandLine;
 using System.Collections.Generic;
+using System.CommandLine;
+using System.CommandLine.Parsing;
 using System.IO;
 using System.Linq;
 using MemoriaNote.Cli.Completion;
@@ -11,6 +12,8 @@ namespace MemoriaNote.Cli.Commands;
 
 internal static class CompletionCandidateCommandFactory
 {
+    internal const int MaximumQueryDeadlineMilliseconds = 5000;
+
     internal static Command Create(
         RootCommand root,
         CliCommandMetadata metadata)
@@ -26,6 +29,14 @@ internal static class CompletionCandidateCommandFactory
         var current = new Option<int?>("--current")
         {
             Description = "Zero-based index of the token being completed",
+            Arity = ArgumentArity.ExactlyOne
+        };
+        var queryDeadline = new Option<int?>("--query-deadline-ms")
+        {
+            Description =
+                "Read-only candidate query deadline in milliseconds " +
+                $"(default: {CompletionCandidateProvider.DefaultDeadlineMilliseconds})",
+            HelpName = "milliseconds",
             Arity = ArgumentArity.ExactlyOne
         };
         var tokens = new Argument<string[]>("token")
@@ -44,9 +55,19 @@ internal static class CompletionCandidateCommandFactory
         };
         command.Options.Add(protocol);
         command.Options.Add(current);
+        command.Options.Add(queryDeadline);
         command.Arguments.Add(tokens);
         command.Validators.Add(result =>
         {
+            if (HasInvalidIntegerValue(
+                result,
+                protocol,
+                current,
+                queryDeadline))
+            {
+                return;
+            }
+
             var protocolValue = result.GetValue(protocol);
             if (protocolValue != CompletionCandidateProtocol.Version)
             {
@@ -64,14 +85,26 @@ internal static class CompletionCandidateCommandFactory
                 result.AddError(
                     "The completion cursor must identify a token after the executable.");
             }
+
+            var queryDeadlineValue = result.GetValue(queryDeadline);
+            if (queryDeadlineValue is <= 0 or > MaximumQueryDeadlineMilliseconds)
+            {
+                result.AddError(
+                    "The completion query deadline must be between 1 and " +
+                    $"{MaximumQueryDeadlineMilliseconds} milliseconds.");
+            }
         });
         command.SetAction(async (result, cancellationToken) =>
         {
             try
             {
+                var queryDeadlineValue = result.GetValue(queryDeadline);
                 var provider = new CompletionCandidateProvider(
                     new CompletionContextResolver(root, metadata),
-                    CompletionReadOperations.CreateDefault());
+                    CompletionReadOperations.CreateDefault(),
+                    queryDeadlineValue.HasValue
+                        ? TimeSpan.FromMilliseconds(queryDeadlineValue.Value)
+                        : null);
                 var tokenValues = CompleteCurrentToken(
                     result.GetValue(tokens)!,
                     result.GetValue(current)!.Value);
@@ -95,6 +128,26 @@ internal static class CompletionCandidateCommandFactory
             }
         });
         return command;
+    }
+
+    private static bool HasInvalidIntegerValue(
+        CommandResult result,
+        params Option<int?>[] options)
+    {
+        foreach (var option in options)
+        {
+            var optionResult = result.GetResult(option);
+            if (optionResult is null || optionResult.IdentifierTokenCount == 0)
+                continue;
+
+            if (optionResult.Tokens.Count != 1 ||
+                !int.TryParse(optionResult.Tokens[0].Value, out _))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static IReadOnlyList<string> CompleteCurrentToken(
