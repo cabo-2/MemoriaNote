@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
+using MemoriaNote.Application;
 using MemoriaNote.Cli.Api.V1;
 using MemoriaNote.Cli.Commands;
 using MemoriaNote.Cli.Completion;
+using MemoriaNote.Cli.Tests.Infrastructure;
 using NUnit.Framework;
 
 namespace MemoriaNote.Cli.Tests;
@@ -103,6 +105,58 @@ public sealed class ZshCompletionAdapterTests
         }
     }
 
+    /// <summary>Verifies ls requests and exact pattern candidates remain array data.</summary>
+    [Test]
+    public void LsCompletion_PassesFiltersAndPatternsAsData()
+    {
+        const string pageValue = @"project-\*";
+        const string tagValue = @"team\[1\]";
+        var response = CompletionCandidateProtocol.Serialize(
+        [
+            new CompletionCandidate(
+                CompletionCandidateKind.PageNamePattern,
+                pageValue,
+                "project-*",
+                "01234567"),
+            new CompletionCandidate(
+                CompletionCandidateKind.TagPattern,
+                tagValue,
+                "team[1]")
+        ]);
+        var tokens = new[]
+        {
+            "mn", "ls", "--notebook", "work",
+            "--tag", "active", "pro $x `tick`"
+        };
+
+        var result = RunAdapter(
+            response,
+            0,
+            createProvider: true,
+            current: 7,
+            tokens);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.RequestArguments, Is.EqualTo(new[]
+            {
+                "completion", "candidates", "--protocol", "1",
+                "--current", "6", "--"
+            }.Concat(tokens)));
+            Assert.That(result.StandardOutput, Is.EqualTo(
+                "group\tpages\n" +
+                "explanation\t%Bpages%b\n" +
+                $"candidate\t{pageValue}\tproject-* -- 01234567\n" +
+                "group\ttags\n" +
+                "explanation\t%Btags%b\n" +
+                $"candidate\t{tagValue}\tteam[1]\n" +
+                "status\t0\n"));
+            Assert.That(result.StandardOutput, Does.Not.Contain("function-called"));
+        }
+    }
+
     /// <summary>Verifies every dynamic kind has a bold default group heading.</summary>
     [Test]
     public void DynamicAdapter_GroupsCandidateKindsWithBoldHeadings()
@@ -170,6 +224,31 @@ public sealed class ZshCompletionAdapterTests
                 "group\tnotebooks\n" +
                 "explanation\t%Bnotebooks%b\n" +
                 "candidate\twork.mnote\twork.mnote\n" +
+                "status\t0\n"));
+        }
+    }
+
+    /// <summary>Verifies actual zsh reaches the real ls page provider.</summary>
+    [Test]
+    public void LsCompletion_EmptyPrefix_UsesRealProviderProcess()
+    {
+        var result = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            5,
+            new[] { "mn", "ls", "--notebook", "work", string.Empty },
+            useRealProvider: true,
+            configureRealWorkspace: ConfigureLsWorkspace);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Is.EqualTo(
+                "group\tpages\n" +
+                "explanation\t%Bpages%b\n" +
+                "candidate\tproject-\\*\tproject-* -- 01234567\n" +
                 "status\t0\n"));
         }
     }
@@ -266,7 +345,8 @@ public sealed class ZshCompletionAdapterTests
         int current,
         IReadOnlyList<string> tokens,
         bool useRealProvider = false,
-        string? groupFormat = null)
+        string? groupFormat = null,
+        Action<string>? configureRealWorkspace = null)
     {
         var zshPath = FindZsh();
         if (OperatingSystem.IsWindows())
@@ -300,10 +380,17 @@ public sealed class ZshCompletionAdapterTests
                 new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             if (useRealProvider)
             {
-                File.WriteAllText(
-                    Path.Combine(root, "work.mnote"),
-                    "not a SQLite database",
-                    new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                if (configureRealWorkspace is null)
+                {
+                    File.WriteAllText(
+                        Path.Combine(root, "work.mnote"),
+                        "not a SQLite database",
+                        new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                }
+                else
+                {
+                    configureRealWorkspace(root);
+                }
             }
 
             if (createProvider)
@@ -345,6 +432,9 @@ public sealed class ZshCompletionAdapterTests
             startInfo.Environment["MN_TEST_RESPONSE"] = responsePath;
             startInfo.Environment["MN_TEST_REQUEST_LOG"] = requestPath;
             startInfo.Environment["MN_TEST_EXIT_CODE"] = providerExitCode.ToString();
+            startInfo.Environment["MN_TEST_COMMAND"] = tokens.Contains("ls")
+                ? "ls"
+                : "use";
             if (useRealProvider)
             {
                 startInfo.Environment["MN_TEST_DOTNET_HOST"] =
@@ -406,6 +496,24 @@ public sealed class ZshCompletionAdapterTests
             .Value ?? throw new InvalidOperationException(
                 "The CLI assembly path is unavailable.");
 
+    static void ConfigureLsWorkspace(string root)
+    {
+        var databasePath = Path.Combine(root, "work.mnote");
+        var created = NotebookApplication.CreateAsync(
+                new NotebookCreateRequest(databasePath, "Work"))
+            .GetAwaiter()
+            .GetResult();
+        Assert.That(created.IsSuccess, Is.True, created.Failure?.Message);
+        created.Value!.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        SchemaV2TestNotebook.InsertPageAsync(
+                databasePath,
+                Guid.Parse("01234567-89ab-cdef-0123-456789abcdef"),
+                "project-*",
+                "body")
+            .GetAwaiter()
+            .GetResult();
+    }
+
     const string ProviderScript = """
         #!/bin/sh
         : > "$MN_TEST_REQUEST_LOG"
@@ -432,9 +540,9 @@ public sealed class ZshCompletionAdapterTests
           case ${funcstack[2]} in
             _mn)
               state=arguments
-              line=(use)
+              line=($MN_TEST_COMMAND)
               ;;
-            _mn_use)
+            _mn_use|_mn_ls)
               state=mn_dynamic
               ;;
           esac

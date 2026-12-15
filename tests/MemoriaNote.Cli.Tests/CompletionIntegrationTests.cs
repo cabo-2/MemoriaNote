@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using MemoriaNote.Cli.Completion;
 using MemoriaNote.Cli.Tests.Infrastructure;
 using NUnit.Framework;
 
@@ -125,6 +126,119 @@ public sealed class CompletionIntegrationTests
         }
     }
 
+    /// <summary>Verifies ls completion returns notebook, page, and tag candidates.</summary>
+    [Test]
+    public async Task CompletionCandidates_Ls_ReturnsPilotRecords()
+    {
+        using var harness = new CliInProcessHarness();
+        Assert.That((await harness.RunAsync("create", "work")).ExitCode, Is.Zero);
+        var databasePath = Path.Combine(harness.WorkingDirectory, "work.mnote");
+        var matchingPage = await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project-*",
+            tags: ["active", "project-*"]);
+        await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project-two",
+            tags: ["review", "project-two"]);
+        await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "other",
+            tags: ["active"]);
+
+        var notebook = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "3",
+            "--",
+            "mn", "ls", "--notebook", "wo");
+        var page = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "6",
+            "--",
+            "mn", "ls", "--notebook", "work",
+            "--tag", "active", @"project-\*");
+        var tag = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "5",
+            "--",
+            "mn", "ls", "--notebook", "work",
+            "--tag", "project");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(notebook.ExitCode, Is.Zero);
+            Assert.That(notebook.StandardError, Is.Empty);
+            Assert.That(notebook.StandardOutput, Is.EqualTo(
+                CompletionCandidateProtocol.Serialize(
+                [
+                    new CompletionCandidate(
+                        CompletionCandidateKind.Notebook,
+                        "work.mnote",
+                        "work.mnote")
+                ])));
+            Assert.That(page.ExitCode, Is.Zero);
+            Assert.That(page.StandardError, Is.Empty);
+            Assert.That(page.StandardOutput, Is.EqualTo(
+                CompletionCandidateProtocol.Serialize(
+                [
+                    new CompletionCandidate(
+                        CompletionCandidateKind.PageNamePattern,
+                        @"project-\*",
+                        "project-*",
+                        matchingPage.PageId.Value.ToString("N")[..8])
+                ])));
+            Assert.That(tag.ExitCode, Is.Zero);
+            Assert.That(tag.StandardError, Is.Empty);
+            Assert.That(tag.StandardOutput, Is.EqualTo(
+                CompletionCandidateProtocol.Serialize(
+                [
+                    new CompletionCandidate(
+                        CompletionCandidateKind.TagPattern,
+                        @"project-\*",
+                        "project-*"),
+                    new CompletionCandidate(
+                        CompletionCandidateKind.TagPattern,
+                        "project-two",
+                        "project-two")
+                ])));
+        }
+    }
+
+    /// <summary>Verifies ls candidate values retain exact normal-command semantics.</summary>
+    [Test]
+    public async Task CompletionCandidates_LsExactPatterns_MatchOneValue()
+    {
+        using var harness = new CliInProcessHarness();
+        Assert.That((await harness.RunAsync("create", "work")).ExitCode, Is.Zero);
+        var databasePath = Path.Combine(harness.WorkingDirectory, "work.mnote");
+        await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project-*",
+            tags: ["project-*"]);
+        await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project-other",
+            tags: ["project-other"]);
+
+        var byPage = await harness.RunAsync(
+            "ls", "--notebook", "work", @"project-\*");
+        var byTag = await harness.RunAsync(
+            "ls", "--notebook", "work", "--tag", @"project-\*");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(byPage.ExitCode, Is.Zero);
+            Assert.That(byPage.StandardError, Is.Empty);
+            Assert.That(byPage.StandardOutput, Is.EqualTo("project-*\n"));
+            Assert.That(byTag.ExitCode, Is.Zero);
+            Assert.That(byTag.StandardError, Is.Empty);
+            Assert.That(byTag.StandardOutput, Is.EqualTo("project-*\n"));
+        }
+    }
+
     /// <summary>Verifies a process request reconstructs an omitted empty current token.</summary>
     [Test]
     [Category("Process")]
@@ -243,14 +357,20 @@ public sealed class CompletionIntegrationTests
     {
         using var harness = new CliInProcessHarness();
         Assert.That((await harness.RunAsync("create", "work")).ExitCode, Is.Zero);
+        var databasePath = Path.Combine(harness.WorkingDirectory, "work.mnote");
+        await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project",
+            tags: ["active"]);
         var before = SnapshotEntries(harness.TestRoot);
 
         var result = await harness.RunAsync(
             "completion", "candidates",
             "--protocol", "1",
-            "--current", "2",
+            "--current", "6",
             "--",
-            "mn", "use", string.Empty);
+            "mn", "ls", "--notebook", "work",
+            "--tag", "active", string.Empty);
         var after = SnapshotEntries(harness.TestRoot);
 
         using (Assert.EnterMultipleScope())

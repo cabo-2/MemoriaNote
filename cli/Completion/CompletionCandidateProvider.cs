@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using MemoriaNote.Application;
 using MemoriaNote.Cli.Operations;
 
 namespace MemoriaNote.Cli.Completion;
@@ -17,10 +18,32 @@ internal interface ICompletionReadOperations
         int limit,
         TimeSpan deadline,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CompletionPageCandidate>?> QueryPagesAsync(
+        InvocationTargetRequest targetRequest,
+        string prefix,
+        NotebookPageTagFilter? tagFilter,
+        int limit,
+        TimeSpan deadline,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CompletionTagCandidate>?> QueryTagsAsync(
+        InvocationTargetRequest targetRequest,
+        string prefix,
+        int limit,
+        TimeSpan deadline,
+        CancellationToken cancellationToken);
 }
 
 internal readonly record struct CompletionNotebookCandidate(
     string FileName);
+
+internal readonly record struct CompletionPageCandidate(
+    string PageId,
+    string Name);
+
+internal readonly record struct CompletionTagCandidate(
+    string Label);
 
 internal sealed class CompletionReadOperations : ICompletionReadOperations
 {
@@ -55,6 +78,57 @@ internal sealed class CompletionReadOperations : ICompletionReadOperations
         return result.Value!
             .Select(candidate => new CompletionNotebookCandidate(
                 candidate.FileName.Value))
+            .ToArray();
+    }
+
+    public async Task<IReadOnlyList<CompletionPageCandidate>?> QueryPagesAsync(
+        InvocationTargetRequest targetRequest,
+        string prefix,
+        NotebookPageTagFilter? tagFilter,
+        int limit,
+        TimeSpan deadline,
+        CancellationToken cancellationToken)
+    {
+        var result = await _composition.NotebookReads.QueryPageCandidatesAsync(
+                targetRequest,
+                new NotebookPageCandidateQueryRequest(
+                    prefix,
+                    NotebookPageCandidatePrefixKind.Name,
+                    tagFilter,
+                    limit,
+                    deadline),
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!result.IsSuccess)
+            return null;
+
+        return result.Value!
+            .Select(candidate => new CompletionPageCandidate(
+                candidate.PageId.ToString(),
+                candidate.Name))
+            .ToArray();
+    }
+
+    public async Task<IReadOnlyList<CompletionTagCandidate>?> QueryTagsAsync(
+        InvocationTargetRequest targetRequest,
+        string prefix,
+        int limit,
+        TimeSpan deadline,
+        CancellationToken cancellationToken)
+    {
+        var result = await _composition.NotebookReads.QueryTagCandidatesAsync(
+                targetRequest,
+                new NotebookTagCandidateQueryRequest(
+                    prefix,
+                    limit,
+                    deadline),
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!result.IsSuccess)
+            return null;
+
+        return result.Value!
+            .Select(candidate => new CompletionTagCandidate(candidate.Label))
             .ToArray();
     }
 }
@@ -95,9 +169,26 @@ internal sealed class CompletionCandidateProvider
         }
 
         var context = _contextResolver.Resolve(tokens, currentIndex);
-        if (!IsUseNotebookContext(context))
+        if (!context.IsValid)
             return Array.Empty<CompletionCandidate>();
 
+        if (IsNotebookContext(context))
+            return await QueryNotebooksAsync(currentDirectory, context, cancellationToken)
+                .ConfigureAwait(false);
+        if (IsLsPagePatternContext(context))
+            return await QueryLsPagesAsync(currentDirectory, context, cancellationToken)
+                .ConfigureAwait(false);
+        if (IsLsTagPatternContext(context))
+            return await QueryLsTagsAsync(currentDirectory, context, cancellationToken)
+                .ConfigureAwait(false);
+        return Array.Empty<CompletionCandidate>();
+    }
+
+    private async Task<IReadOnlyList<CompletionCandidate>> QueryNotebooksAsync(
+        string currentDirectory,
+        CompletionContext context,
+        CancellationToken cancellationToken)
+    {
         var result = await _readOperations.QueryWorkspaceNotebooksAsync(
                 new InvocationTargetRequest(
                     currentDirectory,
@@ -118,8 +209,86 @@ internal sealed class CompletionCandidateProvider
             .ToArray();
     }
 
-    private static bool IsUseNotebookContext(CompletionContext context) =>
-        context.IsValid &&
-        context.Command.Name == "use" &&
+    private async Task<IReadOnlyList<CompletionCandidate>> QueryLsPagesAsync(
+        string currentDirectory,
+        CompletionContext context,
+        CancellationToken cancellationToken)
+    {
+        if (!CompletionPattern.TryGetLiteralPrefix(context.Prefix, out var prefix))
+            return Array.Empty<CompletionCandidate>();
+
+        var result = await _readOperations.QueryPagesAsync(
+                TargetRequest(currentDirectory, context),
+                prefix,
+                CreateTagFilter(context),
+                CompletionCandidateProtocol.MaximumCandidateCount,
+                _deadline,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (result is null)
+            return Array.Empty<CompletionCandidate>();
+
+        return result
+            .Select(candidate => new CompletionCandidate(
+                CompletionCandidateKind.PageNamePattern,
+                CompletionPattern.EscapeExact(candidate.Name),
+                candidate.Name,
+                ShortPageId(candidate.PageId)))
+            .ToArray();
+    }
+
+    private async Task<IReadOnlyList<CompletionCandidate>> QueryLsTagsAsync(
+        string currentDirectory,
+        CompletionContext context,
+        CancellationToken cancellationToken)
+    {
+        if (!CompletionPattern.TryGetLiteralPrefix(context.Prefix, out var prefix))
+            return Array.Empty<CompletionCandidate>();
+
+        var result = await _readOperations.QueryTagsAsync(
+                TargetRequest(currentDirectory, context),
+                prefix,
+                CompletionCandidateProtocol.MaximumCandidateCount,
+                _deadline,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (result is null)
+            return Array.Empty<CompletionCandidate>();
+
+        return result
+            .Select(candidate => new CompletionCandidate(
+                CompletionCandidateKind.TagPattern,
+                CompletionPattern.EscapeExact(candidate.Label),
+                candidate.Label))
+            .ToArray();
+    }
+
+    private static InvocationTargetRequest TargetRequest(
+        string currentDirectory,
+        CompletionContext context) =>
+        new(
+            currentDirectory,
+            workspaceOverride: context.WorkspaceOverride,
+            notebookOverride: context.NotebookOverride);
+
+    private static NotebookPageTagFilter? CreateTagFilter(
+        CompletionContext context) =>
+        context.TagPatterns.Count == 0 && !context.Untagged
+            ? null
+            : new NotebookPageTagFilter(context.TagPatterns, context.Untagged);
+
+    private static string ShortPageId(string value) =>
+        value.Replace("-", string.Empty, StringComparison.Ordinal)[..8];
+
+    private static bool IsNotebookContext(CompletionContext context) =>
+        context.Command.Name is "use" or "ls" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.Notebook;
+
+    private static bool IsLsPagePatternContext(CompletionContext context) =>
+        context.Command.Name == "ls" &&
+        context.CurrentHint?.Kind == Commands.CliCompletionKind.PageNamePattern;
+
+    private static bool IsLsTagPatternContext(CompletionContext context) =>
+        context.Command.Name == "ls" &&
+        context.CurrentHint?.Kind == Commands.CliCompletionKind.TagPattern;
 }
