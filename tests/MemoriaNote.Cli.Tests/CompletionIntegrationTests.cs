@@ -232,10 +232,14 @@ public sealed class CompletionIntegrationTests
         {
             Assert.That(byPage.ExitCode, Is.Zero);
             Assert.That(byPage.StandardError, Is.Empty);
-            Assert.That(byPage.StandardOutput, Is.EqualTo("project-*\n"));
+            Assert.That(
+                byPage.StandardOutput,
+                Is.EqualTo("project-*" + Environment.NewLine));
             Assert.That(byTag.ExitCode, Is.Zero);
             Assert.That(byTag.StandardError, Is.Empty);
-            Assert.That(byTag.StandardOutput, Is.EqualTo("project-*\n"));
+            Assert.That(
+                byTag.StandardOutput,
+                Is.EqualTo("project-*" + Environment.NewLine));
         }
     }
 
