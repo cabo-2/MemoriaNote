@@ -342,6 +342,111 @@ public sealed class ZshCompletionAdapterTests
         }
     }
 
+    /// <summary>Verifies actual zsh reaches every page workflow provider context.</summary>
+    [Test]
+    public void PageWorkflowCompletion_UsesRealProviderProcess()
+    {
+        var find = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            7,
+            new[]
+            {
+                "mn", "find", "needle", "--notebook", "work",
+                "--name", @"project-\*"
+            },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigurePageWorkflowWorkspace);
+        var edit = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            5,
+            new[] { "mn", "edit", "--notebook", "work", "project" },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigurePageWorkflowWorkspace);
+        var @new = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            7,
+            new[]
+            {
+                "mn", "new", "page", "--notebook", "work", "--tag", "pro"
+            },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigurePageWorkflowWorkspace);
+        var rename = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            5,
+            new[] { "mn", "rename", "--notebook", "work", "project" },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigurePageWorkflowWorkspace);
+        var renameReplacement = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            6,
+            new[]
+            {
+                "mn", "rename", "--notebook", "work", "project-*", "renamed"
+            },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigurePageWorkflowWorkspace);
+        var delete = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            6,
+            new[] { "mn", "delete", "--notebook", "work", "--id", "0123" },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigurePageWorkflowWorkspace);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(find.ExitCode, Is.Zero, find.StandardError);
+            Assert.That(find.StandardError, Is.Empty);
+            Assert.That(find.StandardOutput, Is.EqualTo(
+                "group\tpages\n" +
+                "explanation\t%Bpages%b\n" +
+                "candidate\tproject-\\*\tproject-* -- 01234567\n" +
+                "status\t0\n"));
+            Assert.That(edit.ExitCode, Is.Zero, edit.StandardError);
+            Assert.That(edit.StandardOutput, Is.EqualTo(
+                "group\tpages\n" +
+                "explanation\t%Bpages%b\n" +
+                "candidate\tproject-*\tproject-* -- 01234567\n" +
+                "status\t0\n"));
+            Assert.That(@new.ExitCode, Is.Zero, @new.StandardError);
+            Assert.That(@new.StandardOutput, Is.EqualTo(
+                "group\ttags\n" +
+                "explanation\t%Btags%b\n" +
+                "candidate\tproject-*\tproject-*\n" +
+                "status\t0\n"));
+            Assert.That(rename.ExitCode, Is.Zero, rename.StandardError);
+            Assert.That(rename.StandardOutput, Is.EqualTo(edit.StandardOutput));
+            Assert.That(renameReplacement.ExitCode, Is.Zero,
+                renameReplacement.StandardError);
+            Assert.That(renameReplacement.StandardOutput, Is.EqualTo("status\t1\n"));
+            Assert.That(delete.ExitCode, Is.Zero, delete.StandardError);
+            Assert.That(delete.StandardOutput, Is.EqualTo(
+                "group\tpage IDs\n" +
+                "explanation\t%Bpage IDs%b\n" +
+                "candidate\t01234567-89ab-cdef-0123-456789abcdef\t" +
+                "01234567-89ab-cdef-0123-456789abcdef -- project-*\n" +
+                "status\t0\n"));
+        }
+    }
+
     /// <summary>Verifies user description formatting overrides the bold default.</summary>
     [Test]
     public void DynamicAdapter_WithDescriptionStyle_UsesConfiguredHeading()
@@ -470,6 +575,52 @@ public sealed class ZshCompletionAdapterTests
                 ":mode:(name updated created)"));
             Assert.That(result.StandardOutput, Does.EndWith("status\t0\n"));
             Assert.That(result.RequestArguments, Is.Empty);
+        }
+    }
+
+    /// <summary>Verifies page workflow fixed and executable values stay native.</summary>
+    [Test]
+    public void PageWorkflowStaticCompletion_DoesNotStartDynamicProvider()
+    {
+        var find = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            4,
+            new[] { "mn", "find", "--sort", string.Empty },
+            recordStaticSpecifications: true,
+            enterDynamicState: false);
+        var edit = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            4,
+            new[] { "mn", "edit", "--editor", string.Empty },
+            recordStaticSpecifications: true,
+            enterDynamicState: false);
+        var @new = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            4,
+            new[] { "mn", "new", "--editor", string.Empty },
+            recordStaticSpecifications: true,
+            enterDynamicState: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(find.StandardOutput, Does.Contain(
+                "--sort[Sort by name or updated; default is name]" +
+                ":mode:(name updated)"));
+            Assert.That(edit.StandardOutput, Does.Contain(
+                "--editor[Use this editor for this invocation]" +
+                ":executable:_command_names -e"));
+            Assert.That(@new.StandardOutput, Does.Contain(
+                "--editor[Use this editor for this invocation]" +
+                ":executable:_command_names -e"));
+            Assert.That(find.RequestArguments, Is.Empty);
+            Assert.That(edit.RequestArguments, Is.Empty);
+            Assert.That(@new.RequestArguments, Is.Empty);
         }
     }
 
@@ -620,7 +771,9 @@ public sealed class ZshCompletionAdapterTests
             startInfo.Environment["MN_TEST_REQUEST_LOG"] = requestPath;
             startInfo.Environment["MN_TEST_EXIT_CODE"] = providerExitCode.ToString();
             startInfo.Environment["MN_TEST_COMMAND"] = tokens.FirstOrDefault(
-                token => token is "use" or "ls" or "cat" or "get") ?? "use";
+                token => token is
+                    "use" or "ls" or "cat" or "find" or "edit" or
+                    "new" or "rename" or "delete" or "get") ?? "use";
             if (recordStaticSpecifications)
                 startInfo.Environment["MN_TEST_RECORD_STATIC"] = "1";
             if (enterDynamicState)
@@ -709,6 +862,17 @@ public sealed class ZshCompletionAdapterTests
             .GetResult();
     }
 
+    static void ConfigurePageWorkflowWorkspace(string root)
+    {
+        ConfigurePilotWorkspace(root);
+        SchemaV2TestNotebook.CreatePageAsync(
+                Path.Combine(root, "work.mnote"),
+                "tag-source",
+                tags: ["project-*"])
+            .GetAwaiter()
+            .GetResult();
+    }
+
     const string ProviderScript = """
         #!/bin/sh
         : > "$MN_TEST_REQUEST_LOG"
@@ -752,7 +916,7 @@ public sealed class ZshCompletionAdapterTests
               state=arguments
               line=($MN_TEST_COMMAND)
               ;;
-            _mn_use|_mn_ls|_mn_cat)
+            _mn_use|_mn_ls|_mn_cat|_mn_find|_mn_edit|_mn_new|_mn_rename|_mn_delete)
               [[ -n ${MN_TEST_ENTER_DYNAMIC+x} ]] && state=mn_dynamic
               ;;
           esac

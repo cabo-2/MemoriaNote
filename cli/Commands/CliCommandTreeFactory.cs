@@ -777,6 +777,9 @@ namespace MemoriaNote.Cli.Commands
                 "--editor",
                 "executable",
                 "Use this editor for this invocation");
+            metadata.SetCompletion(
+                editor,
+                new CliCompletionHint(CliCompletionKind.Executable));
             var editorArguments = StringArrayOption(
                 "--editor-arg",
                 "argument",
@@ -828,6 +831,9 @@ namespace MemoriaNote.Cli.Commands
                 "--editor",
                 "executable",
                 "Use this editor for this invocation");
+            metadata.SetCompletion(
+                editor,
+                new CliCompletionHint(CliCompletionKind.Executable));
             var editorArguments = StringArrayOption(
                 "--editor-arg",
                 "argument",
@@ -1183,6 +1189,12 @@ namespace MemoriaNote.Cli.Commands
                 "--sort",
                 "mode",
                 "Sort by name or updated; default is name");
+            metadata.SetCompletion(
+                sort,
+                new CliCompletionHint(
+                    CliCompletionKind.Values,
+                    "name",
+                    "updated"));
             var limit = NullableIntOption(
                 "--limit",
                 "count",
@@ -1197,6 +1209,11 @@ namespace MemoriaNote.Cli.Commands
                 "--name",
                 "page-name-pattern",
                 "Match the complete page name with a MemoriaNote glob");
+            metadata.SetCompletion(
+                name,
+                new CliCompletionHint(
+                    CliCompletionKind.PageNamePattern,
+                    CliCompletionContextRole.PageNamePattern));
             var tags = TagPatternOption(metadata);
             var untagged = UntaggedOption(metadata);
             command.Arguments.Add(keywords);
@@ -1526,6 +1543,16 @@ namespace MemoriaNote.Cli.Commands
                 "new-name",
                 "Replacement page name; omit when using --id",
                 ArgumentArity.ZeroOrOne);
+            metadata.SetCompletion(
+                pageName,
+                new CliCompletionHint(
+                    CliCompletionKind.PageName,
+                    CliCompletionContextRole.RenamePageName));
+            metadata.SetCompletion(
+                newName,
+                new CliCompletionHint(
+                    CliCompletionKind.None,
+                    CliCompletionContextRole.RenameReplacementName));
             var pageId = PageIdOption(metadata);
             var notebook = NotebookOption(metadata);
             var tags = TagPatternOption(metadata);
