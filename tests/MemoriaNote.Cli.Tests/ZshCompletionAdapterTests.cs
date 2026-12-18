@@ -424,6 +424,101 @@ public sealed class ZshCompletionAdapterTests
         }
     }
 
+    /// <summary>Verifies provider failure does not remove static option metadata.</summary>
+    [Test]
+    public void DynamicAdapter_WithProviderFailure_PreservesStaticOptions()
+    {
+        var result = RunAdapter(
+            "mn-completion-candidates\t1\nend\t0\n",
+            7,
+            createProvider: true,
+            3,
+            new[] { "mn", "use", string.Empty },
+            recordStaticSpecifications: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Does.Contain(
+                "spec\t_mn_use\t(--workspace)--workspace["));
+            Assert.That(result.StandardOutput, Does.Contain(
+                "spec\t_mn_use\t1:notebook:->mn_dynamic\n"));
+            Assert.That(result.StandardOutput, Does.EndWith("status\t1\n"));
+        }
+    }
+
+    /// <summary>Verifies fixed values remain static and do not start the provider.</summary>
+    [Test]
+    public void FixedValueCompletion_DoesNotStartDynamicProvider()
+    {
+        var result = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            4,
+            new[] { "mn", "ls", "--sort", string.Empty },
+            recordStaticSpecifications: true,
+            enterDynamicState: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Does.Contain(
+                "--sort[Sort by name, updated, or created; default is name]" +
+                ":mode:(name updated created)"));
+            Assert.That(result.StandardOutput, Does.EndWith("status\t0\n"));
+            Assert.That(result.RequestArguments, Is.Empty);
+        }
+    }
+
+    /// <summary>Verifies unsupported commands retain native path completion only.</summary>
+    [Test]
+    public void PilotExcludedCommand_PathCompletionDoesNotStartProvider()
+    {
+        var result = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            4,
+            new[] { "mn", "get", "page", string.Empty },
+            recordStaticSpecifications: true,
+            enterDynamicState: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Does.Contain(
+                "spec\t_mn_get\t2:file:_files\n"));
+            Assert.That(result.StandardOutput, Does.Not.Contain("group\t"));
+            Assert.That(result.StandardOutput, Does.EndWith("status\t0\n"));
+            Assert.That(result.RequestArguments, Is.Empty);
+        }
+    }
+
+    /// <summary>Verifies corrupt notebook state is a silent zero-candidate result.</summary>
+    [Test]
+    public void DynamicAdapter_WithCorruptNotebook_PreservesShell()
+    {
+        var result = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            5,
+            new[] { "mn", "ls", "--notebook", "work", string.Empty },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Is.EqualTo("status\t1\n"));
+        }
+    }
+
     static TestCaseData InvalidResponse(string response, string name) =>
         new(response) { TestName = $"DynamicAdapter_Invalid{name}_DiscardsAll" };
 
@@ -436,7 +531,9 @@ public sealed class ZshCompletionAdapterTests
         bool useRealProvider = false,
         int? realProviderDeadlineMilliseconds = null,
         string? groupFormat = null,
-        Action<string>? configureRealWorkspace = null)
+        Action<string>? configureRealWorkspace = null,
+        bool recordStaticSpecifications = false,
+        bool enterDynamicState = true)
     {
         var zshPath = FindZsh();
         if (OperatingSystem.IsWindows())
@@ -523,7 +620,11 @@ public sealed class ZshCompletionAdapterTests
             startInfo.Environment["MN_TEST_REQUEST_LOG"] = requestPath;
             startInfo.Environment["MN_TEST_EXIT_CODE"] = providerExitCode.ToString();
             startInfo.Environment["MN_TEST_COMMAND"] = tokens.FirstOrDefault(
-                token => token is "use" or "ls" or "cat") ?? "use";
+                token => token is "use" or "ls" or "cat" or "get") ?? "use";
+            if (recordStaticSpecifications)
+                startInfo.Environment["MN_TEST_RECORD_STATIC"] = "1";
+            if (enterDynamicState)
+                startInfo.Environment["MN_TEST_ENTER_DYNAMIC"] = "1";
             if (useRealProvider)
             {
                 startInfo.Environment["MN_TEST_DOTNET_HOST"] =
@@ -632,20 +733,27 @@ public sealed class ZshCompletionAdapterTests
         """;
 
     const string DriverScript = """
-        source "$MN_TEST_COMPLETION_SCRIPT"
+        fpath=("${MN_TEST_COMPLETION_SCRIPT:h}" $fpath)
+        autoload -Uz _mn
 
         if [[ -n ${MN_TEST_GROUP_FORMAT+x} ]]; then
           zstyle ':completion:*:descriptions' format "$MN_TEST_GROUP_FORMAT"
         fi
 
         _arguments() {
+          if [[ -n ${MN_TEST_RECORD_STATIC+x} ]]; then
+            local specification
+            for specification in "$@"; do
+              print -r -- $'spec\t'"${funcstack[2]}"$'\t'"$specification"
+            done
+          fi
           case ${funcstack[2]} in
             _mn)
               state=arguments
               line=($MN_TEST_COMMAND)
               ;;
             _mn_use|_mn_ls|_mn_cat)
-              state=mn_dynamic
+              [[ -n ${MN_TEST_ENTER_DYNAMIC+x} ]] && state=mn_dynamic
               ;;
           esac
         }

@@ -37,6 +37,9 @@ namespace MemoriaNote.Cli.Commands
             foreach (var command in EnumerateCommands(root))
                 AppendFunction(output, command, metadata);
 
+            output.Append(FunctionName(root))
+                .Append(" \"$@\"\n");
+
             return output.ToString();
         }
 

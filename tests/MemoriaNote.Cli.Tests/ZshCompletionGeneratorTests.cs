@@ -228,7 +228,7 @@ public sealed class ZshCompletionGeneratorTests
         {
             Assert.That(second, Is.EqualTo(first));
             Assert.That(first, Does.StartWith("#compdef mn\n"));
-            Assert.That(first, Does.EndWith("\n"));
+            Assert.That(first, Does.EndWith("_mn \"$@\"\n"));
             Assert.That(first, Does.Not.Contain("\r"));
             Assert.That(bytes, Is.Not.Empty);
             Assert.That(
