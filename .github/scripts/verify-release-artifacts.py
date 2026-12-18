@@ -371,6 +371,272 @@ def require_contains(result: CommandResult, value: str, stream: str = "stdout") 
         )
 
 
+def require_not_contains(
+    result: CommandResult,
+    value: str,
+    stream: str = "stdout",
+) -> None:
+    raw = result.standard_output if stream == "stdout" else result.standard_error
+    text = decode_utf8(raw, stream, result)
+    if value in text:
+        raise VerificationError(
+            format_command_failure(
+                result.arguments,
+                f"unexpectedly wrote {value!r} to {stream}",
+                result.standard_output,
+                result.standard_error,
+            )
+        )
+
+
+def decode_completion_field(value: bytes) -> str:
+    decoded = bytearray()
+    index = 0
+    unreserved = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+    uppercase_hex = b"0123456789ABCDEF"
+    while index < len(value):
+        current = value[index]
+        if current == ord("%"):
+            if (
+                index + 2 >= len(value)
+                or value[index + 1] not in uppercase_hex
+                or value[index + 2] not in uppercase_hex
+            ):
+                raise VerificationError("completion response used invalid percent encoding")
+            decoded.append(int(value[index + 1 : index + 3], 16))
+            index += 3
+            continue
+        if current not in unreserved:
+            raise VerificationError("completion response left a reserved byte unencoded")
+        decoded.append(current)
+        index += 1
+    try:
+        return decoded.decode("utf-8", errors="strict")
+    except UnicodeDecodeError as error:
+        raise VerificationError(
+            "completion response contained invalid UTF-8"
+        ) from error
+
+
+def require_completion_response(
+    result: CommandResult,
+) -> list[tuple[str, str, str, str]]:
+    require_exit_code(result, 0)
+    require_empty_stderr(result)
+    output = result.standard_output
+    if (
+        len(output) > 262144
+        or output.startswith(b"\xef\xbb\xbf")
+        or b"\r" in output
+        or not output.endswith(b"\n")
+    ):
+        raise VerificationError(
+            format_command_failure(
+                result.arguments,
+                "violated the completion framing contract",
+                result.standard_output,
+                result.standard_error,
+            )
+        )
+    lines = output.splitlines()
+    if not lines or lines[0] != b"mn-completion-candidates\t1":
+        raise VerificationError("completion response header was missing or invalid")
+    if len(lines) < 2 or not lines[-1].startswith(b"end\t"):
+        raise VerificationError("completion response terminal record was missing")
+
+    records: list[tuple[str, str, str, str]] = []
+    for line in lines[1:-1]:
+        fields = line.split(b"\t")
+        if len(fields) != 5 or fields[0] != b"candidate":
+            raise VerificationError("completion response candidate record was invalid")
+        try:
+            kind = fields[1].decode("ascii", errors="strict")
+        except UnicodeDecodeError as error:
+            raise VerificationError("completion candidate kind was not ASCII") from error
+        if kind not in {
+            "notebook",
+            "page-name",
+            "page-name-pattern",
+            "page-id",
+            "tag-label",
+            "tag-pattern",
+        }:
+            raise VerificationError(f"completion candidate kind was unknown: {kind}")
+        records.append(
+            (
+                kind,
+                decode_completion_field(fields[2]),
+                decode_completion_field(fields[3]),
+                decode_completion_field(fields[4]),
+            )
+        )
+
+    terminal = lines[-1].split(b"\t")
+    expected_count = str(len(records)).encode("ascii")
+    if terminal != [b"end", expected_count] or len(records) > 100:
+        raise VerificationError("completion response terminal count was invalid")
+    return records
+
+
+def snapshot_paths(paths: Sequence[Path]) -> dict[str, tuple[object, ...]]:
+    snapshot: dict[str, tuple[object, ...]] = {}
+    for root_index, root in enumerate(paths):
+        root_key = f"{root_index}:."
+        if not root.exists():
+            snapshot[root_key] = ("missing",)
+            continue
+        candidates = [root, *sorted(root.rglob("*"))]
+        for path in candidates:
+            relative = "." if path == root else path.relative_to(root).as_posix()
+            key = f"{root_index}:{relative}"
+            metadata = path.lstat()
+            mode = stat.S_IMODE(metadata.st_mode)
+            if path.is_symlink():
+                snapshot[key] = ("symlink", mode, os.readlink(path))
+            elif path.is_dir():
+                snapshot[key] = ("directory", mode)
+            elif path.is_file():
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                snapshot[key] = ("file", mode, metadata.st_size, digest)
+            else:
+                snapshot[key] = ("other", mode)
+    return snapshot
+
+
+def run_zsh_completion_smoke(
+    *,
+    executable: Path,
+    completion_script: bytes,
+    workspace: Path,
+    environment: dict[str, str],
+    root: Path,
+    timeout_seconds: float,
+) -> None:
+    search_path = str(executable.parent) + os.pathsep + environment.get("PATH", "")
+    zsh_path = shutil.which("zsh", path=search_path)
+    if zsh_path is None:
+        raise VerificationError("zsh is required for linux-x64 artifact verification")
+
+    completion_directory = root / "zsh completion"
+    completion_directory.mkdir()
+    completion_path = completion_directory / "_mn"
+    completion_path.write_bytes(completion_script)
+    driver_path = completion_directory / "driver.zsh"
+    driver_path.write_text(
+        """fpath=(\"$MN_ARTIFACT_COMPLETION_DIRECTORY\" $fpath)
+autoload -Uz _mn
+
+_arguments() {
+  case ${funcstack[2]} in
+    _mn)
+      state=arguments
+      line=($MN_ARTIFACT_COMMAND)
+      ;;
+    _mn_use|_mn_ls|_mn_cat)
+      state=mn_dynamic
+      ;;
+  esac
+}
+
+_describe() {
+  return 0
+}
+
+compadd() {
+  local group explanation display_name
+  local -a values displays
+  while (( $# )); do
+    case $1 in
+      -V)
+        group=$2
+        shift 2
+        ;;
+      -d)
+        display_name=$2
+        shift 2
+        ;;
+      -X)
+        explanation=$2
+        shift 2
+        ;;
+      --)
+        shift
+        values=(\"$@\")
+        break
+        ;;
+      *)
+        shift
+        ;;
+    esac
+  done
+  displays=(\"${(@P)display_name}\")
+  print -r -- $'group\\t'\"$group\"
+  print -r -- $'explanation\\t'\"$explanation\"
+  local -i index
+  for (( index = 1; index <= ${#values}; index++ )); do
+    print -r -- $'candidate\\t'\"$values[index]\"$'\\t'\"$displays[index]\"
+  done
+}
+
+mn() {
+  print -r -- function-called
+  return 99
+}
+
+local current=$1
+shift
+words=(\"$@\")
+CURRENT=$current
+_mn
+print -r -- $'status\\t'\"$?\"
+""",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    scenarios = (
+        (
+            ("mn", "use", ""),
+            ("group\tnotebooks", "candidate\tartifact notebook 日本語.mnote\t"),
+        ),
+        (
+            ("mn", "ls", ""),
+            ("group\tpages", "candidate\tPage 日本語\tPage 日本語 -- "),
+        ),
+        (
+            ("mn", "ls", "--tag", ""),
+            ("group\ttags", "candidate\tactive\tactive"),
+        ),
+        (
+            ("mn", "cat", "--id", ""),
+            ("group\tpage IDs", " -- Page 日本語"),
+        ),
+        (
+            ("mn", "cat", "--notebook", "corrupt", ""),
+            ("status\t1",),
+        ),
+    )
+    for tokens, expected_fragments in scenarios:
+        scenario_environment = environment.copy()
+        scenario_environment["PATH"] = search_path
+        scenario_environment["MN_ARTIFACT_COMPLETION_DIRECTORY"] = str(
+            completion_directory
+        )
+        scenario_environment["MN_ARTIFACT_COMMAND"] = tokens[1]
+        result = run_command(
+            executable=Path(zsh_path),
+            arguments=("-f", str(driver_path), str(len(tokens)), *tokens),
+            working_directory=workspace,
+            environment=scenario_environment,
+            timeout_seconds=timeout_seconds,
+        )
+        require_exit_code(result, 0)
+        require_empty_stderr(result)
+        require_not_contains(result, "function-called")
+        for fragment in expected_fragments:
+            require_contains(result, fragment)
+
+
 def require_file_bytes(path: Path, expected: bytes, purpose: str) -> None:
     try:
         actual = path.read_bytes()
@@ -559,6 +825,18 @@ def run_artifact_smoke(
         "api",
     ):
         require_contains(help_result, text)
+    require_not_contains(help_result, "candidates")
+
+    completion_help = invoke("completion", "--help")
+    require_exit_code(completion_help, 0)
+    require_empty_stderr(completion_help)
+    require_not_contains(completion_help, "candidates")
+
+    provider_help = invoke("completion", "candidates", "--help")
+    require_exit_code(provider_help, 0)
+    require_empty_stderr(provider_help)
+    require_contains(provider_help, "--query-deadline-ms <milliseconds>")
+    require_contains(provider_help, "default: 200")
 
     invalid = invoke("--artifact-smoke-invalid-option")
     require_exit_code(invalid, 2)
@@ -600,6 +878,9 @@ def run_artifact_smoke(
         "--show-tags",
         "--strip-extension",
         "--append-txt",
+        ":mode:(name updated created)",
+        ":file:_files",
+        ":directory:_directories",
     ):
         require_contains(completion, text)
     application_data = Path(
@@ -788,6 +1069,104 @@ Path(sys.argv[-1]).write_text(
     require_exit_code(new_page, 0)
     require_empty_stderr(new_page)
     require_contains(new_page, f'Created page "{page_name}"')
+
+    corrupt_notebook = workspace / "corrupt.mnote"
+    corrupt_notebook.write_text("not a SQLite database", encoding="utf-8")
+    failure_workspace = root / "completion failure workspace"
+    failure_workspace.mkdir()
+    state_paths = (
+        workspace,
+        application_data,
+        Path(environment["TMPDIR"]),
+    )
+    state_before_completion = snapshot_paths(state_paths)
+
+    def invoke_candidates(
+        tokens: Sequence[str],
+        current: int,
+    ) -> list[tuple[str, str, str, str]]:
+        result = invoke(
+            "completion",
+            "candidates",
+            "--protocol",
+            "1",
+            "--query-deadline-ms",
+            "2000",
+            "--current",
+            str(current),
+            "--",
+            *tokens,
+        )
+        return require_completion_response(result)
+
+    notebook_candidates = invoke_candidates(("mn", "use", ""), 2)
+    if not any(
+        kind == "notebook" and value == notebook_name
+        for kind, value, _, _ in notebook_candidates
+    ):
+        raise VerificationError("artifact provider did not return the pilot notebook")
+
+    page_candidates = invoke_candidates(("mn", "ls", ""), 2)
+    if not any(
+        kind == "page-name-pattern" and display == page_name
+        for kind, _, display, _ in page_candidates
+    ):
+        raise VerificationError("artifact provider did not return the ls page candidate")
+
+    tag_candidates = invoke_candidates(("mn", "ls", "--tag", ""), 3)
+    if not any(
+        kind == "tag-pattern" and display == "active"
+        for kind, _, display, _ in tag_candidates
+    ):
+        raise VerificationError("artifact provider did not return the ls tag candidate")
+
+    page_id_candidates = invoke_candidates(("mn", "cat", "--id", ""), 3)
+    if not any(
+        kind == "page-id" and description == page_name
+        for kind, _, _, description in page_id_candidates
+    ):
+        raise VerificationError("artifact provider did not return the cat Page ID")
+
+    corrupt_candidates = invoke_candidates(
+        ("mn", "cat", "--notebook", "corrupt", ""),
+        4,
+    )
+    if corrupt_candidates:
+        raise VerificationError("corrupt notebook completion was not a zero response")
+
+    missing_candidates = invoke_candidates(
+        ("mn", "--workspace", str(failure_workspace), "cat", ""),
+        4,
+    )
+    if missing_candidates:
+        raise VerificationError("missing notebook completion was not a zero response")
+
+    if rid == "linux-x64":
+        run_zsh_completion_smoke(
+            executable=executable,
+            completion_script=completion.standard_output,
+            workspace=workspace,
+            environment=environment,
+            root=root,
+            timeout_seconds=timeout_seconds,
+        )
+
+    state_after_completion = snapshot_paths(state_paths)
+    if state_after_completion != state_before_completion:
+        before_keys = set(state_before_completion)
+        after_keys = set(state_after_completion)
+        changed_keys = sorted(
+            key
+            for key in before_keys & after_keys
+            if state_before_completion[key] != state_after_completion[key]
+        )
+        raise VerificationError(
+            "completion changed workspace, configuration, database, log, or "
+            "temporary state; "
+            f"added={sorted(after_keys - before_keys)!r}, "
+            f"removed={sorted(before_keys - after_keys)!r}, "
+            f"changed={changed_keys!r}"
+        )
 
     listed = invoke("ls", "--tag", "active", "--show-tags")
     require_exit_code(listed, 0)
