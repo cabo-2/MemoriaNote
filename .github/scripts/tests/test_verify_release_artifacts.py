@@ -174,6 +174,56 @@ class ProcessContractTests(unittest.TestCase):
         self.assertIn("error", str(caught.exception))
 
 
+class CompletionContractTests(unittest.TestCase):
+    def test_candidate_response_requires_complete_strict_frame(self) -> None:
+        result = VERIFY.CommandResult(
+            ("mn", "completion", "candidates"),
+            0,
+            b"mn-completion-candidates\t1\n"
+            b"candidate\tnotebook\tnotes%20%E6%97%A5%E6%9C%AC.mnote\t"
+            b"notes%20%E6%97%A5%E6%9C%AC.mnote\t\n"
+            b"end\t1\n",
+            b"",
+        )
+
+        candidates = VERIFY.require_completion_response(result)
+
+        self.assertEqual(
+            candidates,
+            [("notebook", "notes 日本.mnote", "notes 日本.mnote", "")],
+        )
+
+    def test_candidate_response_rejects_lowercase_percent_encoding(self) -> None:
+        result = VERIFY.CommandResult(
+            ("mn", "completion", "candidates"),
+            0,
+            b"mn-completion-candidates\t1\n"
+            b"candidate\tnotebook\tbad%2fvalue\tbad\t\n"
+            b"end\t1\n",
+            b"",
+        )
+
+        with self.assertRaisesRegex(
+            VERIFY.VerificationError,
+            "invalid percent encoding",
+        ):
+            VERIFY.require_completion_response(result)
+
+    def test_candidate_response_rejects_terminal_count_mismatch(self) -> None:
+        result = VERIFY.CommandResult(
+            ("mn", "completion", "candidates"),
+            0,
+            b"mn-completion-candidates\t1\nend\t1\n",
+            b"",
+        )
+
+        with self.assertRaisesRegex(
+            VERIFY.VerificationError,
+            "terminal count",
+        ):
+            VERIFY.require_completion_response(result)
+
+
 class ApiV1ContractTests(unittest.TestCase):
     def test_single_document_requires_exact_envelope_and_exit(self) -> None:
         result = VERIFY.CommandResult(

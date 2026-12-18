@@ -39,7 +39,7 @@ internal static class ApiV1ArchiveCommandFactory
         command.Options.Add(workspace);
         command.Options.Add(notebook);
         SetDirectoryCompletion(metadata, workspace);
-        metadata.SetCompletion(archive, new CliCompletionHint(CliCompletionKind.File));
+        metadata.SetCompletion(archive, new CliCompletionHint(CliCompletionKind.ExistingFile));
         command.SetAction((result, cancellationToken) =>
             getOperations().BackupAsync(
                 result.GetValue(workspace),
@@ -73,7 +73,7 @@ internal static class ApiV1ArchiveCommandFactory
         command.Options.Add(dryRun);
         command.Options.Add(workspace);
         SetDirectoryCompletion(metadata, workspace);
-        metadata.SetCompletion(archive, new CliCompletionHint(CliCompletionKind.File));
+        metadata.SetCompletion(archive, new CliCompletionHint(CliCompletionKind.ExistingFile));
         command.SetAction((result, cancellationToken) =>
             getOperations().RestoreAsync(
                 result.GetValue(workspace),
@@ -110,5 +110,5 @@ internal static class ApiV1ArchiveCommandFactory
     private static void SetDirectoryCompletion(
         CliCommandMetadata metadata,
         Option<string> option) =>
-        metadata.SetCompletion(option, new CliCompletionHint(CliCompletionKind.Directory));
+        metadata.SetCompletion(option, new CliCompletionHint(CliCompletionKind.ExistingDirectory));
 }

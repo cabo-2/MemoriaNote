@@ -32,8 +32,13 @@ namespace MemoriaNote.Cli.Commands
                 .Append(EscapeComment(rootName))
                 .Append(" completion zsh`. Do not edit.\n\n");
 
+            AppendDynamicAdapter(output, rootName);
+
             foreach (var command in EnumerateCommands(root))
                 AppendFunction(output, command, metadata);
+
+            output.Append(FunctionName(root))
+                .Append(" \"$@\"\n");
 
             return output.ToString();
         }
@@ -51,6 +56,237 @@ namespace MemoriaNote.Cli.Commands
         {
             return "'" + (value ?? string.Empty)
                 .Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+        }
+
+        static void AppendDynamicAdapter(StringBuilder output, string rootName)
+        {
+            var adapter =
+                """
+                _mn_decode_candidate_field() {
+                  emulate -L zsh
+                  setopt extendedglob
+                  local LC_ALL=C
+                  local encoded=$1 character hex escaped=''
+                  local -a bytes
+                  local -i position=1 byte index count
+
+                  while (( position <= ${#encoded} )); do
+                    character=${encoded[position]}
+                    if [[ $character == [A-Za-z0-9._~-] ]]; then
+                      byte=$(( #character ))
+                      (( position++ ))
+                    elif [[ $character == '%' ]] &&
+                        (( position + 2 <= ${#encoded} )); then
+                      hex=${encoded[position+1,position+2]}
+                      [[ $hex == [0-9A-F][0-9A-F] ]] || return 1
+                      byte=$(( 16#$hex ))
+                      (( position += 3 ))
+                    else
+                      return 1
+                    fi
+                    (( byte != 0 )) || return 1
+                    bytes+=( $byte )
+                    printf -v hex '%02X' $byte
+                    escaped+="\\x$hex"
+                  done
+
+                  count=${#bytes}
+                  index=1
+                  while (( index <= count )); do
+                    byte=bytes[index]
+                    if (( byte <= 0x7f )); then
+                      (( index++ ))
+                    elif (( byte >= 0xc2 && byte <= 0xdf )); then
+                      (( index + 1 <= count &&
+                          bytes[index+1] >= 0x80 && bytes[index+1] <= 0xbf )) ||
+                        return 1
+                      (( index += 2 ))
+                    elif (( byte == 0xe0 )); then
+                      (( index + 2 <= count &&
+                          bytes[index+1] >= 0xa0 && bytes[index+1] <= 0xbf &&
+                          bytes[index+2] >= 0x80 && bytes[index+2] <= 0xbf )) ||
+                        return 1
+                      (( index += 3 ))
+                    elif (( (byte >= 0xe1 && byte <= 0xec) ||
+                              (byte >= 0xee && byte <= 0xef) )); then
+                      (( index + 2 <= count &&
+                          bytes[index+1] >= 0x80 && bytes[index+1] <= 0xbf &&
+                          bytes[index+2] >= 0x80 && bytes[index+2] <= 0xbf )) ||
+                        return 1
+                      (( index += 3 ))
+                    elif (( byte == 0xed )); then
+                      (( index + 2 <= count &&
+                          bytes[index+1] >= 0x80 && bytes[index+1] <= 0x9f &&
+                          bytes[index+2] >= 0x80 && bytes[index+2] <= 0xbf )) ||
+                        return 1
+                      (( index += 3 ))
+                    elif (( byte == 0xf0 )); then
+                      (( index + 3 <= count &&
+                          bytes[index+1] >= 0x90 && bytes[index+1] <= 0xbf &&
+                          bytes[index+2] >= 0x80 && bytes[index+2] <= 0xbf &&
+                          bytes[index+3] >= 0x80 && bytes[index+3] <= 0xbf )) ||
+                        return 1
+                      (( index += 4 ))
+                    elif (( byte >= 0xf1 && byte <= 0xf3 )); then
+                      (( index + 3 <= count &&
+                          bytes[index+1] >= 0x80 && bytes[index+1] <= 0xbf &&
+                          bytes[index+2] >= 0x80 && bytes[index+2] <= 0xbf &&
+                          bytes[index+3] >= 0x80 && bytes[index+3] <= 0xbf )) ||
+                        return 1
+                      (( index += 4 ))
+                    elif (( byte == 0xf4 )); then
+                      (( index + 3 <= count &&
+                          bytes[index+1] >= 0x80 && bytes[index+1] <= 0x8f &&
+                          bytes[index+2] >= 0x80 && bytes[index+2] <= 0xbf &&
+                          bytes[index+3] >= 0x80 && bytes[index+3] <= 0xbf )) ||
+                        return 1
+                      (( index += 4 ))
+                    else
+                      return 1
+                    fi
+                  done
+
+                  printf -v REPLY '%b' "$escaped"
+                }
+
+                _mn_group_explanation() {
+                  emulate -L zsh
+                  local tag=$1 label=$2 format
+                  REPLY="%B${label}%b"
+                  if zstyle -s ":completion:${curcontext}:$tag" format format ||
+                      zstyle -s ":completion:${curcontext}:descriptions" format format; then
+                    zformat -f REPLY "$format" "d:$label"
+                  fi
+                }
+
+                _mn_dynamic_candidates() {
+                  emulate -L zsh
+                  setopt extendedglob noaliases
+                  local marker='__mn_completion_command_finished__'
+                  local response line rest kind encoded_value encoded_display
+                  local encoded_description value display description
+                  local terminal_text
+                  local -a request_words
+                  local -a notebook_values notebook_displays
+                  local -a page_values page_displays
+                  local -a page_id_values page_id_displays
+                  local -a tag_values tag_displays
+                  local -i record_count=0 terminal_count=-1
+                  local -i saw_header=0 saw_terminal=0 result=1
+
+                  (( _mn_request_current >= 1 &&
+                      _mn_request_current <= ${#_mn_request_words} )) || return 1
+                  request_words=("${(@)_mn_request_words[1,_mn_request_current]}")
+                  response="$(
+                    command __MN_COMMAND__ completion candidates --protocol 1 \
+                      --current "$((_mn_request_current - 1))" -- \
+                      "${request_words[@]}" 2>/dev/null
+                    local provider_status=$?
+                    print -rn -- "$marker"
+                    exit $provider_status
+                  )" || return 1
+                  [[ $response == *$marker ]] || return 1
+                  response=${response%$marker}
+                  (( ${#response} <= 262144 )) || return 1
+                  [[ $response == *$'\n' && $response != *$'\r'* ]] || return 1
+
+                  while [[ -n $response ]]; do
+                    line=${response%%$'\n'*}
+                    response=${response#*$'\n'}
+                    if (( ! saw_header )); then
+                      [[ $line == $'mn-completion-candidates\t1' ]] || return 1
+                      saw_header=1
+                      continue
+                    fi
+                    (( ! saw_terminal )) || return 1
+
+                    if [[ $line == candidate$'\t'* ]]; then
+                      rest=${line#candidate$'\t'}
+                      [[ $rest == *$'\t'* ]] || return 1
+                      kind=${rest%%$'\t'*}
+                      rest=${rest#*$'\t'}
+                      [[ $rest == *$'\t'* ]] || return 1
+                      encoded_value=${rest%%$'\t'*}
+                      rest=${rest#*$'\t'}
+                      [[ $rest == *$'\t'* ]] || return 1
+                      encoded_display=${rest%%$'\t'*}
+                      encoded_description=${rest#*$'\t'}
+                      [[ $encoded_description != *$'\t'* ]] || return 1
+                      [[ $kind == (notebook|page-name|page-name-pattern|page-id|tag-label|tag-pattern) ]] ||
+                        return 1
+
+                      _mn_decode_candidate_field "$encoded_value" || return 1
+                      value=$REPLY
+                      _mn_decode_candidate_field "$encoded_display" || return 1
+                      display=$REPLY
+                      _mn_decode_candidate_field "$encoded_description" || return 1
+                      description=$REPLY
+                      [[ -z $description ]] || display+=" -- $description"
+
+                      case $kind in
+                        notebook)
+                          notebook_values+=( "$value" )
+                          notebook_displays+=( "$display" )
+                          ;;
+                        page-name|page-name-pattern)
+                          page_values+=( "$value" )
+                          page_displays+=( "$display" )
+                          ;;
+                        page-id)
+                          page_id_values+=( "$value" )
+                          page_id_displays+=( "$display" )
+                          ;;
+                        tag-label|tag-pattern)
+                          tag_values+=( "$value" )
+                          tag_displays+=( "$display" )
+                          ;;
+                      esac
+                      (( ++record_count <= 100 )) || return 1
+                    elif [[ $line == end$'\t'* ]]; then
+                      terminal_text=${line#end$'\t'}
+                      [[ $terminal_text == (0|[1-9][0-9]#) ]] || return 1
+                      terminal_count=$terminal_text
+                      (( terminal_count <= 100 )) || return 1
+                      saw_terminal=1
+                    else
+                      return 1
+                    fi
+                  done
+
+                  (( saw_header && saw_terminal &&
+                      terminal_count == record_count )) || return 1
+                  if (( ${#notebook_values} )); then
+                    _mn_group_explanation notebooks notebooks || return 1
+                    compadd -V notebooks -X "$REPLY" -d notebook_displays -- \
+                      "${notebook_values[@]}" && result=0
+                  fi
+                  if (( ${#page_values} )); then
+                    _mn_group_explanation pages pages || return 1
+                    compadd -V pages -X "$REPLY" -d page_displays -- \
+                      "${page_values[@]}" && result=0
+                  fi
+                  if (( ${#page_id_values} )); then
+                    _mn_group_explanation page-ids 'page IDs' || return 1
+                    compadd -V 'page IDs' -X "$REPLY" -d page_id_displays -- \
+                      "${page_id_values[@]}" && result=0
+                  fi
+                  if (( ${#tag_values} )); then
+                    _mn_group_explanation tags tags || return 1
+                    compadd -V tags -X "$REPLY" -d tag_displays -- \
+                      "${tag_values[@]}" && result=0
+                  fi
+                  return $result
+                }
+
+                """;
+            var normalizedAdapter = adapter
+                .Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Replace('\r', '\n');
+            output.Append(normalizedAdapter.Replace(
+                "__MN_COMMAND__",
+                EscapeCommandToken(rootName),
+                StringComparison.Ordinal))
+                .Append('\n');
         }
 
         static IEnumerable<Command> EnumerateCommands(Command command)
@@ -71,7 +307,16 @@ namespace MemoriaNote.Cli.Commands
             output.Append(FunctionName(command))
                 .Append("() {\n")
                 .Append("  local context state state_descr line\n")
-                .Append("  typeset -A opt_args\n\n")
+                .Append("  typeset -A opt_args\n");
+
+            if (command is RootCommand)
+            {
+                output.Append("  local -a _mn_request_words\n")
+                    .Append("  local _mn_request_current=$CURRENT\n")
+                    .Append("  _mn_request_words=(\"${words[@]}\")\n");
+            }
+
+            output.Append("\n")
                 .Append("  _arguments -C \\\n");
 
             var specifications = BuildSpecifications(command, metadata).ToArray();
@@ -86,8 +331,9 @@ namespace MemoriaNote.Cli.Commands
             }
 
             var children = command.Subcommands.Where(IsVisible).ToArray();
-            if (children.Length > 0)
-                AppendSubcommandDispatch(output, children);
+            var hasDynamicCompletion = HasDynamicCompletion(command, metadata);
+            if (children.Length > 0 || hasDynamicCompletion)
+                AppendStateDispatch(output, children, hasDynamicCompletion);
 
             output.Append("}\n\n");
         }
@@ -165,47 +411,59 @@ namespace MemoriaNote.Cli.Commands
                 ":" + CompletionAction(metadata.GetCompletion(argument));
         }
 
-        static void AppendSubcommandDispatch(
+        static void AppendStateDispatch(
             StringBuilder output,
-            IReadOnlyList<Command> children)
+            IReadOnlyList<Command> children,
+            bool hasDynamicCompletion)
         {
-            output.Append("\n  case $state in\n")
-                .Append("    command)\n")
-                .Append("      local -a commands\n")
-                .Append("      commands=(\n");
-            foreach (var child in children)
+            output.Append("\n  case $state in\n");
+            if (children.Count > 0)
             {
-                output.Append("        ")
-                    .Append(QuoteWord(
-                        EscapeDescription(child.Name) + ":" +
-                        EscapeDescription(child.Description)))
-                    .Append('\n');
-            }
-            output.Append("      )\n")
-                .Append("      _describe 'command' commands\n")
-                .Append("      ;;\n")
-                .Append("    arguments)\n")
-                .Append("      case $line[1] in\n");
+                output.Append("    command)\n")
+                    .Append("      local -a commands\n")
+                    .Append("      commands=(\n");
+                foreach (var child in children)
+                {
+                    output.Append("        ")
+                        .Append(QuoteWord(
+                            EscapeDescription(child.Name) + ":" +
+                            EscapeDescription(child.Description)))
+                        .Append('\n');
+                }
+                output.Append("      )\n")
+                    .Append("      _describe 'command' commands\n")
+                    .Append("      ;;\n")
+                    .Append("    arguments)\n")
+                    .Append("      case $line[1] in\n");
 
-            foreach (var child in children)
+                foreach (var child in children)
+                {
+                    output.Append("        ")
+                        .Append(EscapeCommandToken(child.Name))
+                        .Append(")\n")
+                        .Append("          local command_index=${words[(i)")
+                        .Append(EscapeCommandToken(child.Name))
+                        .Append("]}\n")
+                        .Append("          words=(\"${(@)words[$command_index,-1]}\")\n")
+                        .Append("          (( CURRENT -= command_index - 1 ))\n")
+                        .Append("          ")
+                        .Append(FunctionName(child))
+                        .Append("\n")
+                        .Append("          ;;\n");
+                }
+
+                output.Append("      esac\n")
+                    .Append("      ;;\n");
+            }
+
+            if (hasDynamicCompletion)
             {
-                output.Append("        ")
-                    .Append(EscapeCommandToken(child.Name))
-                    .Append(")\n")
-                    .Append("          local command_index=${words[(i)")
-                    .Append(EscapeCommandToken(child.Name))
-                    .Append("]}\n")
-                    .Append("          words=(\"${(@)words[$command_index,-1]}\")\n")
-                    .Append("          (( CURRENT -= command_index - 1 ))\n")
-                    .Append("          ")
-                    .Append(FunctionName(child))
-                    .Append("\n")
-                    .Append("          ;;\n");
+                output.Append("    mn_dynamic)\n")
+                    .Append("      _mn_dynamic_candidates\n")
+                    .Append("      ;;\n");
             }
 
-            output.Append("      esac\n")
-                .Append("      ;;\n")
-                .Append("  esac\n");
+            output.Append("  esac\n");
         }
 
         static string CompletionAction(CliCompletionHint hint)
@@ -215,12 +473,41 @@ namespace MemoriaNote.Cli.Commands
 
             return hint.Kind switch
             {
-                CliCompletionKind.File => "_files",
-                CliCompletionKind.Directory => "_directories",
+                CliCompletionKind.ExistingFile or
+                    CliCompletionKind.NewFilePath => "_files",
+                CliCompletionKind.ExistingDirectory or
+                    CliCompletionKind.NewDirectoryPath => "_directories",
+                CliCompletionKind.Executable => "_command_names -e",
                 CliCompletionKind.Values =>
                     "(" + string.Join(" ", hint.Values) + ")",
+                CliCompletionKind.Notebook or
+                    CliCompletionKind.PageName or
+                    CliCompletionKind.PageNamePattern or
+                    CliCompletionKind.PageId or
+                    CliCompletionKind.TagLabel or
+                    CliCompletionKind.TagPattern => "->mn_dynamic",
                 _ => throw new ArgumentOutOfRangeException(nameof(hint))
             };
+        }
+
+        static bool HasDynamicCompletion(
+            Command command,
+            CliCommandMetadata metadata)
+        {
+            return CliHelpTextGenerator.ApplicableOptions(command)
+                    .Any(option => IsDynamic(metadata.GetCompletion(option))) ||
+                command.Arguments.Any(argument =>
+                    IsDynamic(metadata.GetCompletion(argument)));
+        }
+
+        static bool IsDynamic(CliCompletionHint hint)
+        {
+            return hint?.Kind is CliCompletionKind.Notebook or
+                CliCompletionKind.PageName or
+                CliCompletionKind.PageNamePattern or
+                CliCompletionKind.PageId or
+                CliCompletionKind.TagLabel or
+                CliCompletionKind.TagPattern;
         }
 
         static IEnumerable<string> OptionNames(Option option)

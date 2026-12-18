@@ -1,6 +1,7 @@
 using System;
 using System.CommandLine;
 using System.CommandLine.Invocation;
+using System.CommandLine.Parsing;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -126,7 +127,7 @@ namespace MemoriaNote.Cli
             foreach (var parseError in parseResult.Errors)
             {
                 error.WriteLine(
-                    $"Error: {CliMessage.AsSentence(parseError.Message)}");
+                    $"Error: {CliMessage.AsSentence(FormatParseError(parseError))}");
             }
 
             if (parseResult.Errors.Any(parseError =>
@@ -134,6 +135,40 @@ namespace MemoriaNote.Cli
             {
                 WriteHelpGuidance(error);
             }
+        }
+
+        static string FormatParseError(ParseError parseError)
+        {
+            if (!parseError.Message.StartsWith(
+                "Cannot parse argument",
+                StringComparison.Ordinal))
+            {
+                return parseError.Message;
+            }
+
+            var argumentResult = parseError.SymbolResult as ArgumentResult;
+            var optionResult = parseError.SymbolResult as OptionResult ??
+                argumentResult?.Parent as OptionResult;
+            var invalidValue = argumentResult?.Tokens.LastOrDefault()?.Value ??
+                optionResult?.Tokens.LastOrDefault()?.Value;
+            if (invalidValue is null)
+                return parseError.Message;
+
+            if (optionResult is not null)
+            {
+                return $"Invalid value '{invalidValue}' for option " +
+                    $"'{optionResult.IdentifierToken.Value}'";
+            }
+
+            if (argumentResult is not null)
+            {
+                var argumentName = argumentResult.Argument.HelpName ??
+                    argumentResult.Argument.Name;
+                return $"Invalid value '{invalidValue}' for argument " +
+                    $"'<{argumentName}>'";
+            }
+
+            return parseError.Message;
         }
 
         static void WriteHelpGuidance(TextWriter error)

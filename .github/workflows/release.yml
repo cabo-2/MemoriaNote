@@ -74,6 +74,10 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Install zsh
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes zsh
+
       - name: Restore dependencies
         run: dotnet restore MemoriaNote.sln
 

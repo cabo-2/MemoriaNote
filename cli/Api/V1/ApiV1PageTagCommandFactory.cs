@@ -478,7 +478,7 @@ internal static class ApiV1PageTagCommandFactory
     {
         command.Options.Add(workspace);
         command.Options.Add(notebook);
-        metadata.SetCompletion(workspace, new CliCompletionHint(CliCompletionKind.Directory));
+        metadata.SetCompletion(workspace, new CliCompletionHint(CliCompletionKind.ExistingDirectory));
     }
 
     private static Argument<string> OptionalArgument(string name, string description) =>

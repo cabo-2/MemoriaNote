@@ -51,9 +51,9 @@ internal static class ApiV1MigrationCommandFactory
         command.Options.Add(resolution);
         command.Options.Add(dryRun);
         command.Options.Add(reportLevel);
-        metadata.SetCompletion(source, new CliCompletionHint(CliCompletionKind.File));
-        metadata.SetCompletion(output, new CliCompletionHint(CliCompletionKind.File));
-        metadata.SetCompletion(resolution, new CliCompletionHint(CliCompletionKind.File));
+        metadata.SetCompletion(source, new CliCompletionHint(CliCompletionKind.ExistingFile));
+        metadata.SetCompletion(output, new CliCompletionHint(CliCompletionKind.ExistingFile));
+        metadata.SetCompletion(resolution, new CliCompletionHint(CliCompletionKind.ExistingFile));
         metadata.SetCompletion(
             reportLevel,
             new CliCompletionHint(CliCompletionKind.Values, "error", "warning", "info"));

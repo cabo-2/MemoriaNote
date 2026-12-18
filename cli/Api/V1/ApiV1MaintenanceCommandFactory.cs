@@ -34,7 +34,7 @@ internal static class ApiV1MaintenanceCommandFactory
     {
         var source = FileArgument("source", "Existing current-format notebook file");
         command.Arguments.Add(source);
-        metadata.SetCompletion(source, new CliCompletionHint(CliCompletionKind.File));
+        metadata.SetCompletion(source, new CliCompletionHint(CliCompletionKind.ExistingFile));
         command.SetAction((result, cancellationToken) =>
             getOperations().CheckAsync(
                 result.GetValue(source)!,
@@ -57,8 +57,8 @@ internal static class ApiV1MaintenanceCommandFactory
         };
         command.Arguments.Add(source);
         command.Options.Add(output);
-        metadata.SetCompletion(source, new CliCompletionHint(CliCompletionKind.File));
-        metadata.SetCompletion(output, new CliCompletionHint(CliCompletionKind.File));
+        metadata.SetCompletion(source, new CliCompletionHint(CliCompletionKind.ExistingFile));
+        metadata.SetCompletion(output, new CliCompletionHint(CliCompletionKind.ExistingFile));
         command.SetAction((result, cancellationToken) =>
             getOperations().RepairAsync(
                 result.GetValue(source)!,
