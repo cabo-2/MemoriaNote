@@ -58,6 +58,8 @@ internal sealed class CompletionContextResolver
         private string? _pageName;
         private string? _pageNamePattern;
         private string? _pageId;
+        private string? _renamePageName;
+        private string? _renameReplacementName;
 
         internal ResolverState(Command root, CliCommandMetadata metadata)
         {
@@ -148,11 +150,12 @@ internal sealed class CompletionContextResolver
             Symbol? currentSymbol,
             string prefix)
         {
+            var currentHint = EffectiveCurrentHint(currentSymbol);
             return new CompletionContext(
                 isValid,
                 _command,
                 currentSymbol,
-                currentSymbol is null ? null : _metadata.GetCompletion(currentSymbol),
+                currentHint,
                 prefix,
                 _workspaceOverride,
                 _notebookOverride,
@@ -160,10 +163,28 @@ internal sealed class CompletionContextResolver
                 _tagLabels.ToArray(),
                 _untagged,
                 _rootSelection,
-                _pageName,
+                EffectivePageName(currentHint),
                 _pageNamePattern,
                 _pageId);
         }
+
+        private CliCompletionHint? EffectiveCurrentHint(Symbol? currentSymbol)
+        {
+            if (currentSymbol is null)
+                return null;
+
+            var hint = _metadata.GetCompletion(currentSymbol);
+            return hint?.ContextRole == CliCompletionContextRole.RenamePageName &&
+                _pageId is not null
+                ? null
+                : hint;
+        }
+
+        private string? EffectivePageName(CliCompletionHint? currentHint) =>
+            _pageName ?? (_pageId is null &&
+                currentHint?.ContextRole != CliCompletionContextRole.PageId
+                    ? _renamePageName
+                    : null);
 
         private bool TryFindOption(
             string token,
@@ -236,6 +257,12 @@ internal sealed class CompletionContextResolver
                 case CliCompletionContextRole.PageId:
                     _pageId = value;
                     return true;
+                case CliCompletionContextRole.RenamePageName:
+                    _renamePageName = value;
+                    return true;
+                case CliCompletionContextRole.RenameReplacementName:
+                    _renameReplacementName = value;
+                    return true;
                 case CliCompletionContextRole.TagLabel:
                     _tagLabels.Add(value);
                     return true;
@@ -279,6 +306,16 @@ internal sealed class CompletionContextResolver
                 return false;
             if (_pageId is not null && currentRole == CliCompletionContextRole.PageName)
                 return false;
+            if (_renameReplacementName is not null &&
+                currentRole == CliCompletionContextRole.PageId)
+            {
+                return false;
+            }
+            if (_pageId is not null && _renamePageName is not null &&
+                currentRole == CliCompletionContextRole.RenameReplacementName)
+            {
+                return false;
+            }
             if (_rootSelection && _notebookOverride is not null)
                 return false;
             if (_rootSelection && currentRole == CliCompletionContextRole.Notebook)

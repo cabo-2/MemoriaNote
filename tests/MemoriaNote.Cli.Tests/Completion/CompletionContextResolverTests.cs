@@ -96,6 +96,90 @@ public sealed class CompletionContextResolverTests
         }
     }
 
+    /// <summary>Verifies find name patterns use the list-style dynamic context.</summary>
+    [Test]
+    public void Resolve_FindName_ReturnsPagePatternContext()
+    {
+        var context = Resolve(
+            6,
+            "mn",
+            "find",
+            "keyword",
+            "--tag",
+            "active",
+            "--name",
+            "pro");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(context.IsValid, Is.True);
+            Assert.That(
+                context.CurrentHint?.Kind,
+                Is.EqualTo(CliCompletionKind.PageNamePattern));
+            Assert.That(context.Prefix, Is.EqualTo("pro"));
+            Assert.That(context.TagPatterns, Is.EqualTo(new[] { "active" }));
+            Assert.That(context.PageNamePattern, Is.Null);
+        }
+    }
+
+    /// <summary>Verifies rename target and replacement positions stay distinct.</summary>
+    [Test]
+    public void Resolve_RenamePositions_DistinguishesTargetAndReplacement()
+    {
+        var nameTarget = Resolve(2, "mn", "rename", "ol");
+        var nameReplacement = Resolve(3, "mn", "rename", "old", "ne");
+        var idTarget = Resolve(3, "mn", "rename", "--id", "ab");
+        var idReplacement = Resolve(
+            4,
+            "mn",
+            "rename",
+            "--id",
+            "abcdef12",
+            "ne");
+        var idAfterReplacement = Resolve(
+            4,
+            "mn",
+            "rename",
+            "ne",
+            "--id",
+            "ab");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(nameTarget.IsValid, Is.True);
+            Assert.That(
+                nameTarget.CurrentHint?.Kind,
+                Is.EqualTo(CliCompletionKind.PageName));
+            Assert.That(nameReplacement.IsValid, Is.True);
+            Assert.That(nameReplacement.CurrentHint?.Kind, Is.EqualTo(CliCompletionKind.None));
+            Assert.That(nameReplacement.PageName, Is.EqualTo("old"));
+            Assert.That(idTarget.IsValid, Is.True);
+            Assert.That(
+                idTarget.CurrentHint?.Kind,
+                Is.EqualTo(CliCompletionKind.PageId));
+            Assert.That(idReplacement.IsValid, Is.True);
+            Assert.That(idReplacement.CurrentHint, Is.Null);
+            Assert.That(idReplacement.PageName, Is.Null);
+            Assert.That(idAfterReplacement.IsValid, Is.True);
+            Assert.That(
+                idAfterReplacement.CurrentHint?.Kind,
+                Is.EqualTo(CliCompletionKind.PageId));
+            Assert.That(idAfterReplacement.PageName, Is.Null);
+        }
+    }
+
+    /// <summary>Verifies impossible rename selector positions return no context.</summary>
+    [TestCase(new[] { "mn", "rename", "old", "new", "--id", "ab" }, 5)]
+    [TestCase(new[] { "mn", "rename", "--id", "abcdef12", "new", "extra" }, 5)]
+    public void Resolve_InvalidRenamePosition_ReturnsInvalidContext(
+        string[] tokens,
+        int currentIndex)
+    {
+        var context = Resolve(currentIndex, tokens);
+
+        Assert.That(context.IsValid, Is.False);
+    }
+
     /// <summary>Verifies the option separator preserves option-looking argument data.</summary>
     [Test]
     public void Resolve_OptionSeparator_TreatsCurrentTokenAsArgument()

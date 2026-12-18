@@ -57,6 +57,8 @@ namespace MemoriaNote.Cli.Commands
         PageName,
         PageNamePattern,
         PageId,
+        RenamePageName,
+        RenameReplacementName,
         TagLabel,
         TagPattern,
         Untagged,

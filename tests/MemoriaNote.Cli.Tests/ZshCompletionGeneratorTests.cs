@@ -113,6 +113,16 @@ public sealed class ZshCompletionGeneratorTests
                     "'(--sort)--sort[Sort by name, updated, or created; " +
                     "default is name]:mode:(name updated created)'"));
             Assert.That(
+                GetFunction(script, "_mn_find"),
+                Does.Contain(
+                    "'(--sort)--sort[Sort by name or updated; default is " +
+                    "name]:mode:(name updated)'"));
+            Assert.That(
+                GetFunction(script, "_mn_find"),
+                Does.Contain(
+                    "'(--name)--name[Match the complete page name with a " +
+                    "MemoriaNote glob]:page-name-pattern:->mn_dynamic'"));
+            Assert.That(
                 script,
                 Does.Contain(
                     "'(-r --reverse)-r[Reverse every key of the selected sort order]'"));
@@ -156,6 +166,22 @@ public sealed class ZshCompletionGeneratorTests
                 GetFunction(script, "_mn_tags_list"),
                 Does.Contain("'1:tag-pattern:'"));
             Assert.That(script, Does.Contain(":notebook:'"));
+            Assert.That(
+                GetFunction(script, "_mn_edit"),
+                Does.Contain(
+                    "'(--editor)--editor[Use this editor for this invocation]" +
+                    ":executable:_command_names -e'"));
+            Assert.That(
+                GetFunction(script, "_mn_new"),
+                Does.Contain(
+                    "'(--editor)--editor[Use this editor for this invocation]" +
+                    ":executable:_command_names -e'"));
+            Assert.That(
+                GetFunction(script, "_mn_rename"),
+                Does.Contain("'1:page-name:->mn_dynamic'"));
+            Assert.That(
+                GetFunction(script, "_mn_rename"),
+                Does.Contain("'2:new-name:'"));
         }
     }
 
