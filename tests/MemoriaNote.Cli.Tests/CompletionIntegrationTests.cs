@@ -322,6 +322,139 @@ public sealed class CompletionIntegrationTests
         }
     }
 
+    /// <summary>Verifies page workflow commands return bounded shared candidates.</summary>
+    [Test]
+    public async Task CompletionCandidates_PageWorkflow_ReturnsExpectedRecords()
+    {
+        using var harness = new CliInProcessHarness();
+        Assert.That((await harness.RunAsync("create", "work")).ExitCode, Is.Zero);
+        var databasePath = Path.Combine(harness.WorkingDirectory, "work.mnote");
+        var matchingPage = await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project-*",
+            "needle body",
+            ["active", "project-*"]);
+        var otherPage = await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project-other",
+            "needle body",
+            ["active", "project-next"]);
+        var pageId = matchingPage.PageId.Value.ToString("D");
+        var pageIdPrefix = matchingPage.PageId.Value.ToString("N")[..4];
+
+        var findName = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "8",
+            "--",
+            "mn", "find", "needle", "--notebook", "work",
+            "--tag", "active", "--name", @"project-\*");
+        var editName = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "6",
+            "--",
+            "mn", "edit", "--notebook", "work",
+            "--tag", "active", "project");
+        var editId = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "7",
+            "--",
+            "mn", "edit", "--notebook", "work",
+            "--tag", "active", "--id", pageIdPrefix);
+        var newTag = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "8",
+            "--",
+            "mn", "new", "page", "--notebook", "work",
+            "--tag", "project-*", "--tag", "project");
+        var renameName = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "6",
+            "--",
+            "mn", "rename", "--notebook", "work",
+            "--tag", "active", "project");
+        var renameReplacement = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "5",
+            "--",
+            "mn", "rename", "--notebook", "work", "project-*", "renamed");
+        var deleteId = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "5",
+            "--",
+            "mn", "delete", "--notebook", "work", "--id", pageIdPrefix);
+        var findKeyword = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "2",
+            "--",
+            "mn", "find", "nee");
+
+        var expectedNames = CompletionCandidateProtocol.Serialize(
+        [
+            new CompletionCandidate(
+                CompletionCandidateKind.PageName,
+                "project-*",
+                "project-*",
+                matchingPage.PageId.Value.ToString("N")[..8]),
+            new CompletionCandidate(
+                CompletionCandidateKind.PageName,
+                "project-other",
+                "project-other",
+                otherPage.PageId.Value.ToString("N")[..8])
+        ]);
+        var expectedId = CompletionCandidateProtocol.Serialize(
+        [
+            new CompletionCandidate(
+                CompletionCandidateKind.PageId,
+                pageId,
+                pageId,
+                "project-*")
+        ]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(findName.ExitCode, Is.Zero, findName.StandardError);
+            Assert.That(findName.StandardOutput, Is.EqualTo(
+                CompletionCandidateProtocol.Serialize(
+                [
+                    new CompletionCandidate(
+                        CompletionCandidateKind.PageNamePattern,
+                        @"project-\*",
+                        "project-*",
+                        matchingPage.PageId.Value.ToString("N")[..8])
+                ])));
+            Assert.That(editName.ExitCode, Is.Zero, editName.StandardError);
+            Assert.That(editName.StandardOutput, Is.EqualTo(expectedNames));
+            Assert.That(editId.ExitCode, Is.Zero, editId.StandardError);
+            Assert.That(editId.StandardOutput, Is.EqualTo(expectedId));
+            Assert.That(newTag.ExitCode, Is.Zero, newTag.StandardError);
+            Assert.That(newTag.StandardOutput, Is.EqualTo(
+                CompletionCandidateProtocol.Serialize(
+                [
+                    new CompletionCandidate(
+                        CompletionCandidateKind.TagLabel,
+                        "project-next",
+                        "project-next")
+                ])));
+            Assert.That(renameName.ExitCode, Is.Zero, renameName.StandardError);
+            Assert.That(renameName.StandardOutput, Is.EqualTo(expectedNames));
+            Assert.That(renameReplacement.ExitCode, Is.Zero);
+            Assert.That(renameReplacement.StandardOutput,
+                Is.EqualTo(ZeroCandidateResponse));
+            Assert.That(deleteId.ExitCode, Is.Zero, deleteId.StandardError);
+            Assert.That(deleteId.StandardOutput, Is.EqualTo(expectedId));
+            Assert.That(findKeyword.ExitCode, Is.Zero);
+            Assert.That(findKeyword.StandardOutput, Is.EqualTo(ZeroCandidateResponse));
+        }
+    }
+
     /// <summary>Verifies cat page candidates retain exact literal semantics.</summary>
     [Test]
     public async Task CompletionCandidates_CatExactName_MatchesOneValue()
@@ -382,6 +515,35 @@ public sealed class CompletionIntegrationTests
             Assert.That(
                 byTag.StandardOutput,
                 Is.EqualTo("project-*" + Environment.NewLine));
+        }
+    }
+
+    /// <summary>Verifies a find name candidate remains an exact normal-command glob.</summary>
+    [Test]
+    public async Task CompletionCandidates_FindExactNamePattern_MatchesOneValue()
+    {
+        using var harness = new CliInProcessHarness();
+        Assert.That((await harness.RunAsync("create", "work")).ExitCode, Is.Zero);
+        var databasePath = Path.Combine(harness.WorkingDirectory, "work.mnote");
+        await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project-*",
+            "needle body");
+        await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "project-other",
+            "needle body");
+
+        var result = await harness.RunAsync(
+            "find", "needle", "--notebook", "work",
+            "--name", @"project-\*", "--no-snippet");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Does.Contain("project-*"));
+            Assert.That(result.StandardOutput, Does.Not.Contain("project-other"));
         }
     }
 
