@@ -179,17 +179,20 @@ internal sealed class CompletionCandidateProvider
         if (IsNotebookContext(context))
             return await QueryNotebooksAsync(currentDirectory, context, cancellationToken)
                 .ConfigureAwait(false);
-        if (IsLsPagePatternContext(context))
-            return await QueryLsPagesAsync(currentDirectory, context, cancellationToken)
+        if (IsPagePatternContext(context))
+            return await QueryPagePatternsAsync(currentDirectory, context, cancellationToken)
                 .ConfigureAwait(false);
-        if (IsCatPageNameContext(context))
-            return await QueryCatPageNamesAsync(currentDirectory, context, cancellationToken)
+        if (IsPageNameContext(context))
+            return await QueryPageNamesAsync(currentDirectory, context, cancellationToken)
                 .ConfigureAwait(false);
-        if (IsCatPageIdContext(context))
-            return await QueryCatPageIdsAsync(currentDirectory, context, cancellationToken)
+        if (IsPageIdContext(context))
+            return await QueryPageIdsAsync(currentDirectory, context, cancellationToken)
                 .ConfigureAwait(false);
         if (IsTagPatternContext(context))
             return await QueryTagPatternsAsync(currentDirectory, context, cancellationToken)
+                .ConfigureAwait(false);
+        if (IsTagLabelContext(context))
+            return await QueryTagLabelsAsync(currentDirectory, context, cancellationToken)
                 .ConfigureAwait(false);
         return Array.Empty<CompletionCandidate>();
     }
@@ -219,7 +222,7 @@ internal sealed class CompletionCandidateProvider
             .ToArray();
     }
 
-    private async Task<IReadOnlyList<CompletionCandidate>> QueryLsPagesAsync(
+    private async Task<IReadOnlyList<CompletionCandidate>> QueryPagePatternsAsync(
         string currentDirectory,
         CompletionContext context,
         CancellationToken cancellationToken)
@@ -248,7 +251,7 @@ internal sealed class CompletionCandidateProvider
             .ToArray();
     }
 
-    private async Task<IReadOnlyList<CompletionCandidate>> QueryCatPageNamesAsync(
+    private async Task<IReadOnlyList<CompletionCandidate>> QueryPageNamesAsync(
         string currentDirectory,
         CompletionContext context,
         CancellationToken cancellationToken)
@@ -274,7 +277,7 @@ internal sealed class CompletionCandidateProvider
             .ToArray();
     }
 
-    private async Task<IReadOnlyList<CompletionCandidate>> QueryCatPageIdsAsync(
+    private async Task<IReadOnlyList<CompletionCandidate>> QueryPageIdsAsync(
         string currentDirectory,
         CompletionContext context,
         CancellationToken cancellationToken)
@@ -326,6 +329,31 @@ internal sealed class CompletionCandidateProvider
             .ToArray();
     }
 
+    private async Task<IReadOnlyList<CompletionCandidate>> QueryTagLabelsAsync(
+        string currentDirectory,
+        CompletionContext context,
+        CancellationToken cancellationToken)
+    {
+        var result = await _readOperations.QueryTagsAsync(
+                TargetRequest(currentDirectory, context),
+                context.Prefix,
+                CompletionCandidateProtocol.MaximumCandidateCount,
+                _deadline,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (result is null)
+            return Array.Empty<CompletionCandidate>();
+
+        var specifiedLabels = context.TagLabels.ToHashSet(StringComparer.Ordinal);
+        return result
+            .Where(candidate => !specifiedLabels.Contains(candidate.Label))
+            .Select(candidate => new CompletionCandidate(
+                CompletionCandidateKind.TagLabel,
+                candidate.Label,
+                candidate.Label))
+            .ToArray();
+    }
+
     private static InvocationTargetRequest TargetRequest(
         string currentDirectory,
         CompletionContext context) =>
@@ -344,22 +372,29 @@ internal sealed class CompletionCandidateProvider
         value.Replace("-", string.Empty, StringComparison.Ordinal)[..8];
 
     private static bool IsNotebookContext(CompletionContext context) =>
-        context.Command.Name is "use" or "ls" or "cat" &&
+        context.Command.Name is
+            "use" or "ls" or "cat" or
+            "find" or "edit" or "new" or "rename" or "delete" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.Notebook;
 
-    private static bool IsLsPagePatternContext(CompletionContext context) =>
-        context.Command.Name == "ls" &&
+    private static bool IsPagePatternContext(CompletionContext context) =>
+        context.Command.Name is "ls" or "find" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.PageNamePattern;
 
-    private static bool IsCatPageNameContext(CompletionContext context) =>
-        context.Command.Name == "cat" &&
+    private static bool IsPageNameContext(CompletionContext context) =>
+        context.Command.Name is "cat" or "edit" or "rename" or "delete" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.PageName;
 
-    private static bool IsCatPageIdContext(CompletionContext context) =>
-        context.Command.Name == "cat" &&
+    private static bool IsPageIdContext(CompletionContext context) =>
+        context.Command.Name is "cat" or "edit" or "rename" or "delete" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.PageId;
 
     private static bool IsTagPatternContext(CompletionContext context) =>
-        context.Command.Name is "ls" or "cat" &&
+        context.Command.Name is
+            "ls" or "cat" or "find" or "edit" or "rename" or "delete" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.TagPattern;
+
+    private static bool IsTagLabelContext(CompletionContext context) =>
+        context.Command.Name == "new" &&
+        context.CurrentHint?.Kind == Commands.CliCompletionKind.TagLabel;
 }

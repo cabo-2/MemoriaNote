@@ -218,6 +218,73 @@ public sealed class CompletionCandidateProviderTests
         }
     }
 
+    /// <summary>Verifies page workflow notebook options reuse workspace discovery.</summary>
+    [TestCase("find")]
+    [TestCase("edit")]
+    [TestCase("new")]
+    [TestCase("rename")]
+    [TestCase("delete")]
+    public async Task QueryAsync_PageWorkflowNotebook_MapsWorkspaceCandidates(
+        string command)
+    {
+        var operations = new RecordingReadOperations(
+        [
+            new CompletionNotebookCandidate("alpha.mnote")
+        ]);
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            ["mn", command, "--notebook", "a"],
+            currentIndex: 3,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.NotebookCallCount, Is.EqualTo(1));
+            Assert.That(operations.Prefix, Is.EqualTo("a"));
+            Assert.That(candidates.Select(candidate => candidate.Value),
+                Is.EqualTo(new[] { "alpha.mnote" }));
+        }
+    }
+
+    /// <summary>Verifies find name completion uses exact patterns and tag filters.</summary>
+    [Test]
+    public async Task QueryAsync_FindPagePattern_MapsFilteredExactPatterns()
+    {
+        var operations = new RecordingReadOperations([])
+        {
+            PageResult =
+            [
+                new CompletionPageCandidate(
+                    "01234567-89ab-cdef-0123-456789abcdef",
+                    "project-*")
+            ]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            ["mn", "find", "keyword", "--tag", "active", "--name", "pro"],
+            currentIndex: 6,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.PageCallCount, Is.EqualTo(1));
+            Assert.That(operations.Prefix, Is.EqualTo("pro"));
+            Assert.That(operations.PrefixKind,
+                Is.EqualTo(NotebookPageCandidatePrefixKind.Name));
+            Assert.That(operations.TagFilter?.Patterns,
+                Is.EqualTo(new[] { "active" }));
+            Assert.That(candidates, Has.Count.EqualTo(1));
+            Assert.That(candidates[0].Kind,
+                Is.EqualTo(CompletionCandidateKind.PageNamePattern));
+            Assert.That(candidates[0].Value, Is.EqualTo(@"project-\*"));
+            Assert.That(candidates[0].Display, Is.EqualTo("project-*"));
+        }
+    }
+
     /// <summary>Verifies cat page names remain literal and carry tag filters.</summary>
     [Test]
     public async Task QueryAsync_CatPageName_MapsFilteredExactNames()
@@ -253,6 +320,43 @@ public sealed class CompletionCandidateProviderTests
             Assert.That(candidates[0].Value, Is.EqualTo("project-*"));
             Assert.That(candidates[0].Display, Is.EqualTo("project-*"));
             Assert.That(candidates[0].Description, Is.EqualTo("01234567"));
+        }
+    }
+
+    /// <summary>Verifies exact page workflow targets share literal page candidates.</summary>
+    [TestCase("edit")]
+    [TestCase("rename")]
+    [TestCase("delete")]
+    public async Task QueryAsync_PageWorkflowName_MapsFilteredExactNames(
+        string command)
+    {
+        var operations = new RecordingReadOperations([])
+        {
+            PageResult =
+            [
+                new CompletionPageCandidate(
+                    "01234567-89ab-cdef-0123-456789abcdef",
+                    "project-*")
+            ]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            ["mn", command, "--tag", "active", "pro"],
+            currentIndex: 4,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.PageCallCount, Is.EqualTo(1));
+            Assert.That(operations.Prefix, Is.EqualTo("pro"));
+            Assert.That(operations.TagFilter?.Patterns,
+                Is.EqualTo(new[] { "active" }));
+            Assert.That(candidates, Has.Count.EqualTo(1));
+            Assert.That(candidates[0].Kind,
+                Is.EqualTo(CompletionCandidateKind.PageName));
+            Assert.That(candidates[0].Value, Is.EqualTo("project-*"));
         }
     }
 
@@ -293,6 +397,41 @@ public sealed class CompletionCandidateProviderTests
         }
     }
 
+    /// <summary>Verifies exact page workflow selectors share complete Page IDs.</summary>
+    [TestCase("edit")]
+    [TestCase("rename")]
+    [TestCase("delete")]
+    public async Task QueryAsync_PageWorkflowId_MapsCompleteIds(string command)
+    {
+        const string pageId = "01234567-89ab-cdef-0123-456789abcdef";
+        var operations = new RecordingReadOperations([])
+        {
+            PageResult =
+            [
+                new CompletionPageCandidate(pageId, "project")
+            ]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            ["mn", command, "--untagged", "--id", "0123"],
+            currentIndex: 4,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.PageCallCount, Is.EqualTo(1));
+            Assert.That(operations.PrefixKind,
+                Is.EqualTo(NotebookPageCandidatePrefixKind.PageId));
+            Assert.That(operations.TagFilter?.Untagged, Is.True);
+            Assert.That(candidates, Has.Count.EqualTo(1));
+            Assert.That(candidates[0].Kind,
+                Is.EqualTo(CompletionCandidateKind.PageId));
+            Assert.That(candidates[0].Value, Is.EqualTo(pageId));
+        }
+    }
+
     /// <summary>Verifies cat tag completion returns exact tag patterns.</summary>
     [Test]
     public async Task QueryAsync_CatTagPattern_MapsCatalogLabels()
@@ -320,6 +459,71 @@ public sealed class CompletionCandidateProviderTests
             Assert.That(candidates[0].Kind,
                 Is.EqualTo(CompletionCandidateKind.TagPattern));
             Assert.That(candidates[0].Value, Is.EqualTo(@"project-\*"));
+            Assert.That(candidates[0].Display, Is.EqualTo("project-*"));
+        }
+    }
+
+    /// <summary>Verifies page workflow filters share exact tag patterns.</summary>
+    [TestCase("find")]
+    [TestCase("edit")]
+    [TestCase("rename")]
+    [TestCase("delete")]
+    public async Task QueryAsync_PageWorkflowTagPattern_MapsCatalogLabels(
+        string command)
+    {
+        var operations = new RecordingReadOperations([])
+        {
+            TagResult =
+            [
+                new CompletionTagCandidate("project-*")
+            ]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            ["mn", command, "--tag", "project"],
+            currentIndex: 3,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.TagCallCount, Is.EqualTo(1));
+            Assert.That(candidates, Has.Count.EqualTo(1));
+            Assert.That(candidates[0].Kind,
+                Is.EqualTo(CompletionCandidateKind.TagPattern));
+            Assert.That(candidates[0].Value, Is.EqualTo(@"project-\*"));
+        }
+    }
+
+    /// <summary>Verifies new returns literal catalog labels not already specified.</summary>
+    [Test]
+    public async Task QueryAsync_NewTagLabel_ExcludesSpecifiedLabels()
+    {
+        var operations = new RecordingReadOperations([])
+        {
+            TagResult =
+            [
+                new CompletionTagCandidate("project"),
+                new CompletionTagCandidate("project-*")
+            ]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            ["mn", "new", "page", "--tag", "project", "--tag", "pro"],
+            currentIndex: 6,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.TagCallCount, Is.EqualTo(1));
+            Assert.That(operations.Prefix, Is.EqualTo("pro"));
+            Assert.That(candidates, Has.Count.EqualTo(1));
+            Assert.That(candidates[0].Kind,
+                Is.EqualTo(CompletionCandidateKind.TagLabel));
+            Assert.That(candidates[0].Value, Is.EqualTo("project-*"));
             Assert.That(candidates[0].Display, Is.EqualTo("project-*"));
         }
     }
@@ -362,7 +566,7 @@ public sealed class CompletionCandidateProviderTests
 
         var candidates = await provider.QueryAsync(
             "/current",
-            ["mn", "edit", "pa"],
+            ["mn", "get", "pa"],
             currentIndex: 2,
             CancellationToken.None);
 
