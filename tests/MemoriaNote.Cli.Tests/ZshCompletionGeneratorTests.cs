@@ -86,6 +86,10 @@ public sealed class ZshCompletionGeneratorTests
                     "_mn_page_name_output_path \"${line[1]-}\" \"$PREFIX\""));
             Assert.That(script, Does.Contain("_mn_safe_derived_output_leaf()"));
             Assert.That(script, Does.Contain("compadd -S '' -- \"$candidate\""));
+            Assert.That(script, Does.Contain("$page_name == \"$current\"*"));
+            Assert.That(
+                script,
+                Does.Contain("[[ ! -e $candidate && ! -L $candidate ]]"));
             Assert.That(
                 script,
                 Does.Contain("'(--output)--output[New repaired schema v2 notebook " +

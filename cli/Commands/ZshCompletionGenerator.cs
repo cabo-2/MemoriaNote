@@ -196,12 +196,16 @@ namespace MemoriaNote.Cli.Commands
                   elif [[ -n $page_name && $current == $page_name &&
                       $page_name != *.* ]]; then
                     candidate="${page_name}.txt"
+                  elif [[ -n $page_name && $current != $page_name &&
+                      $page_name == "$current"* ]]; then
+                    candidate=$page_name
+                    suppress_space=1
                   else
-                    _files
-                    return
+                    return 0
                   fi
 
                   if _mn_safe_derived_output_leaf "$candidate"; then
+                    [[ ! -e $candidate && ! -L $candidate ]] || return 0
                     if (( suppress_space )); then
                       compadd -S '' -- "$candidate"
                     else
