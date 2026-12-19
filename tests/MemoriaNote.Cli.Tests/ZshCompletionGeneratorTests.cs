@@ -76,7 +76,20 @@ public sealed class ZshCompletionGeneratorTests
                 Does.Contain("'1:file:_files'"));
             Assert.That(
                 GetFunction(script, "_mn_get"),
-                Does.Contain("'2:file:_files'"));
+                Does.Contain("'2:file:->mn_page_name_output'"));
+            Assert.That(
+                GetFunction(script, "_mn_get"),
+                Does.Contain("'1:page-name:->mn_dynamic'"));
+            Assert.That(
+                GetFunction(script, "_mn_get"),
+                Does.Contain(
+                    "_mn_page_name_output_path \"${line[1]-}\" \"$PREFIX\""));
+            Assert.That(script, Does.Contain("_mn_safe_derived_output_leaf()"));
+            Assert.That(script, Does.Contain("compadd -S '' -- \"$candidate\""));
+            Assert.That(script, Does.Contain("$page_name == \"$current\"*"));
+            Assert.That(
+                script,
+                Does.Contain("[[ ! -e $candidate && ! -L $candidate ]]"));
             Assert.That(
                 script,
                 Does.Contain("'(--output)--output[New repaired schema v2 notebook " +
@@ -161,10 +174,14 @@ public sealed class ZshCompletionGeneratorTests
                     "repeated]:label:"));
             Assert.That(
                 GetFunction(script, "_mn_tags_add"),
-                Does.Contain("*--tag[Use a literal tag label; may be repeated]:label:"));
+                Does.Contain("*--tag[Use a literal tag label; may be repeated]" +
+                    ":label:->mn_dynamic"));
             Assert.That(
                 GetFunction(script, "_mn_tags_list"),
-                Does.Contain("'1:tag-pattern:'"));
+                Does.Contain("'1:tag-pattern:->mn_dynamic'"));
+            Assert.That(
+                GetFunction(script, "_mn_tags_show"),
+                Does.Contain("'1:page-name:->mn_dynamic'"));
             Assert.That(script, Does.Contain(":notebook:'"));
             Assert.That(
                 GetFunction(script, "_mn_edit"),

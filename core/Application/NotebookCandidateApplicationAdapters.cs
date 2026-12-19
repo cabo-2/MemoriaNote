@@ -166,6 +166,12 @@ internal sealed class NotebookPageTagReadApplicationAdapter :
             NotebookTagCandidateQueryRequest request,
             CancellationToken cancellationToken = default) =>
         _service.QueryCandidatesAsync(request, cancellationToken);
+
+    public Task<NotebookOperationResult<IReadOnlyList<NotebookTagCatalogEntry>>>
+        QueryMutationCandidatesAsync(
+            NotebookTagMutationCandidateQueryRequest request,
+            CancellationToken cancellationToken = default) =>
+        _service.QueryMutationCandidatesAsync(request, cancellationToken);
 }
 
 internal sealed class NotebookPageTagReadService
@@ -333,6 +339,47 @@ internal sealed class NotebookPageTagReadService
 
         return NotebookOperationResult<IReadOnlyList<NotebookTagCatalogEntry>>.Succeeded(
             Map(result.Value!));
+    }
+
+    internal async Task<NotebookOperationResult<IReadOnlyList<NotebookTagCatalogEntry>>>
+        QueryMutationCandidatesAsync(
+            NotebookTagMutationCandidateQueryRequest request,
+            CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        _lifetime.ThrowIfDisposed();
+        if (request.MutationKind is not (NotebookPageTagMutationKind.Add or
+            NotebookPageTagMutationKind.Remove))
+        {
+            return CatalogFailure(NotebookFailureFactory.Validation(
+                "tag.mutation_candidate.invalid_kind",
+                "A tag mutation candidate kind must be add or remove."));
+        }
+
+        var resolved = await ResolveAsync(request.Selector, cancellationToken)
+            .ConfigureAwait(false);
+        if (!resolved.IsSuccess)
+            return CatalogFailure(resolved.Failure!);
+
+        var catalog = await QueryCandidatesAsync(
+                new NotebookTagCandidateQueryRequest(
+                    request.Prefix,
+                    request.Limit,
+                    request.Deadline),
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!catalog.IsSuccess)
+            return catalog;
+
+        var current = resolved.Value!.Tags.ToHashSet(StringComparer.Ordinal);
+        var candidates = catalog.Value!
+            .Where(candidate => request.MutationKind == NotebookPageTagMutationKind.Add
+                ? !current.Contains(candidate.Label)
+                : current.Contains(candidate.Label))
+            .Take(request.Limit)
+            .ToArray();
+        return NotebookOperationResult<IReadOnlyList<NotebookTagCatalogEntry>>
+            .Succeeded(candidates);
     }
 
     private async Task<NotebookOperationResult<NotebookPageTagSnapshot>>

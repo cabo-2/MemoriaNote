@@ -159,6 +159,63 @@ namespace MemoriaNote.Cli.Commands
                   fi
                 }
 
+                _mn_safe_derived_output_leaf() {
+                  emulate -L zsh
+                  setopt extendedglob noaliases
+                  local value=$1 base lower reserved
+                  local -i byte_length
+
+                  [[ -n $value && $value != (.|..) && $value != -* ]] || return 1
+                  [[ $value != *[\<\>\:\"/\\\|\?\*]* ]] || return 1
+                  [[ $value != *[[:cntrl:]]* && $value != *[.\ ] ]] || return 1
+
+                  base=${value%%.*}
+                  while [[ $base == *' ' ]]; do
+                    base=${base% }
+                  done
+                  lower=${(L)base}
+                  for reserved in con prn aux nul 'clock$' 'conin$' 'conout$'; do
+                    [[ $lower != $reserved ]] || return 1
+                  done
+                  [[ $lower != (com|lpt)[1-9¹²³] ]] || return 1
+
+                  local LC_ALL=C
+                  byte_length=${#value}
+                  (( byte_length <= 255 ))
+                }
+
+                _mn_page_name_output_path() {
+                  emulate -L zsh
+                  setopt extendedglob noaliases
+                  local page_name=$1 current=$2 candidate
+                  local -i suppress_space=0
+
+                  if [[ -n $page_name && -z $current ]]; then
+                    candidate=$page_name
+                    suppress_space=1
+                  elif [[ -n $page_name && $current == $page_name &&
+                      $page_name != *.* ]]; then
+                    candidate="${page_name}.txt"
+                  elif [[ -n $page_name && $current != $page_name &&
+                      $page_name == "$current"* ]]; then
+                    candidate=$page_name
+                    suppress_space=1
+                  else
+                    return 0
+                  fi
+
+                  if _mn_safe_derived_output_leaf "$candidate"; then
+                    [[ ! -e $candidate && ! -L $candidate ]] || return 0
+                    if (( suppress_space )); then
+                      compadd -S '' -- "$candidate"
+                    else
+                      compadd -- "$candidate"
+                    fi
+                  else
+                    _files
+                  fi
+                }
+
                 _mn_dynamic_candidates() {
                   emulate -L zsh
                   setopt extendedglob noaliases
@@ -332,8 +389,18 @@ namespace MemoriaNote.Cli.Commands
 
             var children = command.Subcommands.Where(IsVisible).ToArray();
             var hasDynamicCompletion = HasDynamicCompletion(command, metadata);
-            if (children.Length > 0 || hasDynamicCompletion)
-                AppendStateDispatch(output, children, hasDynamicCompletion);
+            var hasPageNameOutputCompletion = HasPageNameOutputCompletion(
+                command,
+                metadata);
+            if (children.Length > 0 || hasDynamicCompletion ||
+                hasPageNameOutputCompletion)
+            {
+                AppendStateDispatch(
+                    output,
+                    children,
+                    hasDynamicCompletion,
+                    hasPageNameOutputCompletion);
+            }
 
             output.Append("}\n\n");
         }
@@ -414,7 +481,8 @@ namespace MemoriaNote.Cli.Commands
         static void AppendStateDispatch(
             StringBuilder output,
             IReadOnlyList<Command> children,
-            bool hasDynamicCompletion)
+            bool hasDynamicCompletion,
+            bool hasPageNameOutputCompletion)
         {
             output.Append("\n  case $state in\n");
             if (children.Count > 0)
@@ -463,6 +531,14 @@ namespace MemoriaNote.Cli.Commands
                     .Append("      ;;\n");
             }
 
+            if (hasPageNameOutputCompletion)
+            {
+                output.Append("    mn_page_name_output)\n")
+                    .Append("      _mn_page_name_output_path \"${line[1]-}\" ")
+                    .Append("\"$PREFIX\"\n")
+                    .Append("      ;;\n");
+            }
+
             output.Append("  esac\n");
         }
 
@@ -475,6 +551,8 @@ namespace MemoriaNote.Cli.Commands
             {
                 CliCompletionKind.ExistingFile or
                     CliCompletionKind.NewFilePath => "_files",
+                CliCompletionKind.NewFilePathFromPageName =>
+                    "->mn_page_name_output",
                 CliCompletionKind.ExistingDirectory or
                     CliCompletionKind.NewDirectoryPath => "_directories",
                 CliCompletionKind.Executable => "_command_names -e",
@@ -500,6 +578,17 @@ namespace MemoriaNote.Cli.Commands
                     IsDynamic(metadata.GetCompletion(argument)));
         }
 
+        static bool HasPageNameOutputCompletion(
+            Command command,
+            CliCommandMetadata metadata)
+        {
+            return CliHelpTextGenerator.ApplicableOptions(command)
+                    .Any(option => IsPageNameOutput(
+                        metadata.GetCompletion(option))) ||
+                command.Arguments.Any(argument => IsPageNameOutput(
+                    metadata.GetCompletion(argument)));
+        }
+
         static bool IsDynamic(CliCompletionHint hint)
         {
             return hint?.Kind is CliCompletionKind.Notebook or
@@ -509,6 +598,9 @@ namespace MemoriaNote.Cli.Commands
                 CliCompletionKind.TagLabel or
                 CliCompletionKind.TagPattern;
         }
+
+        static bool IsPageNameOutput(CliCompletionHint hint) =>
+            hint?.Kind == CliCompletionKind.NewFilePathFromPageName;
 
         static IEnumerable<string> OptionNames(Option option)
         {

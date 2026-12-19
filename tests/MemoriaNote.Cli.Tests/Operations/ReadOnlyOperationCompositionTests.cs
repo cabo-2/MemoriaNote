@@ -66,6 +66,15 @@ public sealed class ReadOnlyOperationCompositionTests
             PageSelector.FromName("Alpha"),
             TimeSpan.FromSeconds(2),
             CancellationToken.None);
+        var addTags = await composition.NotebookReads.QueryTagMutationCandidatesAsync(
+            target,
+            new NotebookTagMutationCandidateQueryRequest(
+                PageSelector.FromName("Alpha"),
+                NotebookPageTagMutationKind.Add,
+                string.Empty,
+                limit: 10,
+                TimeSpan.FromSeconds(2)),
+            CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -76,6 +85,8 @@ public sealed class ReadOnlyOperationCompositionTests
             Assert.That(tags.Value?.Select(candidate => candidate.Label),
                 Is.EqualTo(new[] { "project-a" }));
             Assert.That(snapshot.Value?.Name, Is.EqualTo("Alpha"));
+            Assert.That(addTags.Value?.Select(candidate => candidate.Label),
+                Is.EqualTo(new[] { "review" }));
             Assert.That(directory.Snapshot(), Is.EqualTo(before));
         }
     }

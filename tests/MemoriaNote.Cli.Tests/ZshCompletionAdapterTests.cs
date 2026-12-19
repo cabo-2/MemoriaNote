@@ -447,6 +447,98 @@ public sealed class ZshCompletionAdapterTests
         }
     }
 
+    /// <summary>Verifies actual zsh reaches tag and single-file provider contexts.</summary>
+    [Test]
+    public void TagAndSingleFileCompletion_UsesRealProviderProcess()
+    {
+        var get = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            5,
+            new[] { "mn", "get", "--notebook", "work", "pro" },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigureTagSingleFileWorkspace);
+        var putTag = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            7,
+            new[]
+            {
+                "mn", "put", "input.txt", "--notebook", "work", "--tag", "co"
+            },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigureTagSingleFileWorkspace);
+        var addTag = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            8,
+            new[]
+            {
+                "mn", "tags", "add", "project", "--notebook", "work",
+                "--tag", "r"
+            },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigureTagSingleFileWorkspace);
+        var removeTag = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            8,
+            new[]
+            {
+                "mn", "tags", "remove", "project", "--notebook", "work",
+                "--tag", "a"
+            },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigureTagSingleFileWorkspace);
+        var unresolvedAdd = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            7,
+            new[]
+            {
+                "mn", "tags", "add", "--notebook", "work", "--tag", "r"
+            },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigureTagSingleFileWorkspace);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(get.StandardOutput, Does.StartWith(
+                "group\tpages\n" +
+                "explanation\t%Bpages%b\n" +
+                "candidate\tproject\tproject -- "));
+            Assert.That(get.StandardOutput, Does.EndWith("\nstatus\t0\n"));
+            Assert.That(putTag.StandardOutput, Is.EqualTo(
+                "group\ttags\n" +
+                "explanation\t%Btags%b\n" +
+                "candidate\tcommon\tcommon\n" +
+                "status\t0\n"));
+            Assert.That(addTag.StandardOutput, Is.EqualTo(
+                "group\ttags\n" +
+                "explanation\t%Btags%b\n" +
+                "candidate\treview\treview\n" +
+                "status\t0\n"));
+            Assert.That(removeTag.StandardOutput, Is.EqualTo(
+                "group\ttags\n" +
+                "explanation\t%Btags%b\n" +
+                "candidate\tactive\tactive\n" +
+                "status\t0\n"));
+            Assert.That(unresolvedAdd.StandardOutput, Is.EqualTo("status\t1\n"));
+            Assert.That(new[] { get, putTag, addTag, removeTag, unresolvedAdd },
+                Has.All.Property("StandardError").Empty);
+        }
+    }
+
     /// <summary>Verifies user description formatting overrides the bold default.</summary>
     [Test]
     public void DynamicAdapter_WithDescriptionStyle_UsesConfiguredHeading()
@@ -624,9 +716,9 @@ public sealed class ZshCompletionAdapterTests
         }
     }
 
-    /// <summary>Verifies unsupported commands retain native path completion only.</summary>
+    /// <summary>Verifies get output metadata does not start the dynamic provider.</summary>
     [Test]
-    public void PilotExcludedCommand_PathCompletionDoesNotStartProvider()
+    public void GetOutputCompletion_DoesNotStartDynamicProvider()
     {
         var result = RunAdapter(
             string.Empty,
@@ -642,10 +734,209 @@ public sealed class ZshCompletionAdapterTests
             Assert.That(result.ExitCode, Is.Zero, result.StandardError);
             Assert.That(result.StandardError, Is.Empty);
             Assert.That(result.StandardOutput, Does.Contain(
-                "spec\t_mn_get\t2:file:_files\n"));
+                "spec\t_mn_get\t2:file:->mn_page_name_output\n"));
             Assert.That(result.StandardOutput, Does.Not.Contain("group\t"));
             Assert.That(result.StandardOutput, Does.EndWith("status\t0\n"));
             Assert.That(result.RequestArguments, Is.Empty);
+        }
+    }
+
+    /// <summary>Verifies get derives the exact page name and then a text suffix.</summary>
+    [Test]
+    public void GetOutputCompletion_DerivesTwoStageCandidates()
+    {
+        var first = RunDerivedGetOutput("memo", string.Empty);
+        var partial = RunDerivedGetOutput("memo", "mem");
+        var mismatch = RunDerivedGetOutput("memo", "mo");
+        var patternPrefix = RunDerivedGetOutput("memo", "m*");
+        var second = RunDerivedGetOutput("memo", "memo");
+        var quoted = RunDerivedGetOutput("team $x 'draft' [1]", string.Empty);
+        var hiddenExtension = RunDerivedGetOutput(".env", string.Empty);
+        var existingExtension = RunDerivedGetOutput(".env", ".env");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.StandardOutput, Is.EqualTo(
+                "suffix\t\n" +
+                "candidate\tmemo\n" +
+                "status\t0\n"));
+            Assert.That(partial.StandardOutput, Is.EqualTo(
+                "suffix\t\n" +
+                "candidate\tmemo\n" +
+                "status\t0\n"));
+            Assert.That(mismatch.StandardOutput, Is.EqualTo("status\t0\n"));
+            Assert.That(patternPrefix.StandardOutput, Is.EqualTo("status\t0\n"));
+            Assert.That(second.StandardOutput, Is.EqualTo(
+                "candidate\tmemo.txt\n" +
+                "status\t0\n"));
+            Assert.That(quoted.StandardOutput, Does.Contain(
+                "candidate\tteam $x 'draft' [1]\n"));
+            Assert.That(hiddenExtension.StandardOutput, Does.Contain(
+                "candidate\t.env\n"));
+            Assert.That(existingExtension.StandardOutput,
+                Is.EqualTo("status\t0\n"));
+        }
+    }
+
+    /// <summary>Verifies derived candidates never select existing entries.</summary>
+    [Test]
+    public void GetOutputCompletion_ExistingCandidateProducesNoCandidate()
+    {
+        var first = RunDerivedGetOutput(
+            "memo",
+            string.Empty,
+            root => File.WriteAllText(Path.Combine(root, "memo"), "existing"));
+        var partial = RunDerivedGetOutput(
+            "memo",
+            "mem",
+            root => File.WriteAllText(Path.Combine(root, "memo"), "existing"));
+        var exact = RunDerivedGetOutput(
+            "memo",
+            "memo",
+            root => File.WriteAllText(Path.Combine(root, "memo"), "existing"));
+        var text = RunDerivedGetOutput(
+            "memo",
+            "memo",
+            root => File.WriteAllText(Path.Combine(root, "memo.txt"), "existing"));
+        var directory = RunDerivedGetOutput(
+            "memo",
+            string.Empty,
+            root => Directory.CreateDirectory(Path.Combine(root, "memo")));
+        var danglingLink = RunDerivedGetOutput(
+            "memo",
+            string.Empty,
+            root => File.CreateSymbolicLink(
+                Path.Combine(root, "memo"),
+                Path.Combine(root, "missing")));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.StandardOutput, Is.EqualTo("status\t0\n"));
+            Assert.That(partial.StandardOutput, Is.EqualTo("status\t0\n"));
+            Assert.That(exact.StandardOutput, Is.EqualTo(
+                "candidate\tmemo.txt\n" +
+                "status\t0\n"));
+            Assert.That(text.StandardOutput, Is.EqualTo("status\t0\n"));
+            Assert.That(directory.StandardOutput, Is.EqualTo("status\t0\n"));
+            Assert.That(danglingLink.StandardOutput, Is.EqualTo("status\t0\n"));
+        }
+    }
+
+    /// <summary>Verifies unsafe or nonportable page names retain native path completion.</summary>
+    [TestCase(".")]
+    [TestCase("..")]
+    [TestCase("-memo")]
+    [TestCase("path/name")]
+    [TestCase(@"path\name")]
+    [TestCase("memo.")]
+    [TestCase("memo?")]
+    [TestCase("memo\"")]
+    [TestCase("CON.md")]
+    [TestCase("conin$.txt")]
+    [TestCase("COM¹.log")]
+    public void GetOutputCompletion_UnsafeLeafFallsBackToFiles(string pageName)
+    {
+        var result = RunDerivedGetOutput(pageName, string.Empty);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Is.EqualTo("files\nstatus\t0\n"));
+            Assert.That(result.RequestArguments, Is.Empty);
+        }
+    }
+
+    /// <summary>Verifies the final derived leaf respects the portable UTF-8 byte limit.</summary>
+    [Test]
+    public void GetOutputCompletion_EnforcesFinalUtf8ByteLimit()
+    {
+        var exactLimitName = new string('a', 251);
+        var overLimitName = new string('a', 252);
+        var exact = RunDerivedGetOutput(exactLimitName, exactLimitName);
+        var over = RunDerivedGetOutput(overLimitName, overLimitName);
+        var unicode = new string('日', 84);
+        var unicodeOver = RunDerivedGetOutput(unicode, unicode);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exact.StandardOutput, Does.Contain(
+                $"candidate\t{exactLimitName}.txt\n"));
+            Assert.That(over.StandardOutput, Is.EqualTo("files\nstatus\t0\n"));
+            Assert.That(unicodeOver.StandardOutput,
+                Is.EqualTo("files\nstatus\t0\n"));
+        }
+    }
+
+    /// <summary>Verifies two real ZLE Tab presses advance the staged candidate.</summary>
+    [Test]
+    public void GetOutputCompletion_TwoTabsProduceTextLeafInRealZle()
+    {
+        var result = RunInteractiveGetOutputCompletion();
+        var partial = RunInteractiveGetOutputCompletion(
+            "mn get memo mem\t\t\u0018");
+        var mismatch = RunInteractiveGetOutputCompletion(
+            "mn get memo mo\t\u0018");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput, Does.Contain(
+                "MN_RESULT:mn get memo memo.txt "));
+            Assert.That(partial.ExitCode, Is.Zero, partial.StandardError);
+            Assert.That(partial.StandardError, Is.Empty);
+            Assert.That(partial.StandardOutput, Does.Contain(
+                "MN_RESULT:mn get memo memo.txt "));
+            Assert.That(mismatch.ExitCode, Is.Zero, mismatch.StandardError);
+            Assert.That(mismatch.StandardError, Is.Empty);
+            Assert.That(mismatch.StandardOutput, Does.Contain(
+                "MN_RESULT:mn get memo mo"));
+            Assert.That(mismatch.StandardOutput, Does.Not.Contain(
+                "MN_RESULT:mn get memo memo"));
+        }
+    }
+
+    /// <summary>Verifies real ZLE suppresses candidates that already exist.</summary>
+    [Test]
+    public void GetOutputCompletion_ExistingFilesAreSuppressedInRealZle()
+    {
+        var first = RunInteractiveGetOutputCompletion(
+            "mn get memo \t\u0018",
+            root => File.WriteAllText(Path.Combine(root, "memo"), "existing"));
+        var partial = RunInteractiveGetOutputCompletion(
+            "mn get memo mem\t\u0018",
+            root => File.WriteAllText(Path.Combine(root, "memo"), "existing"));
+        var exact = RunInteractiveGetOutputCompletion(
+            "mn get memo memo\t\u0018",
+            root => File.WriteAllText(Path.Combine(root, "memo"), "existing"));
+        var text = RunInteractiveGetOutputCompletion(
+            "mn get memo memo\t\u0018",
+            root => File.WriteAllText(Path.Combine(root, "memo.txt"), "existing"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                new[] { first, partial, exact, text }.Select(result => result.ExitCode),
+                Is.All.EqualTo(0));
+            Assert.That(
+                new[] { first, partial, exact, text }
+                    .Select(result => result.StandardError),
+                Is.All.EqualTo(string.Empty));
+            Assert.That(first.StandardOutput, Does.Contain(
+                "MN_RESULT:mn get memo "));
+            Assert.That(first.StandardOutput, Does.Not.Contain(
+                "MN_RESULT:mn get memo memo"));
+            Assert.That(partial.StandardOutput, Does.Contain(
+                "MN_RESULT:mn get memo mem"));
+            Assert.That(partial.StandardOutput, Does.Not.Contain(
+                "MN_RESULT:mn get memo memo"));
+            Assert.That(exact.StandardOutput, Does.Contain(
+                "MN_RESULT:mn get memo memo.txt "));
+            Assert.That(text.StandardOutput, Does.Contain(
+                "MN_RESULT:mn get memo memo"));
+            Assert.That(text.StandardOutput, Does.Not.Contain(
+                "MN_RESULT:mn get memo memo.txt"));
         }
     }
 
@@ -684,7 +975,11 @@ public sealed class ZshCompletionAdapterTests
         string? groupFormat = null,
         Action<string>? configureRealWorkspace = null,
         bool recordStaticSpecifications = false,
-        bool enterDynamicState = true)
+        bool enterDynamicState = true,
+        bool enterDerivedState = false,
+        string? derivedPageName = null,
+        string? derivedPrefix = null,
+        Action<string>? configureWorkingDirectory = null)
     {
         var zshPath = FindZsh();
         if (OperatingSystem.IsWindows())
@@ -716,6 +1011,7 @@ public sealed class ZshCompletionAdapterTests
                 responsePath,
                 response,
                 new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            configureWorkingDirectory?.Invoke(root);
             if (useRealProvider)
             {
                 if (configureRealWorkspace is null)
@@ -773,11 +1069,26 @@ public sealed class ZshCompletionAdapterTests
             startInfo.Environment["MN_TEST_COMMAND"] = tokens.FirstOrDefault(
                 token => token is
                     "use" or "ls" or "cat" or "find" or "edit" or
-                    "new" or "rename" or "delete" or "get") ?? "use";
+                    "new" or "rename" or "delete" or "put" or "get" or
+                    "tags") ?? "use";
+            if (tokens.Contains("tags"))
+            {
+                var tagsIndex = Array.IndexOf(tokens.ToArray(), "tags");
+                startInfo.Environment["MN_TEST_TAG_COMMAND"] =
+                    tagsIndex >= 0 && tagsIndex + 1 < tokens.Count
+                        ? tokens[tagsIndex + 1]
+                        : "list";
+            }
             if (recordStaticSpecifications)
                 startInfo.Environment["MN_TEST_RECORD_STATIC"] = "1";
             if (enterDynamicState)
                 startInfo.Environment["MN_TEST_ENTER_DYNAMIC"] = "1";
+            if (enterDerivedState)
+            {
+                startInfo.Environment["MN_TEST_ENTER_DERIVED"] = "1";
+                startInfo.Environment["MN_TEST_PAGE_NAME"] = derivedPageName ?? string.Empty;
+                startInfo.Environment["MN_TEST_DERIVED_PREFIX"] = derivedPrefix ?? string.Empty;
+            }
             if (useRealProvider)
             {
                 startInfo.Environment["MN_TEST_DOTNET_HOST"] =
@@ -824,6 +1135,91 @@ public sealed class ZshCompletionAdapterTests
 
         return new[] { "/usr/bin/zsh", "/bin/zsh" }
             .FirstOrDefault(File.Exists);
+    }
+
+    static AdapterResult RunDerivedGetOutput(
+        string pageName,
+        string prefix,
+        Action<string>? configureWorkingDirectory = null) =>
+        RunAdapter(
+            string.Empty,
+            0,
+            createProvider: false,
+            4,
+            new[] { "mn", "get", pageName, prefix },
+            enterDynamicState: false,
+            enterDerivedState: true,
+            derivedPageName: pageName,
+            derivedPrefix: prefix,
+            configureWorkingDirectory: configureWorkingDirectory);
+
+    static AdapterResult RunInteractiveGetOutputCompletion(
+        string input = "mn get memo \t\t\u0018",
+        Action<string>? configureWorkingDirectory = null)
+    {
+        var zshPath = FindZsh();
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Actual zsh verification runs on supported Unix hosts.");
+        Assert.That(
+            zshPath,
+            Is.Not.Null,
+            "zsh is required for actual shell completion verification.");
+
+        var root = Path.Combine(
+            Path.GetTempPath(),
+            $"MemoriaNote.ZshZleTests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var completionPath = Path.Combine(root, "_mn");
+            var driverPath = Path.Combine(root, "driver.zsh");
+            File.WriteAllText(
+                completionPath,
+                GenerateProductionScript(),
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.WriteAllText(
+                driverPath,
+                InteractiveDriverScript,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            configureWorkingDirectory?.Invoke(root);
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = zshPath!,
+                WorkingDirectory = root,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            startInfo.ArgumentList.Add("-f");
+            startInfo.ArgumentList.Add(driverPath);
+            startInfo.Environment["MN_TEST_ZSH"] = zshPath!;
+            startInfo.Environment["MN_TEST_COMPLETION_SCRIPT"] = completionPath;
+            startInfo.Environment["MN_TEST_INPUT"] = input;
+
+            using var process = Process.Start(startInfo) ??
+                throw new InvalidOperationException("zsh could not be started.");
+            var standardOutput = process.StandardOutput.ReadToEndAsync();
+            var standardError = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(ProcessTimeout))
+            {
+                process.Kill(entireProcessTree: true);
+                throw new TimeoutException("The interactive zsh test timed out.");
+            }
+
+            return new AdapterResult(
+                process.ExitCode,
+                standardOutput.GetAwaiter().GetResult(),
+                standardError.GetAwaiter().GetResult(),
+                Array.Empty<string>());
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
     }
 
     static string GenerateProductionScript()
@@ -873,6 +1269,30 @@ public sealed class ZshCompletionAdapterTests
             .GetResult();
     }
 
+    static void ConfigureTagSingleFileWorkspace(string root)
+    {
+        var databasePath = Path.Combine(root, "work.mnote");
+        var created = NotebookApplication.CreateAsync(
+                new NotebookCreateRequest(databasePath, "Work"))
+            .GetAwaiter()
+            .GetResult();
+        Assert.That(created.IsSuccess, Is.True, created.Failure?.Message);
+        created.Value!.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        SchemaV2TestNotebook.CreatePageAsync(
+                databasePath,
+                "project",
+                "body",
+                tags: ["active", "common"])
+            .GetAwaiter()
+            .GetResult();
+        SchemaV2TestNotebook.CreatePageAsync(
+                databasePath,
+                "other",
+                tags: ["common", "review"])
+            .GetAwaiter()
+            .GetResult();
+    }
+
     const string ProviderScript = """
         #!/bin/sh
         : > "$MN_TEST_REQUEST_LOG"
@@ -916,7 +1336,20 @@ public sealed class ZshCompletionAdapterTests
               state=arguments
               line=($MN_TEST_COMMAND)
               ;;
-            _mn_use|_mn_ls|_mn_cat|_mn_find|_mn_edit|_mn_new|_mn_rename|_mn_delete)
+            _mn_tags)
+              state=arguments
+              line=($MN_TEST_TAG_COMMAND)
+              ;;
+            _mn_get)
+              if [[ -n ${MN_TEST_ENTER_DERIVED+x} ]]; then
+                state=mn_page_name_output
+                line=("$MN_TEST_PAGE_NAME")
+                PREFIX=$MN_TEST_DERIVED_PREFIX
+              elif [[ -n ${MN_TEST_ENTER_DYNAMIC+x} ]]; then
+                state=mn_dynamic
+              fi
+              ;;
+            _mn_use|_mn_ls|_mn_cat|_mn_find|_mn_edit|_mn_new|_mn_rename|_mn_delete|_mn_put|_mn_tags_list|_mn_tags_show|_mn_tags_add|_mn_tags_remove|_mn_tags_replace|_mn_tags_clear)
               [[ -n ${MN_TEST_ENTER_DYNAMIC+x} ]] && state=mn_dynamic
               ;;
           esac
@@ -927,7 +1360,8 @@ public sealed class ZshCompletionAdapterTests
         }
 
         compadd() {
-          local group explanation display_name
+          local group explanation display_name suffix
+          local -i suffix_set=0
           local -a values displays
           while (( $# )); do
             case $1 in
@@ -943,6 +1377,11 @@ public sealed class ZshCompletionAdapterTests
                 explanation=$2
                 shift 2
                 ;;
+              -S)
+                suffix=$2
+                suffix_set=1
+                shift 2
+                ;;
               --)
                 shift
                 values=("$@")
@@ -953,6 +1392,14 @@ public sealed class ZshCompletionAdapterTests
                 ;;
             esac
           done
+          if [[ -n ${MN_TEST_ENTER_DERIVED+x} ]]; then
+            (( suffix_set )) && print -r -- $'suffix\t'"$suffix"
+            local value
+            for value in "${values[@]}"; do
+              print -r -- $'candidate\t'"$value"
+            done
+            return 0
+          fi
           displays=("${(@P)display_name}")
           print -r -- $'group\t'"$group"
           print -r -- $'explanation\t'"$explanation"
@@ -960,6 +1407,11 @@ public sealed class ZshCompletionAdapterTests
           for (( index = 1; index <= ${#values}; index++ )); do
             print -r -- $'candidate\t'"$values[index]"$'\t'"$displays[index]"
           done
+        }
+
+        _files() {
+          print -r -- files
+          return 0
         }
 
         mn() {
@@ -974,6 +1426,29 @@ public sealed class ZshCompletionAdapterTests
         _mn
         print -r -- $'status\t'"$?"
         exit 0
+        """;
+
+    const string InteractiveDriverScript = """
+        zmodload zsh/zpty || exit 1
+        zpty mn_test_shell "$MN_TEST_ZSH" -f || exit 1
+        zpty -w mn_test_shell 'PS1="MN_PROMPT>"'
+        zpty -r -m mn_test_shell setup '*MN_PROMPT>*' || exit 1
+        zpty -w mn_test_shell 'fpath=("${MN_TEST_COMPLETION_SCRIPT:h}" $fpath)'
+        zpty -r -m mn_test_shell setup '*MN_PROMPT>*' || exit 1
+        zpty -w mn_test_shell 'autoload -Uz compinit && compinit -u -D'
+        zpty -r -m mn_test_shell setup '*MN_PROMPT>*' || exit 1
+        zpty -w mn_test_shell 'autoload -Uz _mn'
+        zpty -r -m mn_test_shell setup '*MN_PROMPT>*' || exit 1
+        zpty -w mn_test_shell 'mn_dump_buffer() { print -r -- "MN_RESULT:$BUFFER"; zle .send-break }'
+        zpty -r -m mn_test_shell setup '*MN_PROMPT>*' || exit 1
+        zpty -w mn_test_shell 'zle -N mn_dump_buffer'
+        zpty -r -m mn_test_shell setup '*MN_PROMPT>*' || exit 1
+        zpty -w mn_test_shell 'bindkey "^X" mn_dump_buffer'
+        zpty -r -m mn_test_shell setup '*MN_PROMPT>*' || exit 1
+        zpty -w -n mn_test_shell "$MN_TEST_INPUT"
+        zpty -r -m mn_test_shell result '*MN_RESULT:*MN_PROMPT>*' || exit 1
+        print -r -- "$result"
+        zpty -d mn_test_shell
         """;
 
     sealed record AdapterResult(

@@ -116,6 +116,45 @@ public sealed class NotebookTagCandidateQueryRequest
     public TimeSpan Deadline { get; }
 }
 
+/// <summary>Describes one bounded target-specific tag mutation candidate query.</summary>
+public sealed class NotebookTagMutationCandidateQueryRequest
+{
+    /// <summary>Initializes a target-specific tag mutation candidate query.</summary>
+    /// <param name="selector">The exact page target.</param>
+    /// <param name="mutationKind">The add or remove operation being completed.</param>
+    /// <param name="prefix">The ordinal literal tag-label prefix, which may be empty.</param>
+    /// <param name="limit">The positive maximum number of candidates to return.</param>
+    /// <param name="deadline">The positive total query execution time limit.</param>
+    public NotebookTagMutationCandidateQueryRequest(
+        PageSelector selector,
+        NotebookPageTagMutationKind mutationKind,
+        string prefix,
+        int limit,
+        TimeSpan deadline)
+    {
+        Selector = selector ?? throw new ArgumentNullException(nameof(selector));
+        MutationKind = mutationKind;
+        Prefix = prefix ?? throw new ArgumentNullException(nameof(prefix));
+        Limit = limit;
+        Deadline = deadline;
+    }
+
+    /// <summary>Gets the exact page target.</summary>
+    public PageSelector Selector { get; }
+
+    /// <summary>Gets the add or remove operation being completed.</summary>
+    public NotebookPageTagMutationKind MutationKind { get; }
+
+    /// <summary>Gets the ordinal literal tag-label prefix.</summary>
+    public string Prefix { get; }
+
+    /// <summary>Gets the maximum number of candidates to return.</summary>
+    public int Limit { get; }
+
+    /// <summary>Gets the total query execution time limit.</summary>
+    public TimeSpan Deadline { get; }
+}
+
 /// <summary>Provides read-only page-tag snapshots and bounded tag queries.</summary>
 public interface INotebookPageTagReadApplication
 {
@@ -133,6 +172,14 @@ public interface INotebookPageTagReadApplication
     Task<NotebookOperationResult<IReadOnlyList<NotebookTagCatalogEntry>>>
         QueryCandidatesAsync(
             NotebookTagCandidateQueryRequest request,
+            CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns target-specific add or remove candidates from one tag snapshot.
+    /// </summary>
+    Task<NotebookOperationResult<IReadOnlyList<NotebookTagCatalogEntry>>>
+        QueryMutationCandidatesAsync(
+            NotebookTagMutationCandidateQueryRequest request,
             CancellationToken cancellationToken = default);
 }
 

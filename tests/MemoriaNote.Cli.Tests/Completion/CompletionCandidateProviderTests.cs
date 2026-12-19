@@ -2,6 +2,7 @@ using MemoriaNote.Cli.Commands;
 using MemoriaNote.Cli.Completion;
 using MemoriaNote.Cli.Operations;
 using MemoriaNote.Application;
+using MemoriaNote.Domain;
 using NUnit.Framework;
 
 namespace MemoriaNote.Cli.Tests.Completion;
@@ -528,6 +529,185 @@ public sealed class CompletionCandidateProviderTests
         }
     }
 
+    /// <summary>Verifies get page names carry tag filters and use exact values.</summary>
+    [Test]
+    public async Task QueryAsync_GetPageName_MapsFilteredExactNames()
+    {
+        var operations = new RecordingReadOperations([])
+        {
+            PageResult =
+            [
+                new CompletionPageCandidate(
+                    "01234567-89ab-cdef-0123-456789abcdef",
+                    "project")
+            ]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            ["mn", "get", "--tag", "active", "pro"],
+            currentIndex: 4,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.PageCallCount, Is.EqualTo(1));
+            Assert.That(operations.Prefix, Is.EqualTo("pro"));
+            Assert.That(operations.TagFilter?.Patterns,
+                Is.EqualTo(new[] { "active" }));
+            Assert.That(candidates.Select(candidate => candidate.Value),
+                Is.EqualTo(new[] { "project" }));
+        }
+    }
+
+    /// <summary>Verifies tag list patterns use exact escaped catalog labels.</summary>
+    [Test]
+    public async Task QueryAsync_TagsListPattern_MapsCatalogLabels()
+    {
+        var operations = new RecordingReadOperations([])
+        {
+            TagResult = [new CompletionTagCandidate("project-*")]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            ["mn", "tags", "list", "project"],
+            currentIndex: 3,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.TagCallCount, Is.EqualTo(1));
+            Assert.That(candidates, Has.Count.EqualTo(1));
+            Assert.That(candidates[0].Kind,
+                Is.EqualTo(CompletionCandidateKind.TagPattern));
+            Assert.That(candidates[0].Value, Is.EqualTo(@"project-\*"));
+        }
+    }
+
+    /// <summary>Verifies put and replace use catalog labels minus prior inputs.</summary>
+    [TestCase(new[] { "mn", "put", "file.txt", "--tag", "used", "--tag", "pro" }, 6)]
+    [TestCase(new[] { "mn", "tags", "replace", "page", "--tag", "used", "--tag", "pro" }, 7)]
+    public async Task QueryAsync_CatalogTagLabel_ExcludesSpecifiedLabels(
+        string[] tokens,
+        int currentIndex)
+    {
+        var operations = new RecordingReadOperations([])
+        {
+            TagResult =
+            [
+                new CompletionTagCandidate("used"),
+                new CompletionTagCandidate("project")
+            ]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            tokens,
+            currentIndex,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.TagCallCount, Is.EqualTo(1));
+            Assert.That(operations.MutationTagCallCount, Is.Zero);
+            Assert.That(candidates.Select(candidate => candidate.Value),
+                Is.EqualTo(new[] { "project" }));
+        }
+    }
+
+    /// <summary>Verifies add and remove use the resolved target-specific set.</summary>
+    [TestCase("add", NotebookPageTagMutationKind.Add)]
+    [TestCase("remove", NotebookPageTagMutationKind.Remove)]
+    public async Task QueryAsync_TagMutation_UsesResolvedTargetSet(
+        string command,
+        NotebookPageTagMutationKind expectedKind)
+    {
+        var operations = new RecordingReadOperations([])
+        {
+            MutationTagResult =
+            [
+                new CompletionTagCandidate("used"),
+                new CompletionTagCandidate("project")
+            ]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            [
+                "mn", "tags", command, "target", "--tag", "used",
+                "--tag", "pro"
+            ],
+            currentIndex: 7,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.TagCallCount, Is.Zero);
+            Assert.That(operations.MutationTagCallCount, Is.EqualTo(1));
+            Assert.That(operations.Selector?.Name, Is.EqualTo("target"));
+            Assert.That(operations.MutationKind, Is.EqualTo(expectedKind));
+            Assert.That(operations.Prefix, Is.EqualTo("pro"));
+            Assert.That(candidates.Select(candidate => candidate.Value),
+                Is.EqualTo(new[] { "project" }));
+        }
+    }
+
+    /// <summary>Verifies mutation candidates accept a resolved Page ID target.</summary>
+    [Test]
+    public async Task QueryAsync_TagMutationId_UsesNormalizedSelector()
+    {
+        var operations = new RecordingReadOperations([])
+        {
+            MutationTagResult = []
+        };
+        var provider = CreateProvider(operations);
+
+        await provider.QueryAsync(
+            "/current",
+            ["mn", "tags", "remove", "--id", "ABCDEF12", "--tag", string.Empty],
+            currentIndex: 6,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.MutationTagCallCount, Is.EqualTo(1));
+            Assert.That(operations.Selector?.PageIdPrefix, Is.EqualTo("abcdef12"));
+        }
+    }
+
+    /// <summary>Verifies unresolved mutation targets do not fall back to the catalog.</summary>
+    [TestCase(new[] { "mn", "tags", "add", "--tag", "pro" }, 4)]
+    [TestCase(new[] { "mn", "tags", "remove", "--id", "ab", "--tag", "pro" }, 6)]
+    public async Task QueryAsync_UnresolvedTagMutation_ReturnsNoCandidates(
+        string[] tokens,
+        int currentIndex)
+    {
+        var operations = new RecordingReadOperations([])
+        {
+            TagResult = [new CompletionTagCandidate("project")],
+            MutationTagResult = [new CompletionTagCandidate("project")]
+        };
+        var provider = CreateProvider(operations);
+
+        var candidates = await provider.QueryAsync(
+            "/current",
+            tokens,
+            currentIndex,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(candidates, Is.Empty);
+            Assert.That(operations.TagCallCount, Is.Zero);
+            Assert.That(operations.MutationTagCallCount, Is.Zero);
+        }
+    }
+
     /// <summary>Verifies explicit globs preserve free pattern input without reads.</summary>
     [TestCase("page-*", false)]
     [TestCase("tag?", true)]
@@ -557,16 +737,16 @@ public sealed class CompletionCandidateProviderTests
         }
     }
 
-    /// <summary>Verifies contexts not yet implemented return a complete empty result.</summary>
+    /// <summary>Verifies new-value contexts return a complete empty result.</summary>
     [Test]
-    public async Task QueryAsync_UnsupportedContext_DoesNotReadState()
+    public async Task QueryAsync_NewPageName_DoesNotReadState()
     {
         var operations = new RecordingReadOperations([]);
         var provider = CreateProvider(operations);
 
         var candidates = await provider.QueryAsync(
             "/current",
-            ["mn", "get", "pa"],
+            ["mn", "new", "pa"],
             currentIndex: 2,
             CancellationToken.None);
 
@@ -663,6 +843,8 @@ public sealed class CompletionCandidateProviderTests
 
         internal int TagCallCount { get; private set; }
 
+        internal int MutationTagCallCount { get; private set; }
+
         internal InvocationTargetRequest? Target { get; private set; }
 
         internal string? Prefix { get; private set; }
@@ -675,9 +857,15 @@ public sealed class CompletionCandidateProviderTests
 
         internal NotebookPageCandidatePrefixKind? PrefixKind { get; private set; }
 
+        internal PageSelector? Selector { get; private set; }
+
+        internal NotebookPageTagMutationKind? MutationKind { get; private set; }
+
         internal IReadOnlyList<CompletionPageCandidate>? PageResult { get; init; }
 
         internal IReadOnlyList<CompletionTagCandidate>? TagResult { get; init; }
+
+        internal IReadOnlyList<CompletionTagCandidate>? MutationTagResult { get; init; }
 
         internal bool ThrowCancellation { get; init; }
 
@@ -734,6 +922,27 @@ public sealed class CompletionCandidateProviderTests
             Limit = limit;
             Deadline = deadline;
             return Task.FromResult(TagResult);
+        }
+
+        public Task<IReadOnlyList<CompletionTagCandidate>?>
+            QueryTagMutationTagsAsync(
+                InvocationTargetRequest targetRequest,
+                PageSelector selector,
+                NotebookPageTagMutationKind mutationKind,
+                string prefix,
+                int limit,
+                TimeSpan deadline,
+                CancellationToken cancellationToken)
+        {
+            CallCount++;
+            MutationTagCallCount++;
+            Target = targetRequest;
+            Selector = selector;
+            MutationKind = mutationKind;
+            Prefix = prefix;
+            Limit = limit;
+            Deadline = deadline;
+            return Task.FromResult(MutationTagResult);
         }
     }
 }

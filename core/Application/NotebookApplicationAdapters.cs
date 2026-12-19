@@ -731,6 +731,12 @@ internal sealed class NotebookPageTagApplicationAdapter :
             CancellationToken cancellationToken = default) =>
         _reads.QueryCandidatesAsync(request, cancellationToken);
 
+    public Task<NotebookOperationResult<IReadOnlyList<NotebookTagCatalogEntry>>>
+        QueryMutationCandidatesAsync(
+            NotebookTagMutationCandidateQueryRequest request,
+            CancellationToken cancellationToken = default) =>
+        _reads.QueryMutationCandidatesAsync(request, cancellationToken);
+
     private static IReadOnlyList<string> ResultTags(
         IReadOnlyList<string> current,
         NotebookPageTagMutationKind kind,
