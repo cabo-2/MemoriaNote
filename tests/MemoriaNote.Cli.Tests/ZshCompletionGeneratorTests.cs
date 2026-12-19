@@ -76,10 +76,16 @@ public sealed class ZshCompletionGeneratorTests
                 Does.Contain("'1:file:_files'"));
             Assert.That(
                 GetFunction(script, "_mn_get"),
-                Does.Contain("'2:file:_files'"));
+                Does.Contain("'2:file:->mn_page_name_output'"));
             Assert.That(
                 GetFunction(script, "_mn_get"),
                 Does.Contain("'1:page-name:->mn_dynamic'"));
+            Assert.That(
+                GetFunction(script, "_mn_get"),
+                Does.Contain(
+                    "_mn_page_name_output_path \"${line[1]-}\" \"$PREFIX\""));
+            Assert.That(script, Does.Contain("_mn_safe_derived_output_leaf()"));
+            Assert.That(script, Does.Contain("compadd -S '' -- \"$candidate\""));
             Assert.That(
                 script,
                 Does.Contain("'(--output)--output[New repaired schema v2 notebook " +

@@ -196,7 +196,7 @@ public sealed class CompletionContextResolverTests
             Assert.That(target.TagPatterns, Is.EqualTo(new[] { "active" }));
             Assert.That(output.IsValid, Is.True);
             Assert.That(output.CurrentHint?.Kind,
-                Is.EqualTo(CliCompletionKind.NewFilePath));
+                Is.EqualTo(CliCompletionKind.NewFilePathFromPageName));
             Assert.That(output.PageName, Is.EqualTo("project"));
         }
     }

@@ -38,6 +38,7 @@ namespace MemoriaNote.Cli.Commands
         Values,
         ExistingFile,
         NewFilePath,
+        NewFilePathFromPageName,
         ExistingDirectory,
         NewDirectoryPath,
         Executable,

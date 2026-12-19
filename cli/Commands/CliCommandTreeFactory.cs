@@ -942,7 +942,7 @@ namespace MemoriaNote.Cli.Commands
                     CliCompletionContextRole.PageName));
             metadata.SetCompletion(
                 file,
-                new CliCompletionHint(CliCompletionKind.NewFilePath));
+                new CliCompletionHint(CliCompletionKind.NewFilePathFromPageName));
             var workspace = AddWorkspace(command, metadata);
             AddValidator(command, result =>
             {
