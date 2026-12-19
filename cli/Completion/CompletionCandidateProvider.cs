@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Application;
 using MemoriaNote.Cli.Operations;
+using MemoriaNote.Domain;
 
 namespace MemoriaNote.Cli.Completion;
 
@@ -30,6 +31,15 @@ internal interface ICompletionReadOperations
 
     Task<IReadOnlyList<CompletionTagCandidate>?> QueryTagsAsync(
         InvocationTargetRequest targetRequest,
+        string prefix,
+        int limit,
+        TimeSpan deadline,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CompletionTagCandidate>?> QueryTagMutationTagsAsync(
+        InvocationTargetRequest targetRequest,
+        PageSelector selector,
+        NotebookPageTagMutationKind mutationKind,
         string prefix,
         int limit,
         TimeSpan deadline,
@@ -133,6 +143,35 @@ internal sealed class CompletionReadOperations : ICompletionReadOperations
             .Select(candidate => new CompletionTagCandidate(candidate.Label))
             .ToArray();
     }
+
+    public async Task<IReadOnlyList<CompletionTagCandidate>?>
+        QueryTagMutationTagsAsync(
+            InvocationTargetRequest targetRequest,
+            PageSelector selector,
+            NotebookPageTagMutationKind mutationKind,
+            string prefix,
+            int limit,
+            TimeSpan deadline,
+            CancellationToken cancellationToken)
+    {
+        var result = await _composition.NotebookReads
+            .QueryTagMutationCandidatesAsync(
+                targetRequest,
+                new NotebookTagMutationCandidateQueryRequest(
+                    selector,
+                    mutationKind,
+                    prefix,
+                    limit,
+                    deadline),
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!result.IsSuccess)
+            return null;
+
+        return result.Value!
+            .Select(candidate => new CompletionTagCandidate(candidate.Label))
+            .ToArray();
+    }
 }
 
 internal sealed class CompletionCandidateProvider
@@ -190,6 +229,12 @@ internal sealed class CompletionCandidateProvider
                 .ConfigureAwait(false);
         if (IsTagPatternContext(context))
             return await QueryTagPatternsAsync(currentDirectory, context, cancellationToken)
+                .ConfigureAwait(false);
+        if (IsTagMutationContext(context))
+            return await QueryTagMutationLabelsAsync(
+                    currentDirectory,
+                    context,
+                    cancellationToken)
                 .ConfigureAwait(false);
         if (IsTagLabelContext(context))
             return await QueryTagLabelsAsync(currentDirectory, context, cancellationToken)
@@ -354,6 +399,55 @@ internal sealed class CompletionCandidateProvider
             .ToArray();
     }
 
+    private async Task<IReadOnlyList<CompletionCandidate>>
+        QueryTagMutationLabelsAsync(
+            string currentDirectory,
+            CompletionContext context,
+            CancellationToken cancellationToken)
+    {
+        if (!TryCreatePageSelector(context, out var selector))
+            return Array.Empty<CompletionCandidate>();
+
+        var mutationKind = context.Command.Name == "add"
+            ? NotebookPageTagMutationKind.Add
+            : NotebookPageTagMutationKind.Remove;
+        var result = await _readOperations.QueryTagMutationTagsAsync(
+                TargetRequest(currentDirectory, context),
+                selector!,
+                mutationKind,
+                context.Prefix,
+                CompletionCandidateProtocol.MaximumCandidateCount,
+                _deadline,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (result is null)
+            return Array.Empty<CompletionCandidate>();
+
+        var specifiedLabels = context.TagLabels.ToHashSet(StringComparer.Ordinal);
+        return result
+            .Where(candidate => !specifiedLabels.Contains(candidate.Label))
+            .Select(candidate => new CompletionCandidate(
+                CompletionCandidateKind.TagLabel,
+                candidate.Label,
+                candidate.Label))
+            .ToArray();
+    }
+
+    private static bool TryCreatePageSelector(
+        CompletionContext context,
+        out PageSelector? selector)
+    {
+        selector = null;
+        if (!string.IsNullOrWhiteSpace(context.PageName))
+        {
+            selector = PageSelector.FromName(context.PageName);
+            return true;
+        }
+
+        return context.PageId is not null &&
+            PageSelector.TryFromPageId(context.PageId, out selector);
+    }
+
     private static InvocationTargetRequest TargetRequest(
         string currentDirectory,
         CompletionContext context) =>
@@ -374,7 +468,9 @@ internal sealed class CompletionCandidateProvider
     private static bool IsNotebookContext(CompletionContext context) =>
         context.Command.Name is
             "use" or "ls" or "cat" or
-            "find" or "edit" or "new" or "rename" or "delete" &&
+            "find" or "edit" or "new" or "rename" or "delete" or
+            "put" or "get" or "list" or "show" or "add" or "remove" or
+            "replace" or "clear" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.Notebook;
 
     private static bool IsPagePatternContext(CompletionContext context) =>
@@ -382,19 +478,28 @@ internal sealed class CompletionCandidateProvider
         context.CurrentHint?.Kind == Commands.CliCompletionKind.PageNamePattern;
 
     private static bool IsPageNameContext(CompletionContext context) =>
-        context.Command.Name is "cat" or "edit" or "rename" or "delete" &&
+        context.Command.Name is
+            "cat" or "edit" or "rename" or "delete" or "get" or
+            "show" or "add" or "remove" or "replace" or "clear" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.PageName;
 
     private static bool IsPageIdContext(CompletionContext context) =>
-        context.Command.Name is "cat" or "edit" or "rename" or "delete" &&
+        context.Command.Name is
+            "cat" or "edit" or "rename" or "delete" or
+            "show" or "add" or "remove" or "replace" or "clear" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.PageId;
 
     private static bool IsTagPatternContext(CompletionContext context) =>
         context.Command.Name is
-            "ls" or "cat" or "find" or "edit" or "rename" or "delete" &&
+            "ls" or "cat" or "find" or "edit" or "rename" or "delete" or
+            "get" or "list" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.TagPattern;
 
     private static bool IsTagLabelContext(CompletionContext context) =>
-        context.Command.Name == "new" &&
+        context.Command.Name is "new" or "put" or "replace" &&
+        context.CurrentHint?.Kind == Commands.CliCompletionKind.TagLabel;
+
+    private static bool IsTagMutationContext(CompletionContext context) =>
+        context.Command.Name is "add" or "remove" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.TagLabel;
 }

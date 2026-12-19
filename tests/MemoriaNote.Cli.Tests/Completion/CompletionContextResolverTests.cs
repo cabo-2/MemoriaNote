@@ -168,6 +168,66 @@ public sealed class CompletionContextResolverTests
         }
     }
 
+    /// <summary>Verifies get separates the exact target from its new output path.</summary>
+    [Test]
+    public void Resolve_GetPositions_CollectsTargetAndFilters()
+    {
+        var target = Resolve(
+            4,
+            "mn",
+            "get",
+            "--tag",
+            "active",
+            "pro");
+        var output = Resolve(
+            5,
+            "mn",
+            "get",
+            "--tag",
+            "active",
+            "project",
+            string.Empty);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(target.IsValid, Is.True);
+            Assert.That(target.CurrentHint?.Kind,
+                Is.EqualTo(CliCompletionKind.PageName));
+            Assert.That(target.TagPatterns, Is.EqualTo(new[] { "active" }));
+            Assert.That(output.IsValid, Is.True);
+            Assert.That(output.CurrentHint?.Kind,
+                Is.EqualTo(CliCompletionKind.NewFilePath));
+            Assert.That(output.PageName, Is.EqualTo("project"));
+        }
+    }
+
+    /// <summary>Verifies nested tag mutations collect target and prior literal labels.</summary>
+    [Test]
+    public void Resolve_TagMutation_CollectsTargetAndLabels()
+    {
+        var context = Resolve(
+            7,
+            "mn",
+            "tags",
+            "add",
+            "page",
+            "--tag",
+            "used",
+            "--tag",
+            "pro");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(context.IsValid, Is.True);
+            Assert.That(context.Command.Name, Is.EqualTo("add"));
+            Assert.That(context.CurrentHint?.Kind,
+                Is.EqualTo(CliCompletionKind.TagLabel));
+            Assert.That(context.PageName, Is.EqualTo("page"));
+            Assert.That(context.TagLabels, Is.EqualTo(new[] { "used" }));
+            Assert.That(context.Prefix, Is.EqualTo("pro"));
+        }
+    }
+
     /// <summary>Verifies impossible rename selector positions return no context.</summary>
     [TestCase(new[] { "mn", "rename", "old", "new", "--id", "ab" }, 5)]
     [TestCase(new[] { "mn", "rename", "--id", "abcdef12", "new", "extra" }, 5)]

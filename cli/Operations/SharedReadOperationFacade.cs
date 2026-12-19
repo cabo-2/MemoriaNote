@@ -61,6 +61,23 @@ internal sealed class SharedReadOperationFacade
             cancellationToken);
     }
 
+    internal Task<InvocationResult<IReadOnlyList<NotebookTagCatalogEntry>>>
+        QueryTagMutationCandidatesAsync(
+            InvocationTargetRequest targetRequest,
+            NotebookTagMutationCandidateQueryRequest query,
+            CancellationToken cancellationToken)
+    {
+        return ExecuteAsync(
+            targetRequest,
+            query?.Deadline ?? TimeSpan.Zero,
+            "tag.mutation_candidate.invalid_deadline",
+            "tag.mutation_candidate.timeout",
+            (target, token) => target.PageTags.QueryMutationCandidatesAsync(
+                query!,
+                token),
+            cancellationToken);
+    }
+
     private async Task<InvocationResult<T>> ExecuteAsync<T>(
         InvocationTargetRequest targetRequest,
         TimeSpan deadline,

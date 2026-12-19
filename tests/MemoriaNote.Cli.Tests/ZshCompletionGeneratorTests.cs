@@ -78,6 +78,9 @@ public sealed class ZshCompletionGeneratorTests
                 GetFunction(script, "_mn_get"),
                 Does.Contain("'2:file:_files'"));
             Assert.That(
+                GetFunction(script, "_mn_get"),
+                Does.Contain("'1:page-name:->mn_dynamic'"));
+            Assert.That(
                 script,
                 Does.Contain("'(--output)--output[New repaired schema v2 notebook " +
                     "file]:notebook:_files'"));
@@ -161,10 +164,14 @@ public sealed class ZshCompletionGeneratorTests
                     "repeated]:label:"));
             Assert.That(
                 GetFunction(script, "_mn_tags_add"),
-                Does.Contain("*--tag[Use a literal tag label; may be repeated]:label:"));
+                Does.Contain("*--tag[Use a literal tag label; may be repeated]" +
+                    ":label:->mn_dynamic"));
             Assert.That(
                 GetFunction(script, "_mn_tags_list"),
-                Does.Contain("'1:tag-pattern:'"));
+                Does.Contain("'1:tag-pattern:->mn_dynamic'"));
+            Assert.That(
+                GetFunction(script, "_mn_tags_show"),
+                Does.Contain("'1:page-name:->mn_dynamic'"));
             Assert.That(script, Does.Contain(":notebook:'"));
             Assert.That(
                 GetFunction(script, "_mn_edit"),

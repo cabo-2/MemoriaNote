@@ -455,6 +455,151 @@ public sealed class CompletionIntegrationTests
         }
     }
 
+    /// <summary>Verifies tag and single-file workflows use their bounded candidate sets.</summary>
+    [Test]
+    public async Task CompletionCandidates_TagAndSingleFile_ReturnExpectedRecords()
+    {
+        using var harness = new CliInProcessHarness();
+        Assert.That((await harness.RunAsync("create", "work")).ExitCode, Is.Zero);
+        var databasePath = Path.Combine(harness.WorkingDirectory, "work.mnote");
+        var alpha = await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "Alpha",
+            tags: ["active", "common"]);
+        await SchemaV2TestNotebook.CreatePageAsync(
+            databasePath,
+            "Beta",
+            tags: ["common", "review"]);
+        var alphaId = alpha.PageId.Value.ToString("D");
+        var alphaPrefix = alpha.PageId.Value.ToString("N")[..4];
+
+        var getPage = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "6",
+            "--",
+            "mn", "get", "--notebook", "work",
+            "--tag", "active", "A");
+        var getTag = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "5",
+            "--",
+            "mn", "get", "--notebook", "work", "--tag", "co");
+        var putTag = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "6",
+            "--",
+            "mn", "put", "input.txt", "--notebook", "work", "--tag", "co");
+        var listTag = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "5",
+            "--",
+            "mn", "tags", "list", "--notebook", "work", "co");
+        var showPage = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "5",
+            "--",
+            "mn", "tags", "show", "--notebook", "work", "A");
+        var addTag = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "7",
+            "--",
+            "mn", "tags", "add", "Alpha", "--notebook", "work", "--tag", "r");
+        var removeTag = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "8",
+            "--",
+            "mn", "tags", "remove", "--id", alphaPrefix,
+            "--notebook", "work", "--tag", "c");
+        var replaceTag = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "7",
+            "--",
+            "mn", "tags", "replace", "Alpha",
+            "--notebook", "work", "--tag", "r");
+        var clearId = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "6",
+            "--",
+            "mn", "tags", "clear", "--notebook", "work", "--id", alphaPrefix);
+        var unresolvedAdd = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "6",
+            "--",
+            "mn", "tags", "add", "--notebook", "work", "--tag", "r");
+
+        var expectedPage = CompletionCandidateProtocol.Serialize(
+        [
+            new CompletionCandidate(
+                CompletionCandidateKind.PageName,
+                "Alpha",
+                "Alpha",
+                alpha.PageId.Value.ToString("N")[..8])
+        ]);
+        var expectedPattern = CompletionCandidateProtocol.Serialize(
+        [
+            new CompletionCandidate(
+                CompletionCandidateKind.TagPattern,
+                "common",
+                "common")
+        ]);
+        var expectedCommonLabel = CompletionCandidateProtocol.Serialize(
+        [
+            new CompletionCandidate(
+                CompletionCandidateKind.TagLabel,
+                "common",
+                "common")
+        ]);
+        var expectedReviewLabel = CompletionCandidateProtocol.Serialize(
+        [
+            new CompletionCandidate(
+                CompletionCandidateKind.TagLabel,
+                "review",
+                "review")
+        ]);
+        var expectedId = CompletionCandidateProtocol.Serialize(
+        [
+            new CompletionCandidate(
+                CompletionCandidateKind.PageId,
+                alphaId,
+                alphaId,
+                "Alpha")
+        ]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(getPage.StandardOutput, Is.EqualTo(expectedPage));
+            Assert.That(getTag.StandardOutput, Is.EqualTo(expectedPattern));
+            Assert.That(putTag.StandardOutput, Is.EqualTo(expectedCommonLabel));
+            Assert.That(listTag.StandardOutput, Is.EqualTo(expectedPattern));
+            Assert.That(showPage.StandardOutput, Is.EqualTo(expectedPage));
+            Assert.That(addTag.StandardOutput, Is.EqualTo(expectedReviewLabel));
+            Assert.That(removeTag.StandardOutput, Is.EqualTo(expectedCommonLabel));
+            Assert.That(replaceTag.StandardOutput, Is.EqualTo(expectedReviewLabel));
+            Assert.That(clearId.StandardOutput, Is.EqualTo(expectedId));
+            Assert.That(unresolvedAdd.StandardOutput, Is.EqualTo(ZeroCandidateResponse));
+            Assert.That(new[]
+            {
+                getPage, getTag, putTag, listTag, showPage,
+                addTag, removeTag, replaceTag, clearId, unresolvedAdd
+            }, Has.All.Property("ExitCode").Zero);
+            Assert.That(new[]
+            {
+                getPage, getTag, putTag, listTag, showPage,
+                addTag, removeTag, replaceTag, clearId, unresolvedAdd
+            }, Has.All.Property("StandardError").Empty);
+        }
+    }
+
     /// <summary>Verifies cat page candidates retain exact literal semantics.</summary>
     [Test]
     public async Task CompletionCandidates_CatExactName_MatchesOneValue()

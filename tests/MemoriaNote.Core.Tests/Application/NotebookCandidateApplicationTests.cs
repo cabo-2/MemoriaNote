@@ -66,6 +66,20 @@ public sealed class NotebookCandidateApplicationTests
                     TimeSpan.FromSeconds(2))));
             var snapshot = Require(await session.PageTags.ResolveAsync(
                 PageSelector.FromName("Alpha")));
+            var addTags = Require(await session.PageTags.QueryMutationCandidatesAsync(
+                new NotebookTagMutationCandidateQueryRequest(
+                    PageSelector.FromName("Alpha"),
+                    NotebookPageTagMutationKind.Add,
+                    string.Empty,
+                    limit: 10,
+                    TimeSpan.FromSeconds(2))));
+            var removeTags = Require(await session.PageTags.QueryMutationCandidatesAsync(
+                new NotebookTagMutationCandidateQueryRequest(
+                    PageSelector.FromName("Alpha"),
+                    NotebookPageTagMutationKind.Remove,
+                    string.Empty,
+                    limit: 10,
+                    TimeSpan.FromSeconds(2))));
 
             using (Assert.EnterMultipleScope())
             {
@@ -77,6 +91,10 @@ public sealed class NotebookCandidateApplicationTests
                     Is.EqualTo(new[] { "project-a" }));
                 Assert.That(tags, Has.All.Property("UsageCount").Null);
                 Assert.That(snapshot.PageId, Is.EqualTo(alpha.Id));
+                Assert.That(addTags.Select(candidate => candidate.Label),
+                    Is.EqualTo(new[] { "project-b", "review" }));
+                Assert.That(removeTags.Select(candidate => candidate.Label),
+                    Is.EqualTo(new[] { "active", "project-a" }));
                 Assert.That(session.PageCandidates,
                     Is.Not.InstanceOf<INotebookPageApplication>());
                 Assert.That(session.PageTags,
@@ -146,6 +164,24 @@ public sealed class NotebookCandidateApplicationTests
                     limit: NotebookTagCandidateQueryRequest.MaximumLimit + 1,
                     TimeSpan.FromSeconds(1))),
             "tag.candidate.invalid_limit");
+        AssertFailure(
+            await session.PageTags.QueryMutationCandidatesAsync(
+                new NotebookTagMutationCandidateQueryRequest(
+                    PageSelector.FromName("Alpha"),
+                    NotebookPageTagMutationKind.Replace,
+                    string.Empty,
+                    limit: 1,
+                    TimeSpan.FromSeconds(1))),
+            "tag.mutation_candidate.invalid_kind");
+        AssertFailure(
+            await session.PageTags.QueryMutationCandidatesAsync(
+                new NotebookTagMutationCandidateQueryRequest(
+                    PageSelector.FromName("Missing"),
+                    NotebookPageTagMutationKind.Add,
+                    string.Empty,
+                    limit: 1,
+                    TimeSpan.FromSeconds(1))),
+            "page.not_found");
     }
 
     /// <summary>Verifies deadline and caller cancellation remain distinct contracts.</summary>

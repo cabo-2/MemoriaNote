@@ -936,8 +936,13 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(untagged);
             command.Options.Add(notebook);
             metadata.SetCompletion(
+                pageName,
+                new CliCompletionHint(
+                    CliCompletionKind.PageName,
+                    CliCompletionContextRole.PageName));
+            metadata.SetCompletion(
                 file,
-                new CliCompletionHint(CliCompletionKind.ExistingFile));
+                new CliCompletionHint(CliCompletionKind.NewFilePath));
             var workspace = AddWorkspace(command, metadata);
             AddValidator(command, result =>
             {
@@ -1347,6 +1352,11 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(@long);
             command.Options.Add(limit);
             command.Options.Add(notebook);
+            metadata.SetCompletion(
+                pattern,
+                new CliCompletionHint(
+                    CliCompletionKind.TagPattern,
+                    CliCompletionContextRole.TagPattern));
             metadata.SetUsage(
                 command,
                 "Usage: mn tags list [options] [<tag-pattern>]");
@@ -1419,6 +1429,11 @@ namespace MemoriaNote.Cli.Commands
                 "--tag",
                 "label",
                 "Use a literal tag label; may be repeated");
+            metadata.SetCompletion(
+                tags,
+                new CliCompletionHint(
+                    CliCompletionKind.TagLabel,
+                    CliCompletionContextRole.TagLabel));
             var pageId = PageIdOption(metadata);
             var notebook = NotebookOption(metadata);
             command.Arguments.Add(pageName);

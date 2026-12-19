@@ -447,6 +447,98 @@ public sealed class ZshCompletionAdapterTests
         }
     }
 
+    /// <summary>Verifies actual zsh reaches tag and single-file provider contexts.</summary>
+    [Test]
+    public void TagAndSingleFileCompletion_UsesRealProviderProcess()
+    {
+        var get = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            5,
+            new[] { "mn", "get", "--notebook", "work", "pro" },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigureTagSingleFileWorkspace);
+        var putTag = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            7,
+            new[]
+            {
+                "mn", "put", "input.txt", "--notebook", "work", "--tag", "co"
+            },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigureTagSingleFileWorkspace);
+        var addTag = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            8,
+            new[]
+            {
+                "mn", "tags", "add", "project", "--notebook", "work",
+                "--tag", "r"
+            },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigureTagSingleFileWorkspace);
+        var removeTag = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            8,
+            new[]
+            {
+                "mn", "tags", "remove", "project", "--notebook", "work",
+                "--tag", "a"
+            },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigureTagSingleFileWorkspace);
+        var unresolvedAdd = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            7,
+            new[]
+            {
+                "mn", "tags", "add", "--notebook", "work", "--tag", "r"
+            },
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000,
+            configureRealWorkspace: ConfigureTagSingleFileWorkspace);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(get.StandardOutput, Does.StartWith(
+                "group\tpages\n" +
+                "explanation\t%Bpages%b\n" +
+                "candidate\tproject\tproject -- "));
+            Assert.That(get.StandardOutput, Does.EndWith("\nstatus\t0\n"));
+            Assert.That(putTag.StandardOutput, Is.EqualTo(
+                "group\ttags\n" +
+                "explanation\t%Btags%b\n" +
+                "candidate\tcommon\tcommon\n" +
+                "status\t0\n"));
+            Assert.That(addTag.StandardOutput, Is.EqualTo(
+                "group\ttags\n" +
+                "explanation\t%Btags%b\n" +
+                "candidate\treview\treview\n" +
+                "status\t0\n"));
+            Assert.That(removeTag.StandardOutput, Is.EqualTo(
+                "group\ttags\n" +
+                "explanation\t%Btags%b\n" +
+                "candidate\tactive\tactive\n" +
+                "status\t0\n"));
+            Assert.That(unresolvedAdd.StandardOutput, Is.EqualTo("status\t1\n"));
+            Assert.That(new[] { get, putTag, addTag, removeTag, unresolvedAdd },
+                Has.All.Property("StandardError").Empty);
+        }
+    }
+
     /// <summary>Verifies user description formatting overrides the bold default.</summary>
     [Test]
     public void DynamicAdapter_WithDescriptionStyle_UsesConfiguredHeading()
@@ -773,7 +865,16 @@ public sealed class ZshCompletionAdapterTests
             startInfo.Environment["MN_TEST_COMMAND"] = tokens.FirstOrDefault(
                 token => token is
                     "use" or "ls" or "cat" or "find" or "edit" or
-                    "new" or "rename" or "delete" or "get") ?? "use";
+                    "new" or "rename" or "delete" or "put" or "get" or
+                    "tags") ?? "use";
+            if (tokens.Contains("tags"))
+            {
+                var tagsIndex = Array.IndexOf(tokens.ToArray(), "tags");
+                startInfo.Environment["MN_TEST_TAG_COMMAND"] =
+                    tagsIndex >= 0 && tagsIndex + 1 < tokens.Count
+                        ? tokens[tagsIndex + 1]
+                        : "list";
+            }
             if (recordStaticSpecifications)
                 startInfo.Environment["MN_TEST_RECORD_STATIC"] = "1";
             if (enterDynamicState)
@@ -873,6 +974,30 @@ public sealed class ZshCompletionAdapterTests
             .GetResult();
     }
 
+    static void ConfigureTagSingleFileWorkspace(string root)
+    {
+        var databasePath = Path.Combine(root, "work.mnote");
+        var created = NotebookApplication.CreateAsync(
+                new NotebookCreateRequest(databasePath, "Work"))
+            .GetAwaiter()
+            .GetResult();
+        Assert.That(created.IsSuccess, Is.True, created.Failure?.Message);
+        created.Value!.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        SchemaV2TestNotebook.CreatePageAsync(
+                databasePath,
+                "project",
+                "body",
+                tags: ["active", "common"])
+            .GetAwaiter()
+            .GetResult();
+        SchemaV2TestNotebook.CreatePageAsync(
+                databasePath,
+                "other",
+                tags: ["common", "review"])
+            .GetAwaiter()
+            .GetResult();
+    }
+
     const string ProviderScript = """
         #!/bin/sh
         : > "$MN_TEST_REQUEST_LOG"
@@ -916,7 +1041,11 @@ public sealed class ZshCompletionAdapterTests
               state=arguments
               line=($MN_TEST_COMMAND)
               ;;
-            _mn_use|_mn_ls|_mn_cat|_mn_find|_mn_edit|_mn_new|_mn_rename|_mn_delete)
+            _mn_tags)
+              state=arguments
+              line=($MN_TEST_TAG_COMMAND)
+              ;;
+            _mn_use|_mn_ls|_mn_cat|_mn_find|_mn_edit|_mn_new|_mn_rename|_mn_delete|_mn_put|_mn_get|_mn_tags_list|_mn_tags_show|_mn_tags_add|_mn_tags_remove|_mn_tags_replace|_mn_tags_clear)
               [[ -n ${MN_TEST_ENTER_DYNAMIC+x} ]] && state=mn_dynamic
               ;;
           esac
