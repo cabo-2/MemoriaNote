@@ -382,7 +382,22 @@ public sealed class ZshCompletionGeneratorTests
                 "Completion generation must not create command handlers."),
             ApiV1WorkspaceNotebookCommandFactory.Create(
                 () => throw new InvalidOperationException(
-                    "Completion generation must not create API operations.")));
+                    "Completion generation must not create API operations."))
+                .Concat(ApiV1PageTagCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations.")))
+                .Concat(ApiV1MaintenanceCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations.")))
+                .Concat(ApiV1ArchiveCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations.")))
+                .Concat(ApiV1MigrationCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations.")))
+                .Concat(ApiV1TransferCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations."))));
 
     static System.CommandLine.Command Command(
         CliCommandTree tree,

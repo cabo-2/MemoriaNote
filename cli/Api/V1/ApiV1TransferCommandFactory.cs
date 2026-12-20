@@ -61,7 +61,10 @@ internal static class ApiV1TransferCommandFactory
         command.Options.Add(stripExtension);
         command.Options.Add(conflict);
         command.Options.Add(dryRun);
-        SetDirectoryCompletion(metadata, directory, workspace);
+        metadata.SetCompletion(
+            directory,
+            new CliCompletionHint(CliCompletionKind.ExistingDirectory));
+        SetWorkspaceCompletion(metadata, workspace);
         metadata.SetCompletion(
             conflict,
             new CliCompletionHint(CliCompletionKind.Values, "fail", "skip", "replace"));
@@ -104,7 +107,10 @@ internal static class ApiV1TransferCommandFactory
         command.Options.Add(notebook);
         command.Options.Add(appendText);
         command.Options.Add(conflict);
-        SetDirectoryCompletion(metadata, directory, workspace);
+        metadata.SetCompletion(
+            directory,
+            new CliCompletionHint(CliCompletionKind.NewDirectoryPath));
+        SetWorkspaceCompletion(metadata, workspace);
         metadata.SetCompletion(
             conflict,
             new CliCompletionHint(CliCompletionKind.Values, "fail", "id-suffix"));
@@ -156,12 +162,10 @@ internal static class ApiV1TransferCommandFactory
             Arity = ArgumentArity.Zero
         };
 
-    private static void SetDirectoryCompletion(
+    private static void SetWorkspaceCompletion(
         CliCommandMetadata metadata,
-        Argument<string> directory,
         Option<string> workspace)
     {
-        metadata.SetCompletion(directory, new CliCompletionHint(CliCompletionKind.ExistingDirectory));
         metadata.SetCompletion(workspace, new CliCompletionHint(CliCompletionKind.ExistingDirectory));
     }
 }

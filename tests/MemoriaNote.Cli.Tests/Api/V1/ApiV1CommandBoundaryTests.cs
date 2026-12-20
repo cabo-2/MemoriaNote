@@ -179,19 +179,7 @@ public sealed class ApiV1CommandBoundaryTests
     [Test]
     public void ProductionFactories_RegisterAllTwentySixOperations()
     {
-        var registrations = ApiV1WorkspaceNotebookCommandFactory.Create(
-                () => throw new InvalidOperationException())
-            .Concat(ApiV1PageTagCommandFactory.Create(
-                () => throw new InvalidOperationException()))
-            .Concat(ApiV1MaintenanceCommandFactory.Create(
-                () => throw new InvalidOperationException()))
-            .Concat(ApiV1ArchiveCommandFactory.Create(
-                () => throw new InvalidOperationException()))
-            .Concat(ApiV1MigrationCommandFactory.Create(
-                () => throw new InvalidOperationException()))
-            .Concat(ApiV1TransferCommandFactory.Create(
-                () => throw new InvalidOperationException()))
-            .ToArray();
+        var registrations = CreateProductionRegistrations();
         var tree = CreateTree(registrations);
 
         using (Assert.EnterMultipleScope())
@@ -199,6 +187,86 @@ public sealed class ApiV1CommandBoundaryTests
             Assert.That(tree.ApiV1Operations.Count, Is.EqualTo(26));
             Assert.That(tree.ApiV1Operations.Operations,
                 Is.EquivalentTo(ApiV1OperationCatalog.Coverage));
+        }
+    }
+
+    /// <summary>Verifies API v1 exposes only static and native completion kinds.</summary>
+    [Test]
+    public void CompletionMetadata_AllApiV1OperationsRemainStaticOnly()
+    {
+        var tree = CreateTree(CreateProductionRegistrations());
+        var api = tree.RootCommand.Subcommands.Single(command => command.Name == "api");
+        var v1 = api.Subcommands.Single(command => command.Name == "v1");
+        var dynamicKinds = new[]
+        {
+            CliCompletionKind.Notebook,
+            CliCompletionKind.PageName,
+            CliCompletionKind.PageNamePattern,
+            CliCompletionKind.PageId,
+            CliCompletionKind.TagLabel,
+            CliCompletionKind.TagPattern
+        };
+        var symbols = v1.Subcommands.SelectMany(command =>
+            command.Options.Cast<Symbol>().Concat(command.Arguments));
+
+        var assignedKinds = symbols.Select(tree.Metadata.GetCompletion)
+            .Where(hint => hint is not null)
+            .Select(hint => hint!.Kind);
+
+        Assert.That(assignedKinds.Intersect(dynamicKinds), Is.Empty);
+    }
+
+    /// <summary>Verifies API v1 path direction and closed values are explicit.</summary>
+    [Test]
+    public void CompletionMetadata_ClassifiesPathsAndClosedValues()
+    {
+        var tree = CreateTree(CreateProductionRegistrations());
+        var api = tree.RootCommand.Subcommands.Single(command => command.Name == "api");
+        var v1 = api.Subcommands.Single(command => command.Name == "v1");
+
+        using (Assert.EnterMultipleScope())
+        {
+            AssertHint(
+                tree,
+                Argument(Operation(v1, "notebooks.check"), "source"),
+                CliCompletionKind.ExistingFile);
+            AssertHint(
+                tree,
+                Option(Operation(v1, "notebooks.repair"), "--output"),
+                CliCompletionKind.NewFilePath);
+            AssertHint(
+                tree,
+                Argument(Operation(v1, "notebooks.backup"), "archive"),
+                CliCompletionKind.NewFilePath);
+            AssertHint(
+                tree,
+                Argument(Operation(v1, "notebooks.restore"), "archive"),
+                CliCompletionKind.ExistingFile);
+            AssertHint(
+                tree,
+                Option(Operation(v1, "notebooks.migrate"), "--output"),
+                CliCompletionKind.NewFilePath);
+            AssertHint(
+                tree,
+                Argument(Operation(v1, "notebooks.import"), "directory"),
+                CliCompletionKind.ExistingDirectory);
+            AssertHint(
+                tree,
+                Argument(Operation(v1, "notebooks.export"), "directory"),
+                CliCompletionKind.NewDirectoryPath);
+            AssertHint(
+                tree,
+                Option(Operation(v1, "pages.list"), "--sort"),
+                CliCompletionKind.Values,
+                "name",
+                "updated",
+                "created");
+            AssertHint(
+                tree,
+                Option(Operation(v1, "pages.find"), "--sort"),
+                CliCompletionKind.Values,
+                "name",
+                "updated");
         }
     }
 
@@ -393,6 +461,42 @@ public sealed class ApiV1CommandBoundaryTests
         CliCommandTreeFactory.Create(
             () => throw new InvalidOperationException("Handlers must remain lazy."),
             registrations);
+
+    private static ApiV1OperationRegistration[] CreateProductionRegistrations() =>
+        ApiV1WorkspaceNotebookCommandFactory.Create(
+                () => throw new InvalidOperationException())
+            .Concat(ApiV1PageTagCommandFactory.Create(
+                () => throw new InvalidOperationException()))
+            .Concat(ApiV1MaintenanceCommandFactory.Create(
+                () => throw new InvalidOperationException()))
+            .Concat(ApiV1ArchiveCommandFactory.Create(
+                () => throw new InvalidOperationException()))
+            .Concat(ApiV1MigrationCommandFactory.Create(
+                () => throw new InvalidOperationException()))
+            .Concat(ApiV1TransferCommandFactory.Create(
+                () => throw new InvalidOperationException()))
+            .ToArray();
+
+    private static Command Operation(Command v1, string name) =>
+        v1.Subcommands.Single(command => command.Name == name);
+
+    private static Argument Argument(Command command, string name) =>
+        command.Arguments.Single(argument => argument.Name == name);
+
+    private static Option Option(Command command, string name) =>
+        command.Options.Single(option => option.Name == name);
+
+    private static void AssertHint(
+        CliCommandTree tree,
+        Symbol symbol,
+        CliCompletionKind kind,
+        params string[] values)
+    {
+        var hint = tree.Metadata.GetCompletion(symbol);
+        Assert.That(hint, Is.Not.Null);
+        Assert.That(hint!.Kind, Is.EqualTo(kind));
+        Assert.That(hint.Values, Is.EqualTo(values));
+    }
 
     private static ApiV1OperationRegistration
         CreateRequiredWorkspaceStatusRegistration() =>
