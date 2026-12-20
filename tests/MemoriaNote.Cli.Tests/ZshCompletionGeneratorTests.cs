@@ -51,7 +51,7 @@ public sealed class ZshCompletionGeneratorTests
             Assert.That(
                 GetFunction(script, "_mn_api_v1_workspace_x002e_status"),
                 Does.Contain("--workspace[Use this directory as the workspace " +
-                    "for this invocation]:directory:_directories"));
+                    "for this invocation]:directory:_mn_directories"));
             Assert.That(
                 GetFunction(
                     script,
@@ -69,7 +69,7 @@ public sealed class ZshCompletionGeneratorTests
             Assert.That(
                 script,
                 Does.Contain("'(--workspace)--workspace[Use this directory as " +
-                    "the workspace for this invocation]:directory:_directories'"));
+                    "the workspace for this invocation]:directory:_mn_directories'"));
             Assert.That(script, Does.Contain("'1:source:_files'"));
             Assert.That(
                 GetFunction(script, "_mn_put"),
@@ -104,7 +104,7 @@ public sealed class ZshCompletionGeneratorTests
                 Does.Contain(
                     "'1:archive:_alternative '\\''file:file:_files'\\'' " +
                     "'\\''special-value:special value:(-)'\\'''"));
-            Assert.That(script, Does.Contain("'1:directory:_directories'"));
+            Assert.That(script, Does.Contain("'1:directory:_mn_directories'"));
             Assert.That(script, Does.Contain(":policy:(fail skip replace)'"));
             Assert.That(script, Does.Contain(":policy:(fail id-suffix)'"));
             Assert.That(

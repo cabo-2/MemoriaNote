@@ -1051,22 +1051,74 @@ public sealed class ZshCompletionAdapterTests
                 "fixture"));
         var existingDirectory = RunInteractiveCompletion(
             "mn notebooks import sou\t\u0018",
-            root => Directory.CreateDirectory(Path.Combine(root, "source")));
+            root =>
+            {
+                Directory.CreateDirectory(Path.Combine(root, "source"));
+                File.WriteAllText(Path.Combine(root, "source.txt"), "fixture");
+            });
         var newDirectory = RunInteractiveCompletion(
             "mn notebooks export des\t\u0018",
-            root => Directory.CreateDirectory(Path.Combine(root, "destination")));
+            root =>
+            {
+                Directory.CreateDirectory(Path.Combine(root, "destination"));
+                File.WriteAllText(Path.Combine(root, "destination.txt"), "fixture");
+            });
+        var workspace = RunInteractiveCompletion(
+            "mn status --workspace wor\t\u0018",
+            root =>
+            {
+                Directory.CreateDirectory(Path.Combine(root, "workspace"));
+                File.WriteAllText(Path.Combine(root, "workspace.mnote"), "fixture");
+            });
+        var fileOnly = RunInteractiveCompletion(
+            "mn notebooks import onl\t\u0018",
+            root => File.WriteAllText(Path.Combine(root, "only.txt"), "fixture"));
+        var notebooksWorkspaceFileOnly = RunInteractiveCompletion(
+            "mn notebooks check --workspace admin\t\u0018",
+            root => File.WriteAllText(
+                Path.Combine(root, "administrative.mnote"),
+                "fixture"));
+        var catWorkspaceFileOnly = RunInteractiveCompletion(
+            "mn cat --workspace catw\t\u0018",
+            root => File.WriteAllText(
+                Path.Combine(root, "catworkspace.mnote"),
+                "fixture"));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(existingFile.ExitCode, Is.Zero, existingFile.StandardError);
             Assert.That(existingDirectory.ExitCode, Is.Zero, existingDirectory.StandardError);
             Assert.That(newDirectory.ExitCode, Is.Zero, newDirectory.StandardError);
+            Assert.That(workspace.ExitCode, Is.Zero, workspace.StandardError);
+            Assert.That(fileOnly.ExitCode, Is.Zero, fileOnly.StandardError);
+            Assert.That(
+                notebooksWorkspaceFileOnly.ExitCode,
+                Is.Zero,
+                notebooksWorkspaceFileOnly.StandardError);
+            Assert.That(
+                catWorkspaceFileOnly.ExitCode,
+                Is.Zero,
+                catWorkspaceFileOnly.StandardError);
             Assert.That(existingFile.StandardOutput, Does.Contain(
                 "MN_RESULT:mn notebooks check existing.mnote "));
             Assert.That(existingDirectory.StandardOutput, Does.Contain(
                 "MN_RESULT:mn notebooks import source/"));
             Assert.That(newDirectory.StandardOutput, Does.Contain(
                 "MN_RESULT:mn notebooks export destination/"));
+            Assert.That(workspace.StandardOutput, Does.Contain(
+                "MN_RESULT:mn status --workspace workspace/"));
+            Assert.That(fileOnly.StandardOutput, Does.Contain(
+                "MN_RESULT:mn notebooks import onl"));
+            Assert.That(fileOnly.StandardOutput, Does.Not.Contain(
+                "MN_RESULT:mn notebooks import only.txt"));
+            Assert.That(notebooksWorkspaceFileOnly.StandardOutput, Does.Contain(
+                "MN_RESULT:mn notebooks check --workspace admin"));
+            Assert.That(notebooksWorkspaceFileOnly.StandardOutput, Does.Not.Contain(
+                "MN_RESULT:mn notebooks check --workspace administrative.mnote"));
+            Assert.That(catWorkspaceFileOnly.StandardOutput, Does.Contain(
+                "MN_RESULT:mn cat --workspace catw"));
+            Assert.That(catWorkspaceFileOnly.StandardOutput, Does.Not.Contain(
+                "MN_RESULT:mn cat --workspace catworkspace.mnote"));
         }
     }
 

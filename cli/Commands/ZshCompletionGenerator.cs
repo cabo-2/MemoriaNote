@@ -159,6 +159,13 @@ namespace MemoriaNote.Cli.Commands
                   fi
                 }
 
+                _mn_directories() {
+                  emulate -L zsh
+                  setopt extendedglob
+                  _directories
+                  return 0
+                }
+
                 _mn_safe_derived_output_leaf() {
                   emulate -L zsh
                   setopt extendedglob noaliases
@@ -559,7 +566,7 @@ namespace MemoriaNote.Cli.Commands
                         NativePathCompletionAction(
                             hint,
                             "directory",
-                            "_directories"),
+                            "_mn_directories"),
                 CliCompletionKind.Executable => "_command_names -e",
                 CliCompletionKind.Values =>
                     "(" + string.Join(" ", hint.Values) + ")",
