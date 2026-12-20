@@ -24,6 +24,7 @@ public sealed class ZshCompletionGeneratorTests
                 script,
                 Does.Contain("'api:Run a versioned machine-readable CLI operation'"));
             Assert.That(script, Does.Contain("_mn_api()"));
+            Assert.That(script, Does.Contain("_arguments -C -S"));
             Assert.That(script, Does.Contain("_mn_api_v1()"));
             Assert.That(
                 script,
@@ -217,17 +218,33 @@ public sealed class ZshCompletionGeneratorTests
     {
         var tree = CreateProductionTree();
         var create = Command(tree, "create");
+        var status = Command(tree, "status");
         var notebooks = Command(tree, "notebooks");
+        var check = Command(notebooks, "check");
         var repair = Command(notebooks, "repair");
         var backup = Command(notebooks, "backup");
         var restore = Command(notebooks, "restore");
         var migrate = Command(notebooks, "migrate");
         var import = Command(notebooks, "import");
         var export = Command(notebooks, "export");
+        var metadata = Command(notebooks, "metadata");
 
         using (Assert.EnterMultipleScope())
         {
             AssertHint(tree, create.Arguments.Single(), CliCompletionKind.None);
+            AssertHint(
+                tree,
+                Option(create, "--workspace"),
+                CliCompletionKind.ExistingDirectory);
+            AssertHint(
+                tree,
+                Option(status, "--workspace"),
+                CliCompletionKind.ExistingDirectory);
+            AssertHint(
+                tree,
+                Option(notebooks, "--workspace"),
+                CliCompletionKind.ExistingDirectory);
+            AssertHint(tree, check.Arguments.Single(), CliCompletionKind.ExistingFile);
             AssertHint(tree, repair.Arguments.Single(), CliCompletionKind.ExistingFile);
             AssertHint(tree, Option(repair, "--output"), CliCompletionKind.NewFilePath);
             AssertHint(tree, backup.Arguments.Single(), CliCompletionKind.NewFilePath, "-");
@@ -236,8 +253,37 @@ public sealed class ZshCompletionGeneratorTests
             AssertHint(tree, migrate.Arguments.Single(), CliCompletionKind.ExistingFile);
             AssertHint(tree, Option(migrate, "--output"), CliCompletionKind.NewFilePath);
             AssertHint(tree, Option(migrate, "--resolution"), CliCompletionKind.ExistingFile);
+            AssertHint(
+                tree,
+                Option(migrate, "--report-level"),
+                CliCompletionKind.Values,
+                "error",
+                "warning",
+                "info");
             AssertHint(tree, import.Arguments.Single(), CliCompletionKind.ExistingDirectory);
+            AssertHint(tree, Option(import, "--notebook"), CliCompletionKind.Notebook);
+            AssertHint(
+                tree,
+                Option(import, "--on-conflict"),
+                CliCompletionKind.Values,
+                "fail",
+                "skip",
+                "replace");
             AssertHint(tree, export.Arguments.Single(), CliCompletionKind.NewDirectoryPath);
+            AssertHint(tree, Option(export, "--notebook"), CliCompletionKind.Notebook);
+            AssertHint(
+                tree,
+                Option(export, "--name-conflict"),
+                CliCompletionKind.Values,
+                "fail",
+                "id-suffix");
+            AssertHint(tree, Option(metadata, "--notebook"), CliCompletionKind.Notebook);
+            AssertHint(
+                tree,
+                Option(metadata, "--read-only"),
+                CliCompletionKind.Values,
+                "true",
+                "false");
         }
     }
 

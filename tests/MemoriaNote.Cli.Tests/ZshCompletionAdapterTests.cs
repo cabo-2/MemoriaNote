@@ -670,6 +670,106 @@ public sealed class ZshCompletionAdapterTests
         }
     }
 
+    /// <summary>Verifies nested administrative notebook completion reaches the provider.</summary>
+    [Test]
+    public void AdministrativeNotebookCompletion_PassesNestedContextAsData()
+    {
+        const string value = "team notes.mnote";
+        var response = CompletionCandidateProtocol.Serialize(
+        [
+            new CompletionCandidate(
+                CompletionCandidateKind.Notebook,
+                value,
+                value,
+                "ready")
+        ]);
+        var tokens = new[]
+        {
+            "mn", "notebooks", "backup", "--notebook", "team"
+        };
+
+        var result = RunAdapter(
+            response,
+            0,
+            createProvider: true,
+            5,
+            tokens);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.RequestArguments, Is.EqualTo(new[]
+            {
+                "completion", "candidates", "--protocol", "1",
+                "--current", "4", "--",
+                "mn", "notebooks", "backup", "--notebook", "team"
+            }));
+            Assert.That(result.StandardOutput, Does.Contain(
+                $"candidate\t{value}\t{value} -- ready\n"));
+            Assert.That(result.StandardOutput, Does.EndWith("status\t0\n"));
+        }
+    }
+
+    /// <summary>Verifies administrative static positions never invoke the provider.</summary>
+    [Test]
+    public void AdministrativeStaticCompletion_DoesNotStartDynamicProvider()
+    {
+        var create = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            3,
+            new[] { "mn", "create", string.Empty },
+            recordStaticSpecifications: true,
+            enterDynamicState: false);
+        var restore = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            5,
+            new[] { "mn", "notebooks", "restore", "--target", string.Empty },
+            recordStaticSpecifications: true,
+            enterDynamicState: false);
+        var migrate = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            5,
+            new[]
+            {
+                "mn", "notebooks", "migrate", "--report-level", string.Empty
+            },
+            recordStaticSpecifications: true,
+            enterDynamicState: false);
+        var backup = RunAdapter(
+            string.Empty,
+            0,
+            createProvider: true,
+            4,
+            new[] { "mn", "notebooks", "backup", string.Empty },
+            recordStaticSpecifications: true,
+            enterDynamicState: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(create.StandardOutput, Does.Contain(
+                "spec\t_mn_create\t1:notebook:\n"));
+            Assert.That(restore.StandardOutput, Does.Contain(
+                "--target[New notebook file name in the workspace root; " +
+                ".mnote is optional]:notebook:"));
+            Assert.That(migrate.StandardOutput, Does.Contain(
+                "--report-level[Report detail\\: error, warning (default), " +
+                "or info]:level:(error warning info)"));
+            Assert.That(backup.StandardOutput, Does.Contain(
+                "1:archive:_alternative"));
+            Assert.That(
+                new[] { create, restore, migrate, backup }
+                    .SelectMany(result => result.RequestArguments),
+                Is.Empty);
+        }
+    }
+
     /// <summary>Verifies page workflow fixed and executable values stay native.</summary>
     [Test]
     public void PageWorkflowStaticCompletion_DoesNotStartDynamicProvider()
@@ -940,6 +1040,56 @@ public sealed class ZshCompletionAdapterTests
         }
     }
 
+    /// <summary>Verifies actual ZLE provides administrative native paths.</summary>
+    [Test]
+    public void AdministrativePathCompletion_WorksInRealZle()
+    {
+        var existingFile = RunInteractiveCompletion(
+            "mn notebooks check ex\t\u0018",
+            root => File.WriteAllText(
+                Path.Combine(root, "existing.mnote"),
+                "fixture"));
+        var existingDirectory = RunInteractiveCompletion(
+            "mn notebooks import sou\t\u0018",
+            root => Directory.CreateDirectory(Path.Combine(root, "source")));
+        var newDirectory = RunInteractiveCompletion(
+            "mn notebooks export des\t\u0018",
+            root => Directory.CreateDirectory(Path.Combine(root, "destination")));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(existingFile.ExitCode, Is.Zero, existingFile.StandardError);
+            Assert.That(existingDirectory.ExitCode, Is.Zero, existingDirectory.StandardError);
+            Assert.That(newDirectory.ExitCode, Is.Zero, newDirectory.StandardError);
+            Assert.That(existingFile.StandardOutput, Does.Contain(
+                "MN_RESULT:mn notebooks check existing.mnote "));
+            Assert.That(existingDirectory.StandardOutput, Does.Contain(
+                "MN_RESULT:mn notebooks import source/"));
+            Assert.That(newDirectory.StandardOutput, Does.Contain(
+                "MN_RESULT:mn notebooks export destination/"));
+        }
+    }
+
+    /// <summary>Verifies actual ZLE combines the archive dash with native paths.</summary>
+    [Test]
+    public void AdministrativeArchiveCompletion_OffersDashInRealZle()
+    {
+        var backup = RunInteractiveCompletion(
+            "mn notebooks backup -- -\t\u0018");
+        var restore = RunInteractiveCompletion(
+            "mn notebooks restore --target restored -- -\t\u0018");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(backup.ExitCode, Is.Zero, backup.StandardError);
+            Assert.That(restore.ExitCode, Is.Zero, restore.StandardError);
+            Assert.That(backup.StandardOutput, Does.Contain(
+                "MN_RESULT:mn notebooks backup -- - "));
+            Assert.That(restore.StandardOutput, Does.Contain(
+                "MN_RESULT:mn notebooks restore --target restored -- - "));
+        }
+    }
+
     /// <summary>Verifies corrupt notebook state is a silent zero-candidate result.</summary>
     [Test]
     public void DynamicAdapter_WithCorruptNotebook_PreservesShell()
@@ -1068,9 +1218,18 @@ public sealed class ZshCompletionAdapterTests
             startInfo.Environment["MN_TEST_EXIT_CODE"] = providerExitCode.ToString();
             startInfo.Environment["MN_TEST_COMMAND"] = tokens.FirstOrDefault(
                 token => token is
-                    "use" or "ls" or "cat" or "find" or "edit" or
+                    "create" or "use" or "status" or "notebooks" or
+                    "ls" or "cat" or "find" or "edit" or
                     "new" or "rename" or "delete" or "put" or "get" or
                     "tags") ?? "use";
+            if (tokens.Contains("notebooks"))
+            {
+                var notebooksIndex = Array.IndexOf(tokens.ToArray(), "notebooks");
+                startInfo.Environment["MN_TEST_NOTEBOOK_COMMAND"] =
+                    notebooksIndex >= 0 && notebooksIndex + 1 < tokens.Count
+                        ? tokens[notebooksIndex + 1]
+                        : "list";
+            }
             if (tokens.Contains("tags"))
             {
                 var tagsIndex = Array.IndexOf(tokens.ToArray(), "tags");
@@ -1155,6 +1314,11 @@ public sealed class ZshCompletionAdapterTests
 
     static AdapterResult RunInteractiveGetOutputCompletion(
         string input = "mn get memo \t\t\u0018",
+        Action<string>? configureWorkingDirectory = null) =>
+        RunInteractiveCompletion(input, configureWorkingDirectory);
+
+    static AdapterResult RunInteractiveCompletion(
+        string input,
         Action<string>? configureWorkingDirectory = null)
     {
         var zshPath = FindZsh();
@@ -1229,7 +1393,22 @@ public sealed class ZshCompletionAdapterTests
                 "Completion generation must not create command handlers."),
             ApiV1WorkspaceNotebookCommandFactory.Create(
                 () => throw new InvalidOperationException(
-                    "Completion generation must not create API operations.")));
+                    "Completion generation must not create API operations."))
+                .Concat(ApiV1PageTagCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations.")))
+                .Concat(ApiV1MaintenanceCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations.")))
+                .Concat(ApiV1ArchiveCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations.")))
+                .Concat(ApiV1MigrationCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations.")))
+                .Concat(ApiV1TransferCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations."))));
         return ZshCompletionGenerator.Generate(tree.RootCommand, tree.Metadata);
     }
 
@@ -1340,6 +1519,10 @@ public sealed class ZshCompletionAdapterTests
               state=arguments
               line=($MN_TEST_TAG_COMMAND)
               ;;
+            _mn_notebooks)
+              state=arguments
+              line=($MN_TEST_NOTEBOOK_COMMAND)
+              ;;
             _mn_get)
               if [[ -n ${MN_TEST_ENTER_DERIVED+x} ]]; then
                 state=mn_page_name_output
@@ -1349,7 +1532,7 @@ public sealed class ZshCompletionAdapterTests
                 state=mn_dynamic
               fi
               ;;
-            _mn_use|_mn_ls|_mn_cat|_mn_find|_mn_edit|_mn_new|_mn_rename|_mn_delete|_mn_put|_mn_tags_list|_mn_tags_show|_mn_tags_add|_mn_tags_remove|_mn_tags_replace|_mn_tags_clear)
+            _mn_use|_mn_ls|_mn_cat|_mn_find|_mn_edit|_mn_new|_mn_rename|_mn_delete|_mn_put|_mn_notebooks_backup|_mn_notebooks_import|_mn_notebooks_export|_mn_notebooks_metadata|_mn_tags_list|_mn_tags_show|_mn_tags_add|_mn_tags_remove|_mn_tags_replace|_mn_tags_clear)
               [[ -n ${MN_TEST_ENTER_DYNAMIC+x} ]] && state=mn_dynamic
               ;;
           esac

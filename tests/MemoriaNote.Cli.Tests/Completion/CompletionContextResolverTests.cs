@@ -18,7 +18,9 @@ public sealed class CompletionContextResolverTests
         {
             Assert.That(context.IsValid, Is.True);
             Assert.That(context.Command.Name, Is.EqualTo("use"));
-            Assert.That(context.CurrentHint?.Kind, Is.EqualTo(CliCompletionKind.Notebook));
+            Assert.That(
+                context.CurrentHint?.Kind,
+                Is.EqualTo(CliCompletionKind.Notebook));
             Assert.That(context.CurrentHint?.ContextRole,
                 Is.EqualTo(CliCompletionContextRole.Notebook));
             Assert.That(context.Prefix, Is.EqualTo("wo"));
@@ -225,6 +227,29 @@ public sealed class CompletionContextResolverTests
             Assert.That(context.PageName, Is.EqualTo("page"));
             Assert.That(context.TagLabels, Is.EqualTo(new[] { "used" }));
             Assert.That(context.Prefix, Is.EqualTo("pro"));
+        }
+    }
+
+    /// <summary>Verifies nested administrative notebook options use shared metadata.</summary>
+    [Test]
+    public void Resolve_AdministrativeNotebook_ReturnsNotebookContext()
+    {
+        var context = Resolve(
+            4,
+            "mn",
+            "notebooks",
+            "backup",
+            "--notebook",
+            "wo");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(context.IsValid, Is.True);
+            Assert.That(context.Command.Name, Is.EqualTo("backup"));
+            Assert.That(context.CurrentHint?.Kind, Is.EqualTo(CliCompletionKind.Notebook));
+            Assert.That(context.CurrentHint?.ContextRole,
+                Is.EqualTo(CliCompletionContextRole.Notebook));
+            Assert.That(context.Prefix, Is.EqualTo("wo"));
         }
     }
 

@@ -374,7 +374,7 @@ namespace MemoriaNote.Cli.Commands
             }
 
             output.Append("\n")
-                .Append("  _arguments -C \\\n");
+                .Append("  _arguments -C -S \\\n");
 
             var specifications = BuildSpecifications(command, metadata).ToArray();
             for (var index = 0; index < specifications.Length; index++)
