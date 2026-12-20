@@ -143,6 +143,9 @@ namespace MemoriaNote.Cli.Commands
                 ArgumentArity.ZeroOrOne);
             var workspace = AddWorkspace(command, metadata);
             command.Arguments.Add(notebook);
+            metadata.SetCompletion(
+                notebook,
+                new CliCompletionHint(CliCompletionKind.None));
             AddValidator(command, result =>
             {
                 if (result.GetValue(notebook) == null)
@@ -369,7 +372,7 @@ namespace MemoriaNote.Cli.Commands
                 new CliCompletionHint(CliCompletionKind.ExistingFile));
             metadata.SetCompletion(
                 output,
-                new CliCompletionHint(CliCompletionKind.ExistingFile));
+                new CliCompletionHint(CliCompletionKind.NewFilePath));
             AddValidator(command, result =>
             {
                 if (string.IsNullOrWhiteSpace(result.GetValue(source)))
@@ -412,7 +415,7 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(notebook);
             metadata.SetCompletion(
                 archive,
-                new CliCompletionHint(CliCompletionKind.ExistingFile));
+                new CliCompletionHint(CliCompletionKind.NewFilePath, "-"));
             command.SetAction((result, cancellationToken) =>
                 getHandlers().NotebookBackup.ExecuteAsync(
                     Workspace(result, workspace, rootWorkspace),
@@ -457,7 +460,10 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(dryRun);
             metadata.SetCompletion(
                 archive,
-                new CliCompletionHint(CliCompletionKind.ExistingFile));
+                new CliCompletionHint(CliCompletionKind.ExistingFile, "-"));
+            metadata.SetCompletion(
+                target,
+                new CliCompletionHint(CliCompletionKind.None));
             AddValidator(command, result =>
             {
                 if (string.IsNullOrWhiteSpace(result.GetValue(target)))
@@ -518,7 +524,7 @@ namespace MemoriaNote.Cli.Commands
                 new CliCompletionHint(CliCompletionKind.ExistingFile));
             metadata.SetCompletion(
                 output,
-                new CliCompletionHint(CliCompletionKind.ExistingFile));
+                new CliCompletionHint(CliCompletionKind.NewFilePath));
             metadata.SetCompletion(
                 resolution,
                 new CliCompletionHint(CliCompletionKind.ExistingFile));
@@ -648,7 +654,7 @@ namespace MemoriaNote.Cli.Commands
             command.Options.Add(conflict);
             metadata.SetCompletion(
                 directory,
-                new CliCompletionHint(CliCompletionKind.ExistingDirectory));
+                new CliCompletionHint(CliCompletionKind.NewDirectoryPath));
             metadata.SetCompletion(
                 conflict,
                 new CliCompletionHint(

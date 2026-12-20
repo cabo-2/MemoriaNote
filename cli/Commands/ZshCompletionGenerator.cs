@@ -550,11 +550,16 @@ namespace MemoriaNote.Cli.Commands
             return hint.Kind switch
             {
                 CliCompletionKind.ExistingFile or
-                    CliCompletionKind.NewFilePath => "_files",
+                    CliCompletionKind.NewFilePath =>
+                        NativePathCompletionAction(hint, "file", "_files"),
                 CliCompletionKind.NewFilePathFromPageName =>
                     "->mn_page_name_output",
                 CliCompletionKind.ExistingDirectory or
-                    CliCompletionKind.NewDirectoryPath => "_directories",
+                    CliCompletionKind.NewDirectoryPath =>
+                        NativePathCompletionAction(
+                            hint,
+                            "directory",
+                            "_directories"),
                 CliCompletionKind.Executable => "_command_names -e",
                 CliCompletionKind.Values =>
                     "(" + string.Join(" ", hint.Values) + ")",
@@ -566,6 +571,23 @@ namespace MemoriaNote.Cli.Commands
                     CliCompletionKind.TagPattern => "->mn_dynamic",
                 _ => throw new ArgumentOutOfRangeException(nameof(hint))
             };
+        }
+
+        static string NativePathCompletionAction(
+            CliCompletionHint hint,
+            string pathLabel,
+            string pathAction)
+        {
+            if (hint.Values.Count == 0)
+                return pathAction;
+
+            return "_alternative " +
+                QuoteWord(pathLabel + ":" + pathLabel + ":" + pathAction) +
+                " " +
+                QuoteWord(
+                    "special-value:special value:(" +
+                    string.Join(" ", hint.Values) +
+                    ")");
         }
 
         static bool HasDynamicCompletion(
