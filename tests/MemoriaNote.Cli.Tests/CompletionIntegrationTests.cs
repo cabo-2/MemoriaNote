@@ -149,6 +149,51 @@ public sealed class CompletionIntegrationTests
         }
     }
 
+    /// <summary>Verifies administrative contexts preserve notebook and new-name semantics.</summary>
+    [Test]
+    public async Task CompletionCandidates_AdministrativeContexts_ReturnExpectedRecords()
+    {
+        using var harness = new CliInProcessHarness();
+        Assert.That((await harness.RunAsync("create", "work")).ExitCode, Is.Zero);
+        Assert.That((await harness.RunAsync("create", "other")).ExitCode, Is.Zero);
+
+        var notebook = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "4",
+            "--",
+            "mn", "notebooks", "backup", "--notebook", "wo");
+        var create = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "2",
+            "--",
+            "mn", "create", "wo");
+        var restore = await harness.RunAsync(
+            "completion", "candidates",
+            "--protocol", "1",
+            "--current", "4",
+            "--",
+            "mn", "notebooks", "restore", "--target", "wo");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(notebook.ExitCode, Is.Zero, notebook.StandardError);
+            Assert.That(notebook.StandardOutput, Is.EqualTo(
+                CompletionCandidateProtocol.Serialize(
+                [
+                    new CompletionCandidate(
+                        CompletionCandidateKind.Notebook,
+                        "work.mnote",
+                        "work.mnote")
+                ])));
+            Assert.That(create.ExitCode, Is.Zero, create.StandardError);
+            Assert.That(create.StandardOutput, Is.EqualTo(ZeroCandidateResponse));
+            Assert.That(restore.ExitCode, Is.Zero, restore.StandardError);
+            Assert.That(restore.StandardOutput, Is.EqualTo(ZeroCandidateResponse));
+        }
+    }
+
     /// <summary>Verifies ls completion returns notebook, page, and tag candidates.</summary>
     [Test]
     public async Task CompletionCandidates_Ls_ReturnsPilotRecords()

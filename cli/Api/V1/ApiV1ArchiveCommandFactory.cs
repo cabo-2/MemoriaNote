@@ -39,7 +39,7 @@ internal static class ApiV1ArchiveCommandFactory
         command.Options.Add(workspace);
         command.Options.Add(notebook);
         SetDirectoryCompletion(metadata, workspace);
-        metadata.SetCompletion(archive, new CliCompletionHint(CliCompletionKind.ExistingFile));
+        metadata.SetCompletion(archive, new CliCompletionHint(CliCompletionKind.NewFilePath));
         command.SetAction((result, cancellationToken) =>
             getOperations().BackupAsync(
                 result.GetValue(workspace),

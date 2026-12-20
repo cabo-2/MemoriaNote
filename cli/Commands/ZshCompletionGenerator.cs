@@ -159,6 +159,13 @@ namespace MemoriaNote.Cli.Commands
                   fi
                 }
 
+                _mn_directories() {
+                  emulate -L zsh
+                  setopt extendedglob
+                  _directories
+                  return 0
+                }
+
                 _mn_safe_derived_output_leaf() {
                   emulate -L zsh
                   setopt extendedglob noaliases
@@ -374,7 +381,7 @@ namespace MemoriaNote.Cli.Commands
             }
 
             output.Append("\n")
-                .Append("  _arguments -C \\\n");
+                .Append("  _arguments -C -S \\\n");
 
             var specifications = BuildSpecifications(command, metadata).ToArray();
             for (var index = 0; index < specifications.Length; index++)
@@ -550,11 +557,16 @@ namespace MemoriaNote.Cli.Commands
             return hint.Kind switch
             {
                 CliCompletionKind.ExistingFile or
-                    CliCompletionKind.NewFilePath => "_files",
+                    CliCompletionKind.NewFilePath =>
+                        NativePathCompletionAction(hint, "file", "_files"),
                 CliCompletionKind.NewFilePathFromPageName =>
                     "->mn_page_name_output",
                 CliCompletionKind.ExistingDirectory or
-                    CliCompletionKind.NewDirectoryPath => "_directories",
+                    CliCompletionKind.NewDirectoryPath =>
+                        NativePathCompletionAction(
+                            hint,
+                            "directory",
+                            "_mn_directories"),
                 CliCompletionKind.Executable => "_command_names -e",
                 CliCompletionKind.Values =>
                     "(" + string.Join(" ", hint.Values) + ")",
@@ -566,6 +578,23 @@ namespace MemoriaNote.Cli.Commands
                     CliCompletionKind.TagPattern => "->mn_dynamic",
                 _ => throw new ArgumentOutOfRangeException(nameof(hint))
             };
+        }
+
+        static string NativePathCompletionAction(
+            CliCompletionHint hint,
+            string pathLabel,
+            string pathAction)
+        {
+            if (hint.Values.Count == 0)
+                return pathAction;
+
+            return "_alternative " +
+                QuoteWord(pathLabel + ":" + pathLabel + ":" + pathAction) +
+                " " +
+                QuoteWord(
+                    "special-value:special value:(" +
+                    string.Join(" ", hint.Values) +
+                    ")");
         }
 
         static bool HasDynamicCompletion(

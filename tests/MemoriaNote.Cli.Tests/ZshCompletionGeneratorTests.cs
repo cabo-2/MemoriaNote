@@ -24,6 +24,7 @@ public sealed class ZshCompletionGeneratorTests
                 script,
                 Does.Contain("'api:Run a versioned machine-readable CLI operation'"));
             Assert.That(script, Does.Contain("_mn_api()"));
+            Assert.That(script, Does.Contain("_arguments -C -S"));
             Assert.That(script, Does.Contain("_mn_api_v1()"));
             Assert.That(
                 script,
@@ -50,7 +51,7 @@ public sealed class ZshCompletionGeneratorTests
             Assert.That(
                 GetFunction(script, "_mn_api_v1_workspace_x002e_status"),
                 Does.Contain("--workspace[Use this directory as the workspace " +
-                    "for this invocation]:directory:_directories"));
+                    "for this invocation]:directory:_mn_directories"));
             Assert.That(
                 GetFunction(
                     script,
@@ -68,8 +69,7 @@ public sealed class ZshCompletionGeneratorTests
             Assert.That(
                 script,
                 Does.Contain("'(--workspace)--workspace[Use this directory as " +
-                    "the workspace for this invocation]:directory:_directories'"));
-            Assert.That(script, Does.Contain("'1:archive:_files'"));
+                    "the workspace for this invocation]:directory:_mn_directories'"));
             Assert.That(script, Does.Contain("'1:source:_files'"));
             Assert.That(
                 GetFunction(script, "_mn_put"),
@@ -94,7 +94,17 @@ public sealed class ZshCompletionGeneratorTests
                 script,
                 Does.Contain("'(--output)--output[New repaired schema v2 notebook " +
                     "file]:notebook:_files'"));
-            Assert.That(script, Does.Contain("'1:directory:_directories'"));
+            Assert.That(
+                GetFunction(script, "_mn_notebooks_backup"),
+                Does.Contain(
+                    "'1:archive:_alternative '\\''file:file:_files'\\'' " +
+                    "'\\''special-value:special value:(-)'\\'''"));
+            Assert.That(
+                GetFunction(script, "_mn_notebooks_restore"),
+                Does.Contain(
+                    "'1:archive:_alternative '\\''file:file:_files'\\'' " +
+                    "'\\''special-value:special value:(-)'\\'''"));
+            Assert.That(script, Does.Contain("'1:directory:_mn_directories'"));
             Assert.That(script, Does.Contain(":policy:(fail skip replace)'"));
             Assert.That(script, Does.Contain(":policy:(fail id-suffix)'"));
             Assert.That(
@@ -199,6 +209,81 @@ public sealed class ZshCompletionGeneratorTests
             Assert.That(
                 GetFunction(script, "_mn_rename"),
                 Does.Contain("'2:new-name:'"));
+        }
+    }
+
+    /// <summary>Verifies administrative paths retain their runtime semantics.</summary>
+    [Test]
+    public void ProductionMetadata_AdministrativePathsUseSemanticKinds()
+    {
+        var tree = CreateProductionTree();
+        var create = Command(tree, "create");
+        var status = Command(tree, "status");
+        var notebooks = Command(tree, "notebooks");
+        var check = Command(notebooks, "check");
+        var repair = Command(notebooks, "repair");
+        var backup = Command(notebooks, "backup");
+        var restore = Command(notebooks, "restore");
+        var migrate = Command(notebooks, "migrate");
+        var import = Command(notebooks, "import");
+        var export = Command(notebooks, "export");
+        var metadata = Command(notebooks, "metadata");
+
+        using (Assert.EnterMultipleScope())
+        {
+            AssertHint(tree, create.Arguments.Single(), CliCompletionKind.None);
+            AssertHint(
+                tree,
+                Option(create, "--workspace"),
+                CliCompletionKind.ExistingDirectory);
+            AssertHint(
+                tree,
+                Option(status, "--workspace"),
+                CliCompletionKind.ExistingDirectory);
+            AssertHint(
+                tree,
+                Option(notebooks, "--workspace"),
+                CliCompletionKind.ExistingDirectory);
+            AssertHint(tree, check.Arguments.Single(), CliCompletionKind.ExistingFile);
+            AssertHint(tree, repair.Arguments.Single(), CliCompletionKind.ExistingFile);
+            AssertHint(tree, Option(repair, "--output"), CliCompletionKind.NewFilePath);
+            AssertHint(tree, backup.Arguments.Single(), CliCompletionKind.NewFilePath, "-");
+            AssertHint(tree, restore.Arguments.Single(), CliCompletionKind.ExistingFile, "-");
+            AssertHint(tree, Option(restore, "--target"), CliCompletionKind.None);
+            AssertHint(tree, migrate.Arguments.Single(), CliCompletionKind.ExistingFile);
+            AssertHint(tree, Option(migrate, "--output"), CliCompletionKind.NewFilePath);
+            AssertHint(tree, Option(migrate, "--resolution"), CliCompletionKind.ExistingFile);
+            AssertHint(
+                tree,
+                Option(migrate, "--report-level"),
+                CliCompletionKind.Values,
+                "error",
+                "warning",
+                "info");
+            AssertHint(tree, import.Arguments.Single(), CliCompletionKind.ExistingDirectory);
+            AssertHint(tree, Option(import, "--notebook"), CliCompletionKind.Notebook);
+            AssertHint(
+                tree,
+                Option(import, "--on-conflict"),
+                CliCompletionKind.Values,
+                "fail",
+                "skip",
+                "replace");
+            AssertHint(tree, export.Arguments.Single(), CliCompletionKind.NewDirectoryPath);
+            AssertHint(tree, Option(export, "--notebook"), CliCompletionKind.Notebook);
+            AssertHint(
+                tree,
+                Option(export, "--name-conflict"),
+                CliCompletionKind.Values,
+                "fail",
+                "id-suffix");
+            AssertHint(tree, Option(metadata, "--notebook"), CliCompletionKind.Notebook);
+            AssertHint(
+                tree,
+                Option(metadata, "--read-only"),
+                CliCompletionKind.Values,
+                "true",
+                "false");
         }
     }
 
@@ -331,15 +416,60 @@ public sealed class ZshCompletionGeneratorTests
 
     static string GenerateProductionScript()
     {
-        var tree = CliCommandTreeFactory.Create(
+        var tree = CreateProductionTree();
+        return ZshCompletionGenerator.Generate(
+            tree.RootCommand,
+            tree.Metadata);
+    }
+
+    static CliCommandTree CreateProductionTree() =>
+        CliCommandTreeFactory.Create(
             () => throw new InvalidOperationException(
                 "Completion generation must not create command handlers."),
             ApiV1WorkspaceNotebookCommandFactory.Create(
                 () => throw new InvalidOperationException(
-                    "Completion generation must not create API operations.")));
-        return ZshCompletionGenerator.Generate(
-            tree.RootCommand,
-            tree.Metadata);
+                    "Completion generation must not create API operations."))
+                .Concat(ApiV1PageTagCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations.")))
+                .Concat(ApiV1MaintenanceCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations.")))
+                .Concat(ApiV1ArchiveCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations.")))
+                .Concat(ApiV1MigrationCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations.")))
+                .Concat(ApiV1TransferCommandFactory.Create(
+                    () => throw new InvalidOperationException(
+                        "Completion generation must not create API operations."))));
+
+    static System.CommandLine.Command Command(
+        CliCommandTree tree,
+        string name) =>
+        tree.RootCommand.Subcommands.Single(command => command.Name == name);
+
+    static System.CommandLine.Command Command(
+        System.CommandLine.Command parent,
+        string name) =>
+        parent.Subcommands.Single(command => command.Name == name);
+
+    static System.CommandLine.Option Option(
+        System.CommandLine.Command command,
+        string name) =>
+        command.Options.Single(option => option.Name == name);
+
+    static void AssertHint(
+        CliCommandTree tree,
+        System.CommandLine.Symbol symbol,
+        CliCompletionKind kind,
+        params string[] values)
+    {
+        var hint = tree.Metadata.GetCompletion(symbol);
+        Assert.That(hint, Is.Not.Null);
+        Assert.That(hint!.Kind, Is.EqualTo(kind));
+        Assert.That(hint.Values, Is.EqualTo(values));
     }
 
     static string GetFunction(string script, string name)

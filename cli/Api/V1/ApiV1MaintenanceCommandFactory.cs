@@ -58,7 +58,7 @@ internal static class ApiV1MaintenanceCommandFactory
         command.Arguments.Add(source);
         command.Options.Add(output);
         metadata.SetCompletion(source, new CliCompletionHint(CliCompletionKind.ExistingFile));
-        metadata.SetCompletion(output, new CliCompletionHint(CliCompletionKind.ExistingFile));
+        metadata.SetCompletion(output, new CliCompletionHint(CliCompletionKind.NewFilePath));
         command.SetAction((result, cancellationToken) =>
             getOperations().RepairAsync(
                 result.GetValue(source)!,

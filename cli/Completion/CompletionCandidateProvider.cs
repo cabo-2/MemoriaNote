@@ -466,11 +466,6 @@ internal sealed class CompletionCandidateProvider
         value.Replace("-", string.Empty, StringComparison.Ordinal)[..8];
 
     private static bool IsNotebookContext(CompletionContext context) =>
-        context.Command.Name is
-            "use" or "ls" or "cat" or
-            "find" or "edit" or "new" or "rename" or "delete" or
-            "put" or "get" or "list" or "show" or "add" or "remove" or
-            "replace" or "clear" &&
         context.CurrentHint?.Kind == Commands.CliCompletionKind.Notebook;
 
     private static bool IsPagePatternContext(CompletionContext context) =>

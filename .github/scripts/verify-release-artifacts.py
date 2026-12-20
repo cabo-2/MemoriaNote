@@ -880,7 +880,7 @@ def run_artifact_smoke(
         "--append-txt",
         ":mode:(name updated created)",
         ":file:_files",
-        ":directory:_directories",
+        ":directory:_mn_directories",
     ):
         require_contains(completion, text)
     application_data = Path(

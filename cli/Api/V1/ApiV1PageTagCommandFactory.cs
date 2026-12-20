@@ -204,6 +204,13 @@ internal static class ApiV1PageTagCommandFactory
         command.Options.Add(untagged);
         command.Options.Add(stream);
         AddTargetOptions(command, metadata, workspace, notebook);
+        metadata.SetCompletion(
+            sort,
+            new CliCompletionHint(
+                CliCompletionKind.Values,
+                "name",
+                "updated",
+                "created"));
         AddTagFilterValidator(command, tags, untagged);
         command.SetAction((result, cancellationToken) =>
             getOperations().ListPagesAsync(
@@ -257,6 +264,12 @@ internal static class ApiV1PageTagCommandFactory
         command.Options.Add(untagged);
         command.Options.Add(stream);
         AddTargetOptions(command, metadata, workspace, notebook);
+        metadata.SetCompletion(
+            sort,
+            new CliCompletionHint(
+                CliCompletionKind.Values,
+                "name",
+                "updated"));
         AddTagFilterValidator(command, tags, untagged);
         command.SetAction((result, cancellationToken) =>
             getOperations().FindPagesAsync(
