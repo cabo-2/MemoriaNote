@@ -243,6 +243,11 @@ namespace MemoriaNote.Cli.Commands
                 rootWorkspace,
                 workspace,
                 metadata));
+            command.Subcommands.Add(CreateNotebooksBenchmarkCommand(
+                getHandlers,
+                rootWorkspace,
+                workspace,
+                metadata));
             command.Subcommands.Add(CreateNotebooksCheckCommand(
                 getHandlers,
                 metadata));
@@ -299,6 +304,28 @@ namespace MemoriaNote.Cli.Commands
                 getHandlers().NotebookList.ExecuteAsync(
                     Workspace(result, workspace, rootWorkspace),
                     result.GetValue(@long),
+                    cancellationToken));
+            return command;
+        }
+
+        static Command CreateNotebooksBenchmarkCommand(
+            Func<CliCommandHandlers> getHandlers,
+            Option<string> rootWorkspace,
+            Option<string> workspace,
+            CliCommandMetadata metadata)
+        {
+            var command = Command(
+                "benchmark",
+                "Measure notebook storage and completion query latency",
+                metadata);
+            metadata.SetExtendedHelp(
+                command,
+                "Creates and removes an owned deterministic notebook in the " +
+                "effective workspace. Existing notebooks and workspace " +
+                "selection are not changed. Press Ctrl+C to cancel.");
+            command.SetAction((result, cancellationToken) =>
+                getHandlers().NotebookBenchmark.ExecuteAsync(
+                    Workspace(result, workspace, rootWorkspace),
                     cancellationToken));
             return command;
         }
@@ -1044,19 +1071,40 @@ namespace MemoriaNote.Cli.Commands
         {
             var command = Command(
                 "completion",
-                "Generate static shell completion scripts",
+                "Generate shell completion scripts",
                 metadata);
             SetHelpAction(command, metadata);
             var zsh = Command(
                 "zsh",
-                "Generate a static zsh completion script",
+                "Generate a zsh completion script",
                 metadata);
+            var queryDeadline = NullableIntOption(
+                "--query-deadline-ms",
+                "milliseconds",
+                "Set the read-only candidate query deadline; does not include " +
+                "process startup or zsh presentation (1-5000)");
+            zsh.Options.Add(queryDeadline);
+            AddValidator(zsh, result =>
+            {
+                var value = result.GetValue(queryDeadline);
+                if (value is <= 0 or >
+                    CompletionCandidateCommandFactory.MaximumQueryDeadlineMilliseconds)
+                {
+                    result.AddError(
+                        "The completion query deadline must be between 1 and " +
+                        $"{CompletionCandidateCommandFactory.MaximumQueryDeadlineMilliseconds} " +
+                        "milliseconds.");
+                }
+            });
             zsh.SetAction(result =>
             {
                 try
                 {
                     result.InvocationConfiguration.Output.Write(
-                        ZshCompletionGenerator.Generate(root, metadata));
+                        ZshCompletionGenerator.Generate(
+                            root,
+                            metadata,
+                            result.GetValue(queryDeadline)));
                     return (int)CliExitCode.Success;
                 }
                 catch (Exception)

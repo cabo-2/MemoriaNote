@@ -19,7 +19,7 @@ public sealed class ZshCompletionGeneratorTests
             Assert.That(
                 script,
                 Does.Contain(
-                    "'completion:Generate static shell completion scripts'"));
+                    "'completion:Generate shell completion scripts'"));
             Assert.That(
                 script,
                 Does.Contain("'api:Run a versioned machine-readable CLI operation'"));
@@ -59,6 +59,7 @@ public sealed class ZshCompletionGeneratorTests
                 Does.Contain("--read-only[Set whether the notebook is read-only]" +
                     ":true|false:(true false)"));
             Assert.That(script, Does.Contain("_mn_notebooks_import()"));
+            Assert.That(script, Does.Contain("_mn_notebooks_benchmark()"));
             Assert.That(script, Does.Contain("_mn_notebooks_check()"));
             Assert.That(script, Does.Contain("_mn_notebooks_repair()"));
             Assert.That(script, Does.Contain("_mn_put()"));
@@ -365,6 +366,48 @@ public sealed class ZshCompletionGeneratorTests
         }
     }
 
+    /// <summary>Verifies omission leaves the provider default deadline in authority.</summary>
+    [Test]
+    public void Generate_WithoutDeadline_DoesNotOverrideProviderInvocation()
+    {
+        var script = GenerateProductionScript();
+        var adapter = GetFunction(script, "_mn_dynamic_candidates");
+
+        Assert.That(adapter, Does.Not.Contain("--query-deadline-ms"));
+    }
+
+    /// <summary>Verifies a validated deadline is emitted exactly once as literal data.</summary>
+    [TestCase(1)]
+    [TestCase(200)]
+    [TestCase(500)]
+    [TestCase(5000)]
+    public void Generate_WithDeadline_EmitsOneLiteralProviderArgument(int deadline)
+    {
+        var script = GenerateProductionScript(deadline);
+        var adapter = GetFunction(script, "_mn_dynamic_candidates");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                adapter,
+                Does.Contain($"--query-deadline-ms {deadline}"));
+            Assert.That(
+                adapter.Split("--query-deadline-ms", StringSplitOptions.None),
+                Has.Length.EqualTo(2));
+            Assert.That(adapter, Does.Not.Contain("eval"));
+        }
+    }
+
+    /// <summary>Verifies generator callers cannot bypass the public deadline bounds.</summary>
+    [TestCase(0)]
+    [TestCase(5001)]
+    public void Generate_WithInvalidDeadline_RejectsValue(int deadline)
+    {
+        Assert.That(
+            () => GenerateProductionScript(deadline),
+            Throws.InstanceOf<ArgumentOutOfRangeException>());
+    }
+
     /// <summary>Verifies inherited workspace metadata keeps the published option order.</summary>
     [Test]
     public void Generate_ForProductionTree_PreservesInheritedOptionOrder()
@@ -414,12 +457,13 @@ public sealed class ZshCompletionGeneratorTests
         }
     }
 
-    static string GenerateProductionScript()
+    static string GenerateProductionScript(int? queryDeadlineMilliseconds = null)
     {
         var tree = CreateProductionTree();
         return ZshCompletionGenerator.Generate(
             tree.RootCommand,
-            tree.Metadata);
+            tree.Metadata,
+            queryDeadlineMilliseconds);
     }
 
     static CliCommandTree CreateProductionTree() =>

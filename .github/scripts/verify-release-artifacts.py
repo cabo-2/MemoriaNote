@@ -832,6 +832,12 @@ def run_artifact_smoke(
     require_empty_stderr(completion_help)
     require_not_contains(completion_help, "candidates")
 
+    benchmark_help = invoke("notebooks", "benchmark", "--help")
+    require_exit_code(benchmark_help, 0)
+    require_empty_stderr(benchmark_help)
+    require_contains(benchmark_help, "Usage: mn notebooks benchmark")
+    require_contains(benchmark_help, "Press Ctrl+C to cancel")
+
     provider_help = invoke("completion", "candidates", "--help")
     require_exit_code(provider_help, 0)
     require_empty_stderr(provider_help)
@@ -881,8 +887,48 @@ def run_artifact_smoke(
         ":mode:(name updated created)",
         ":file:_files",
         ":directory:_mn_directories",
+        "_mn_notebooks_benchmark",
+        "--query-deadline-ms",
     ):
         require_contains(completion, text)
+    provider_start = b"command mn completion candidates --protocol 1"
+    provider_end = b"local provider_status=$?"
+    provider_start_index = completion.standard_output.find(provider_start)
+    provider_end_index = completion.standard_output.find(
+        provider_end, provider_start_index
+    )
+    if provider_start_index < 0 or provider_end_index <= provider_start_index:
+        raise VerificationError("completion provider invocation was not found")
+    default_provider_invocation = completion.standard_output[
+        provider_start_index:provider_end_index
+    ]
+    if b"--query-deadline-ms" in default_provider_invocation:
+        raise VerificationError("default completion script overrode the provider deadline")
+
+    for deadline in ("1", "200", "500", "5000"):
+        explicit_completion = invoke(
+            "completion", "zsh", "--query-deadline-ms", deadline
+        )
+        require_exit_code(explicit_completion, 0)
+        require_empty_stderr(explicit_completion)
+        explicit_start = explicit_completion.standard_output.find(provider_start)
+        explicit_end = explicit_completion.standard_output.find(
+            provider_end, explicit_start
+        )
+        invocation = explicit_completion.standard_output[explicit_start:explicit_end]
+        argument = f"--query-deadline-ms {deadline}".encode("ascii")
+        if invocation.count(argument) != 1:
+            raise VerificationError(
+                f"explicit completion deadline {deadline} was not passed exactly once"
+            )
+
+    for deadline in ("0", "5001", "not-an-integer"):
+        invalid_deadline = invoke(
+            "completion", "zsh", "--query-deadline-ms", deadline
+        )
+        require_exit_code(invalid_deadline, 2)
+        if invalid_deadline.standard_output:
+            raise VerificationError("invalid completion deadline wrote a partial script")
     application_data = Path(
         environment["MEMORIA_NOTE_APPLICATION_DATA_DIRECTORY"]
     )
