@@ -11,6 +11,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using MemoriaNote.Cli.Benchmarking;
+using MemoriaNote.Cli.Completion;
 using MemoriaNote.Cli.Operations;
 using MemoriaNote.Diagnostics;
 
@@ -171,6 +172,19 @@ internal sealed class ProductionNotebookBenchmarkRunner : INotebookBenchmarkRunn
         return CliCommandResult.Success();
     }
 
+    internal static string CompletionGenerationCommand(
+        int recommendationMilliseconds)
+    {
+        if (recommendationMilliseconds ==
+            CompletionCandidateProvider.DefaultDeadlineMilliseconds)
+        {
+            return "  mn completion zsh";
+        }
+
+        return FormattableString.Invariant(
+            $"  mn completion zsh --query-deadline-ms {recommendationMilliseconds}");
+    }
+
     private void WriteReport(
         string workspacePath,
         NotebookBenchmarkStorageResult storage,
@@ -230,8 +244,7 @@ internal sealed class ProductionNotebookBenchmarkRunner : INotebookBenchmarkRunn
                 $"Recommended completion query deadline: {recommendation.Value} ms"));
             _output.WriteLine(string.Empty);
             _output.WriteLine("Regenerate the zsh completion script with:");
-            _output.WriteLine(FormattableString.Invariant(
-                $"  mn completion zsh --query-deadline-ms {recommendation.Value}"));
+            _output.WriteLine(CompletionGenerationCommand(recommendation.Value));
         }
         else
         {

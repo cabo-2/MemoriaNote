@@ -8,6 +8,19 @@ namespace MemoriaNote.Cli.Tests;
 [TestFixture]
 public sealed class NotebookBenchmarkCommandHandlerTests
 {
+    /// <summary>Verifies the default recommendation does not emit an override.</summary>
+    [TestCase(200, "  mn completion zsh")]
+    [TestCase(300, "  mn completion zsh --query-deadline-ms 300")]
+    public void CompletionGenerationCommand_UsesOverrideOnlyForNonDefault(
+        int recommendationMilliseconds,
+        string expected)
+    {
+        Assert.That(
+            ProductionNotebookBenchmarkRunner.CompletionGenerationCommand(
+                recommendationMilliseconds),
+            Is.EqualTo(expected));
+    }
+
     /// <summary>Verifies the effective workspace is passed to the diagnostic runner.</summary>
     [Test]
     public async Task ExecuteAsync_ExistingWorkspace_InvokesRunnerOnce()
