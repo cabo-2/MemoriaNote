@@ -9,6 +9,7 @@ using MemoriaNote.Cli.Commands;
 using MemoriaNote.Cli.UserConfig;
 using MemoriaNote.Cli.Transfer;
 using MemoriaNote.Cli.Operations;
+using MemoriaNote.Cli.Benchmarking;
 using MemoriaNote.Persistence;
 using MemoriaNote.Persistence.SchemaV2;
 using MemoriaNote.Transfer;
@@ -91,6 +92,7 @@ namespace MemoriaNote.Cli
             var workspaceNotebookList = new WorkspaceNotebookListUseCase(
                 workspaceConfigurationStore,
                 notebookFormatValidator);
+            var readOnlyOperations = ReadOnlyOperationComposition.CreateDefault();
             var environmentVariables =
                 new Editors.ProcessEnvironmentVariableSource();
             var editorExecutableResolver = new Editors.EditorExecutableResolver(
@@ -160,6 +162,14 @@ namespace MemoriaNote.Cli
                     workspaceTargetResolver,
                     workspaceNotebookList,
                     output),
+                new NotebookBenchmarkCommandHandler(
+                    executor,
+                    workspaceTargetResolver,
+                    new ProductionNotebookBenchmarkRunner(
+                        new NotebookBenchmarkCompletionProbe(
+                            new ProductionNotebookBenchmarkCompletionQuery(
+                                readOnlyOperations.NotebookReads)),
+                        output)),
                 new NotebookCheckCommandHandler(
                     executor,
                     new NotebookCheckService(),
