@@ -133,6 +133,20 @@ mkdir -p "$HOME/.local/share/zsh/site-functions"
 mn completion zsh > "$HOME/.local/share/zsh/site-functions/_mn"
 ```
 
+The generated function combines command metadata with bounded, read-only notebook, page, Page ID,
+and tag candidates. The candidate query deadline defaults to 200 ms. On slower local storage,
+measure the workspace and generate a script with the recommended explicit deadline:
+
+```bash
+mn notebooks benchmark --workspace ./notes
+mn completion zsh --query-deadline-ms 500 \
+  > "$HOME/.local/share/zsh/site-functions/_mn"
+```
+
+The benchmark creates and removes only its own deterministic temporary notebook. It uses a fixed
+workload with no automatic duration cutoff or workload reduction; press `Ctrl+C` to cancel and
+request cleanup.
+
 Add the directory to `fpath` before `compinit` in `~/.zshrc`:
 
 ```zsh
@@ -184,8 +198,8 @@ development suffix.
 - macOS, Arm, framework-dependent, managed self-contained, and ReadyToRun distributions are not
   provided.
 - Installers and package-manager packages are not provided.
-- Static completion is provided for zsh only; bash, fish, PowerShell, and dynamic data completion
-  are not supported.
+- Static and bounded dynamic completion are provided for zsh only. Bash, fish, and PowerShell
+  completion are not supported.
 - Notebook files should be kept on a local filesystem. SQLite behavior on network or synchronized
   storage depends on that filesystem.
 

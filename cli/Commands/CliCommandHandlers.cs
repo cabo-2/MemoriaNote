@@ -9,6 +9,7 @@ namespace MemoriaNote.Cli.Commands
             UseNotebookCommandHandler useNotebook,
             StatusCommandHandler status,
             NotebookListCommandHandler notebookList,
+            NotebookBenchmarkCommandHandler notebookBenchmark,
             NotebookCheckCommandHandler notebookCheck,
             NotebookRepairCommandHandler notebookRepair,
             NotebookBackupCommandHandler notebookBackup,
@@ -41,6 +42,8 @@ namespace MemoriaNote.Cli.Commands
             Status = status ?? throw new ArgumentNullException(nameof(status));
             NotebookList = notebookList ??
                 throw new ArgumentNullException(nameof(notebookList));
+            NotebookBenchmark = notebookBenchmark ??
+                throw new ArgumentNullException(nameof(notebookBenchmark));
             NotebookCheck = notebookCheck ??
                 throw new ArgumentNullException(nameof(notebookCheck));
             NotebookRepair = notebookRepair ??
@@ -91,6 +94,8 @@ namespace MemoriaNote.Cli.Commands
         internal StatusCommandHandler Status { get; }
 
         internal NotebookListCommandHandler NotebookList { get; }
+
+        internal NotebookBenchmarkCommandHandler NotebookBenchmark { get; }
 
         internal NotebookCheckCommandHandler NotebookCheck { get; }
 

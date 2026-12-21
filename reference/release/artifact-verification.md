@@ -214,6 +214,10 @@ mkdir -p "$HOME/.local/share/zsh/site-functions"
 mn completion zsh > "$HOME/.local/share/zsh/site-functions/_mn"
 ```
 
+Run `mn notebooks benchmark --workspace <local-workspace>` separately on the reference machine.
+The automated artifact smoke verifies command availability and bounded test fixtures but does not
+execute the full fixed benchmark workload.
+
 Add the directory to `fpath` before `compinit` in `~/.zshrc`:
 
 ```zsh
@@ -224,7 +228,13 @@ compinit
 
 - [ ] Confirm the directory is in `fpath` before `compinit`, then start a new zsh.
 - [ ] Complete the root command, a representative subcommand, `--workspace`,
-      and one fixed value such as `--on-conflict replace`.
+      one fixed value such as `--on-conflict replace`, and representative notebook, page, Page ID,
+      and tag candidates.
+- [ ] Confirm the default script passes no query-deadline override, then generate
+      `mn completion zsh --query-deadline-ms 500` and confirm the provider receives the exact value
+      once.
+- [ ] Record the notebook benchmark raw report, completion recommendation, filesystem, and total
+      elapsed time. Confirm its temporary notebook was removed.
 - [ ] Regenerate `_mn` after an update and verify it came from the new binary.
 - [ ] Remove `_mn` during uninstall and confirm no stale completion remains.
 

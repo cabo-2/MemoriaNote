@@ -15,6 +15,25 @@ public sealed class CompletionIntegrationTests
     const string ZeroCandidateResponse =
         "mn-completion-candidates\t1\nend\t0\n";
 
+    /// <summary>Verifies benchmark help is available without executing its workload.</summary>
+    [Test]
+    public async Task NotebooksBenchmark_HelpDocumentsDiagnosticContract()
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync("notebooks", "benchmark", "--help");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(result.StandardOutput,
+                Does.Contain("Usage: mn notebooks benchmark"));
+            Assert.That(result.StandardOutput,
+                Does.Contain("Press Ctrl+C to cancel"));
+        }
+    }
+
     /// <summary>Verifies completion writes only a deterministic zsh script.</summary>
     [Test]
     public async Task CompletionZsh_WritesDeterministicScriptToStandardOutput()
@@ -33,8 +52,56 @@ public sealed class CompletionIntegrationTests
             Assert.That(first.StandardOutput, Does.EndWith("\n"));
             Assert.That(first.StandardOutput, Does.Not.Contain("\r"));
             Assert.That(
-                first.StandardOutput,
+                ProviderInvocation(first.StandardOutput),
                 Does.Not.Contain("--query-deadline-ms"));
+        }
+    }
+
+    /// <summary>Verifies explicit public deadlines are embedded as one literal argument.</summary>
+    [TestCase("1")]
+    [TestCase("200")]
+    [TestCase("500")]
+    [TestCase("5000")]
+    public async Task CompletionZsh_QueryDeadline_EmbedsOneProviderArgument(
+        string deadline)
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync(
+            "completion", "zsh", "--query-deadline-ms", deadline);
+        var invocation = ProviderInvocation(result.StandardOutput);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.Zero, result.StandardError);
+            Assert.That(result.StandardError, Is.Empty);
+            Assert.That(
+                invocation,
+                Does.Contain("--query-deadline-ms " + deadline));
+            Assert.That(
+                invocation.Split("--query-deadline-ms", StringSplitOptions.None),
+                Has.Length.EqualTo(2));
+        }
+    }
+
+    /// <summary>Verifies invalid public deadlines produce no partial script.</summary>
+    [TestCase("0")]
+    [TestCase("-1")]
+    [TestCase("5001")]
+    [TestCase("not-an-integer")]
+    public async Task CompletionZsh_InvalidQueryDeadline_ReturnsValidationError(
+        string deadline)
+    {
+        using var harness = new CliInProcessHarness();
+
+        var result = await harness.RunAsync(
+            "completion", "zsh", "--query-deadline-ms", deadline);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExitCode, Is.EqualTo((int)CliExitCode.Validation));
+            Assert.That(result.StandardOutput, Is.Empty);
+            Assert.That(result.StandardError, Does.StartWith("Error:"));
         }
     }
 
@@ -117,6 +184,17 @@ public sealed class CompletionIntegrationTests
                 Does.Contain("--query-deadline-ms <milliseconds>"));
             Assert.That(result.StandardOutput, Does.Contain("(default: 200)"));
         }
+    }
+
+    private static string ProviderInvocation(string script)
+    {
+        const string start = "command mn completion candidates --protocol 1";
+        const string end = "local provider_status=$?";
+        var startIndex = script.IndexOf(start, StringComparison.Ordinal);
+        var endIndex = script.IndexOf(end, startIndex, StringComparison.Ordinal);
+        Assert.That(startIndex, Is.GreaterThanOrEqualTo(0));
+        Assert.That(endIndex, Is.GreaterThan(startIndex));
+        return script[startIndex..endIndex];
     }
 
     /// <summary>Verifies use completion returns normalized notebook entry candidates.</summary>

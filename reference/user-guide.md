@@ -298,6 +298,30 @@ Lists validly named lowercase `.mnote` entries directly beneath the workspace in
 order. `--long` includes current-selection, validation, file-type, and format columns. Listing is
 read-only; exceptional entries remain visible and do not make an otherwise completed listing fail.
 
+### `notebooks benchmark`
+
+```text
+mn notebooks benchmark [--workspace <directory>]
+```
+
+Measures sequential and deterministic random notebook storage operations, followed by the same
+read-only page-name, Page ID, and tag candidate queries used by dynamic completion. It reports
+first-sample and percentile latency and recommends one of the supported completion query deadlines.
+
+The command creates a uniquely named `mn-benchmark-*.mnote` notebook in the effective workspace.
+It does not read or change existing notebooks, workspace selection, or user configuration. The
+fixed `notebook-benchmark-v1` workload contains 1,024 pages with 4,096-byte bodies, 256 point
+updates, and 512 point reads. It is not automatically shortened and has no elapsed-time cutoff.
+Progress is written to standard error and the final report to standard output. Press `Ctrl+C` to
+cancel; completed, failed, and canceled runs all attempt to remove the exact temporary SQLite file
+set owned by the run. If cleanup fails, the residual path is reported.
+
+The recommendation is derived only from valid completion-query samples. It applies a two-times
+safety margin to the largest first sample or measured p95 and selects 200, 300, 500, 1,000, 2,000,
+or 5,000 ms. Storage throughput is diagnostic context and is not used to infer the deadline. The
+command does not modify an installed completion script or provide a versioned machine-readable
+result.
+
 ### `notebooks check`
 
 ```text
@@ -687,12 +711,22 @@ explicit `unset` selection are distinct states, although both require setup befo
 ### `completion zsh`
 
 ```text
-mn completion zsh
+mn completion zsh [--query-deadline-ms <milliseconds>]
 ```
 
-Writes a deterministic static zsh completion function to standard output. It reads command
-metadata but does not initialize or modify the workspace, user configuration, notebook database,
-logs, or temporary application state. It does not query notebook or page data.
+Writes a deterministic zsh completion function to standard output. The generated function uses
+command metadata for command, option, fixed-value, and path completion. When the current argument
+supports it, the function invokes a bounded, read-only provider for workspace notebooks, page
+names, Page IDs, and tags. Provider failure or timeout produces no dynamic candidates and does not
+prevent static completion or normal command entry.
+
+The default candidate query deadline is 200 ms. `--query-deadline-ms` accepts an integer from 1 to
+5,000 and embeds it as literal argument data in the generated function. This deadline covers the
+read-only candidate operation, including notebook recognition and opening; it does not include
+process startup, command parsing before the operation, protocol decoding, zsh registration, or
+terminal rendering. Use `mn notebooks benchmark` in the target workspace for a local diagnostic
+recommendation. Script generation itself does not initialize or modify the workspace, user
+configuration, notebook database, logs, or temporary application state.
 
 ## External editor and user configuration
 
@@ -818,9 +852,10 @@ Start a new shell after changing the configuration. After updating Memoria Note,
 with the newly installed executable. To uninstall completion, remove `_mn`; remove the `fpath`
 entry as well if the directory is no longer used.
 
-Completion is static and supports zsh only. It completes command metadata, fixed
-values, and suitable file or directory arguments, but does not read notebooks or pages. Bash, fish,
-PowerShell, and dynamic data completion are not supported.
+Completion supports zsh only. It combines command metadata, fixed values, suitable native paths,
+and bounded read-only notebook, page, Page ID, and tag candidates. Dynamic lookup failures are
+silent and leave static completion available. Bash, fish, and PowerShell completion are not
+supported.
 
 ## Automation and the CLI process contract
 

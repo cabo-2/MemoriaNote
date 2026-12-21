@@ -81,7 +81,7 @@ internal static class SchemaV2DatabaseFactory
         output.Commit();
     }
 
-    private static async Task CreatePrivateDatabaseAsync(
+    internal static async Task CreatePrivateDatabaseAsync(
         string databasePath,
         string canonicalDdl,
         string title,

@@ -11,7 +11,8 @@ namespace MemoriaNote.Cli.Commands
     {
         internal static string Generate(
             RootCommand root,
-            CliCommandMetadata metadata)
+            CliCommandMetadata metadata,
+            int? queryDeadlineMilliseconds = null)
         {
             ArgumentNullException.ThrowIfNull(root);
             ArgumentNullException.ThrowIfNull(metadata);
@@ -20,6 +21,12 @@ namespace MemoriaNote.Cli.Commands
                 throw new ArgumentException(
                     "Completion generation requires the root command.",
                     nameof(root));
+            }
+            if (queryDeadlineMilliseconds is <= 0 or >
+                CompletionCandidateCommandFactory.MaximumQueryDeadlineMilliseconds)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(queryDeadlineMilliseconds));
             }
 
             var rootName = root.HelpName;
@@ -32,7 +39,10 @@ namespace MemoriaNote.Cli.Commands
                 .Append(EscapeComment(rootName))
                 .Append(" completion zsh`. Do not edit.\n\n");
 
-            AppendDynamicAdapter(output, rootName);
+            AppendDynamicAdapter(
+                output,
+                rootName,
+                queryDeadlineMilliseconds);
 
             foreach (var command in EnumerateCommands(root))
                 AppendFunction(output, command, metadata);
@@ -58,7 +68,10 @@ namespace MemoriaNote.Cli.Commands
                 .Replace("'", "'\\''", StringComparison.Ordinal) + "'";
         }
 
-        static void AppendDynamicAdapter(StringBuilder output, string rootName)
+        static void AppendDynamicAdapter(
+            StringBuilder output,
+            string rootName,
+            int? queryDeadlineMilliseconds)
         {
             var adapter =
                 """
@@ -243,7 +256,7 @@ namespace MemoriaNote.Cli.Commands
                   request_words=("${(@)_mn_request_words[1,_mn_request_current]}")
                   response="$(
                     command __MN_COMMAND__ completion candidates --protocol 1 \
-                      --current "$((_mn_request_current - 1))" -- \
+                __MN_QUERY_DEADLINE_LINE__      --current "$((_mn_request_current - 1))" -- \
                       "${request_words[@]}" 2>/dev/null
                     local provider_status=$?
                     print -rn -- "$marker"
@@ -346,10 +359,21 @@ namespace MemoriaNote.Cli.Commands
             var normalizedAdapter = adapter
                 .Replace("\r\n", "\n", StringComparison.Ordinal)
                 .Replace('\r', '\n');
-            output.Append(normalizedAdapter.Replace(
-                "__MN_COMMAND__",
-                EscapeCommandToken(rootName),
-                StringComparison.Ordinal))
+            var queryDeadlineArgument = queryDeadlineMilliseconds.HasValue
+                ? "      --query-deadline-ms " +
+                    queryDeadlineMilliseconds.Value.ToString(
+                        System.Globalization.CultureInfo.InvariantCulture) +
+                    " \\\n"
+                : string.Empty;
+            output.Append(normalizedAdapter
+                .Replace(
+                    "__MN_COMMAND__",
+                    EscapeCommandToken(rootName),
+                    StringComparison.Ordinal)
+                .Replace(
+                    "__MN_QUERY_DEADLINE_LINE__",
+                    queryDeadlineArgument,
+                    StringComparison.Ordinal))
                 .Append('\n');
         }
 

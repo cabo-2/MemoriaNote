@@ -65,6 +65,26 @@ public sealed class ZshCompletionAdapterTests
             "MissingFinalLf");
     }
 
+    /// <summary>Verifies an explicit generated deadline reaches the provider once.</summary>
+    [Test]
+    public void GeneratedDeadline_IsPassedAsOneLiteralProviderArgument()
+    {
+        var result = RunAdapter(
+            "mn-completion-candidates\t1\nend\t0\n",
+            0,
+            createProvider: true,
+            current: 3,
+            new[] { "mn", "use", string.Empty },
+            generatedDeadlineMilliseconds: 500);
+
+        Assert.That(result.RequestArguments, Is.EqualTo(new[]
+        {
+            "completion", "candidates", "--protocol", "1",
+            "--query-deadline-ms", "500",
+            "--current", "2", "--", "mn", "use", string.Empty
+        }));
+    }
+
     /// <summary>Verifies use requests and decoded candidates remain array data.</summary>
     [TestCaseSource(nameof(UseRequests))]
     public void UseCompletion_PassesContextAndCandidateAsData(
@@ -1174,6 +1194,7 @@ public sealed class ZshCompletionAdapterTests
         IReadOnlyList<string> tokens,
         bool useRealProvider = false,
         int? realProviderDeadlineMilliseconds = null,
+        int? generatedDeadlineMilliseconds = null,
         string? groupFormat = null,
         Action<string>? configureRealWorkspace = null,
         bool recordStaticSpecifications = false,
@@ -1203,7 +1224,7 @@ public sealed class ZshCompletionAdapterTests
             var requestPath = Path.Combine(root, "request.txt");
             File.WriteAllText(
                 completionPath,
-                GenerateProductionScript(),
+                GenerateProductionScript(generatedDeadlineMilliseconds),
                 new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             File.WriteAllText(
                 driverPath,
@@ -1438,7 +1459,7 @@ public sealed class ZshCompletionAdapterTests
         }
     }
 
-    static string GenerateProductionScript()
+    static string GenerateProductionScript(int? queryDeadlineMilliseconds = null)
     {
         var tree = CliCommandTreeFactory.Create(
             () => throw new InvalidOperationException(
@@ -1461,7 +1482,10 @@ public sealed class ZshCompletionAdapterTests
                 .Concat(ApiV1TransferCommandFactory.Create(
                     () => throw new InvalidOperationException(
                         "Completion generation must not create API operations."))));
-        return ZshCompletionGenerator.Generate(tree.RootCommand, tree.Metadata);
+        return ZshCompletionGenerator.Generate(
+            tree.RootCommand,
+            tree.Metadata,
+            queryDeadlineMilliseconds);
     }
 
     static string GetCliAssemblyPath() =>
