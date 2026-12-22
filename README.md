@@ -21,13 +21,13 @@ together; `mn` depends on the platform-native SQLite library beside it.
 ### Linux
 
 Extract the archive into a versioned application directory and link the executable from a directory
-on `PATH`. For release `v0.7.0`:
+on `PATH`. For release `v0.8.0`:
 
 ```bash
-tar -xzf mn-v0.7.0-linux-x64.tar.gz
+tar -xzf mn-v0.8.0-linux-x64.tar.gz
 mkdir -p "$HOME/.local/lib/memoria-note" "$HOME/.local/bin"
-mv mn-v0.7.0-linux-x64 "$HOME/.local/lib/memoria-note/0.7.0"
-ln -s "$HOME/.local/lib/memoria-note/0.7.0/mn" "$HOME/.local/bin/mn"
+mv mn-v0.8.0-linux-x64 "$HOME/.local/lib/memoria-note/0.8.0"
+ln -s "$HOME/.local/lib/memoria-note/0.8.0/mn" "$HOME/.local/bin/mn"
 mn --version
 ```
 
@@ -35,8 +35,8 @@ Ensure `$HOME/.local/bin` is on `PATH` before running `mn`.
 
 ### Windows
 
-Extract `mn-v0.7.0-win-x64.zip` into a versioned directory such as
-`%LOCALAPPDATA%\Programs\MemoriaNote\0.7.0`, add that complete directory to the user `PATH`, open a
+Extract `mn-v0.8.0-win-x64.zip` into a versioned directory such as
+`%LOCALAPPDATA%\Programs\MemoriaNote\0.8.0`, add that complete directory to the user `PATH`, open a
 new terminal, and run:
 
 ```powershell
@@ -48,13 +48,13 @@ update, rollback, and uninstall instructions.
 
 ## Migrating format 1 notebooks
 
-Memoria Note `v0.3.0` introduced notebook format `2`, which remains the current format in `v0.7.0`.
+Memoria Note `v0.3.0` introduced notebook format `2`, which remains the current format in `v0.8.0`.
 Existing format `1` notebooks must be migrated to format `2` before use. See
 [Schema v1 to v2 migration](reference/migration/schema-v1-to-v2.md) for details.
 
 ## Check and repair notebooks
 
-Memoria Note `v0.7.0` can check a format `2` notebook without changing it and can rebuild safely
+Memoria Note `v0.8.0` can check a format `2` notebook without changing it and can rebuild safely
 readable authoritative data into a separate, fully validated notebook:
 
 ```bash
@@ -102,8 +102,9 @@ mn get README.md exported-README.md
 
 ## CLI API v1
 
-`v0.7.0` provides the stable, versioned JSON process API for external applications. Each invocation
-performs one operation and returns a typed JSON result with a stable error code and exit status:
+The stable, versioned JSON process API introduced in `v0.7.0` remains available in `v0.8.0`.
+Each invocation performs one operation and returns a typed JSON result with a stable error code and
+exit status:
 
 ```bash
 mn api v1 workspace.status --workspace ./notes
@@ -133,9 +134,10 @@ mkdir -p "$HOME/.local/share/zsh/site-functions"
 mn completion zsh > "$HOME/.local/share/zsh/site-functions/_mn"
 ```
 
-The generated function combines command metadata with bounded, read-only notebook, page, Page ID,
-and tag candidates. The candidate query deadline defaults to 200 ms. On slower local storage,
-measure the workspace and generate a script with the recommended explicit deadline:
+The generated function supports zsh 5.9 or later and combines command metadata with bounded,
+read-only notebook, page, Page ID, and tag candidates. The candidate query deadline defaults to
+200 ms. On slower local storage, measure the workspace and generate a script with the recommended
+explicit deadline:
 
 ```bash
 mn notebooks benchmark --workspace ./notes
@@ -155,7 +157,11 @@ autoload -Uz compinit
 compinit
 ```
 
-Restart zsh after changing the file. Regenerate `_mn` whenever `mn` is updated.
+Restart zsh after changing the file. Regenerate `_mn` whenever `mn` is updated so the generated
+adapter and installed provider use the same protocol revision. A failed, unavailable, timed-out, or
+incompatible provider silently removes only dynamic candidates; static completion and normal CLI
+entry remain available. To uninstall completion, remove `_mn` and remove the `fpath` entry if the
+directory is no longer used.
 
 ## Documentation
 
@@ -187,7 +193,7 @@ dotnet test MemoriaNote.sln --no-build
 ```
 
 Repository builds are development builds and display a version such as
-`0.7.0-dev+1a2b3c4`. Release archives display the corresponding release version without the
+`0.8.0-dev+1a2b3c4`. Release archives display the corresponding release version without the
 development suffix.
 
 ## Release limits
@@ -198,8 +204,8 @@ development suffix.
 - macOS, Arm, framework-dependent, managed self-contained, and ReadyToRun distributions are not
   provided.
 - Installers and package-manager packages are not provided.
-- Static and bounded dynamic completion are provided for zsh only. Bash, fish, and PowerShell
-  completion are not supported.
+- Static and bounded dynamic completion are provided for zsh 5.9 or later only. Bash, fish, and
+  PowerShell completion are not supported.
 - Notebook files should be kept on a local filesystem. SQLite behavior on network or synchronized
   storage depends on that filesystem.
 

@@ -6,7 +6,7 @@ must be completed before a draft GitHub Release is published.
 
 The supported release targets are the Native AOT `linux-x64` and `win-x64`
 archives. macOS, Arm, framework-dependent deployment, managed self-contained,
-ReadyToRun, installers, and package managers are out of scope for `v0.7.0`.
+ReadyToRun, installers, and package managers are out of scope for `v0.8.0`.
 The Linux package is built on Ubuntu 24.04 and supports Ubuntu 24.04 or later;
 the Windows package supports x64 Windows versions supported by .NET 10.
 
@@ -31,7 +31,8 @@ The smoke scenarios cover:
 - `notebooks check`, schema v2 migration rejection, `notebooks repair`, and repaired-content
   verification;
 - file-based archive v1 backup and restore;
-- zsh completion encoding and representative metadata;
+- zsh completion encoding, full dynamic workflow coverage, failure fallback, and actual zsh 5.9
+  adapter execution;
 - Native AOT executable format, absence of managed runtime files, and RID-specific SQLite native
   dependencies.
 
@@ -80,16 +81,16 @@ verifying a release candidate:
 
 ```console
 python3 .github/scripts/package-release.py \
-  --tag v0.7.0 \
+  --tag v0.8.0 \
   --rid linux-x64 \
   --deployment-kind native-aot
 
 python3 .github/scripts/verify-release-artifacts.py package \
-  --package-results artifacts/release/v0.7.0/package-results.json \
-  --publish-executable artifacts/release/v0.7.0/publish/linux-x64/mn \
+  --package-results artifacts/release/v0.8.0/package-results.json \
+  --publish-executable artifacts/release/v0.8.0/publish/linux-x64/mn \
   --rid linux-x64 \
   --deployment-kind native-aot \
-  --expected-version 0.7.0
+  --expected-version 0.8.0
 ```
 
 The local Linux run is authoritative only for `linux-x64`. A Linux host may
@@ -102,16 +103,16 @@ Run the following from PowerShell at the repository root:
 
 ```powershell
 python .github/scripts/package-release.py `
-  --tag v0.7.0 `
+  --tag v0.8.0 `
   --rid win-x64 `
   --deployment-kind native-aot
 
 python .github/scripts/verify-release-artifacts.py package `
-  --package-results artifacts/release/v0.7.0/package-results.json `
-  --publish-executable artifacts/release/v0.7.0/publish/win-x64/mn.exe `
+  --package-results artifacts/release/v0.8.0/package-results.json `
+  --publish-executable artifacts/release/v0.8.0/publish/win-x64/mn.exe `
   --rid win-x64 `
   --deployment-kind native-aot `
-  --expected-version 0.7.0
+  --expected-version 0.8.0
 ```
 
 GitHub Actions provides the routine native Windows result. Before the initial
@@ -207,6 +208,10 @@ to the user `PATH`.
 
 ## zsh completion rehearsal
 
+The supported completion target for this release is zsh 5.9 or later on the supported Linux
+environment. Windows artifact verification covers the shell-independent provider and protocol but
+does not require zsh.
+
 Generate completion from the installed `mn` of the same release version:
 
 ```console
@@ -230,6 +235,12 @@ compinit
 - [ ] Complete the root command, a representative subcommand, `--workspace`,
       one fixed value such as `--on-conflict replace`, and representative notebook, page, Page ID,
       and tag candidates.
+- [ ] Complete representative `find`, `edit`, `new`, `rename`, `delete`, `put`, `get`, and `tags`
+      workflows, including tag-conditioned pages and mutation-specific tag sets.
+- [ ] Confirm spaces, Unicode, quotes, dollar signs, brackets, and glob metacharacters remain data
+      and do not execute shell code.
+- [ ] Confirm unavailable, nonzero, malformed, timed-out, and corrupt-state providers remove only
+      dynamic candidates while static options and normal command entry remain available.
 - [ ] Confirm the default script passes no query-deadline override, then generate
       `mn completion zsh --query-deadline-ms 500` and confirm the provider receives the exact value
       once.
@@ -254,14 +265,19 @@ Linux distribution and version:
 Linux shell and zsh version:
 Linux automated smoke result:
 Linux runtime-free/manual result:
+Linux benchmark report and recommendation:
+Linux default-deadline provider/zsh repetitions:
 
 Windows edition and version:
 PowerShell version:
 Windows automated smoke result:
 Windows runtime-free/manual result:
+Windows benchmark report and recommendation:
+Windows default-deadline provider repetitions:
 
 Install/update/uninstall result:
 Completion result:
+Default 200 ms decision:
 Notebook check/repair result:
 Page-tag workflow result:
 Text-transfer default mapping result:

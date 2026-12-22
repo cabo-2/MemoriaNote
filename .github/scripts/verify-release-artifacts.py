@@ -507,6 +507,7 @@ def run_zsh_completion_smoke(
     *,
     executable: Path,
     completion_script: bytes,
+    explicit_deadline_completion_script: bytes,
     workspace: Path,
     environment: dict[str, str],
     root: Path,
@@ -521,9 +522,40 @@ def run_zsh_completion_smoke(
     completion_directory.mkdir()
     completion_path = completion_directory / "_mn"
     completion_path.write_bytes(completion_script)
+    explicit_completion_directory = root / "zsh explicit completion"
+    explicit_completion_directory.mkdir()
+    explicit_completion_path = explicit_completion_directory / "_mn"
+    explicit_completion_path.write_bytes(explicit_deadline_completion_script)
+
+    failure_provider_directory = root / "zsh failure provider"
+    failure_provider_directory.mkdir()
+    failure_provider_path = failure_provider_directory / "mn"
+    failure_provider_path.write_text(
+        """#!/bin/sh
+case "$MN_ARTIFACT_PROVIDER_MODE" in
+  malformed)
+    printf 'mn-completion-candidates\\t2\\nend\\t0\\n'
+    ;;
+  record)
+    : > "$MN_ARTIFACT_PROVIDER_ARGUMENTS"
+    for argument in "$@"; do
+      printf '%s\\n' "$argument" >> "$MN_ARTIFACT_PROVIDER_ARGUMENTS"
+    done
+    printf 'mn-completion-candidates\\t1\\nend\\t0\\n'
+    ;;
+  *)
+    exit 7
+    ;;
+esac
+""",
+        encoding="utf-8",
+        newline="\n",
+    )
+    failure_provider_path.chmod(0o755)
+
     driver_path = completion_directory / "driver.zsh"
     driver_path.write_text(
-        """fpath=(\"$MN_ARTIFACT_COMPLETION_DIRECTORY\" $fpath)
+        """fpath=("$MN_ARTIFACT_COMPLETION_DIRECTORY" $fpath)
 autoload -Uz _mn
 
 _arguments() {
@@ -532,10 +564,26 @@ _arguments() {
       state=arguments
       line=($MN_ARTIFACT_COMMAND)
       ;;
-    _mn_use|_mn_ls|_mn_cat)
+    _mn_tags)
+      state=arguments
+      line=($MN_ARTIFACT_TAG_COMMAND)
+      ;;
+    _mn_notebooks)
+      state=arguments
+      line=($MN_ARTIFACT_NOTEBOOK_COMMAND)
+      ;;
+    _mn_use|_mn_ls|_mn_find|_mn_edit|_mn_new|_mn_rename|_mn_delete|\
+    _mn_put|_mn_get|_mn_tags_list|_mn_tags_show|_mn_tags_add|\
+    _mn_tags_remove|_mn_tags_replace|_mn_tags_clear|_mn_cat)
       state=mn_dynamic
       ;;
   esac
+  if [[ $MN_ARTIFACT_RECORD_SPECS = yes ]]; then
+    local specification
+    for specification in "$@"; do
+      print -r -- $'spec\t'"${funcstack[2]}"$'\t'"$specification"
+    done
+  fi
 }
 
 _describe() {
@@ -594,6 +642,7 @@ print -r -- $'status\\t'\"$?\"
         newline="\n",
     )
 
+    unsafe_page_name = "Other $x 'quote' [draft]* 日本"
     scenarios = (
         (
             ("mn", "use", ""),
@@ -612,6 +661,69 @@ print -r -- $'status\\t'\"$?\"
             ("group\tpage IDs", " -- Page 日本語"),
         ),
         (
+            ("mn", "find", "body", "--name", ""),
+            ("group\tpages", "candidate\tPage 日本語\tPage 日本語 -- "),
+        ),
+        (
+            ("mn", "edit", "Other"),
+            (
+                "group\tpages",
+                f"candidate\t{unsafe_page_name}\t{unsafe_page_name} -- ",
+            ),
+        ),
+        (
+            ("mn", "new", "draft", "--tag", "rev"),
+            ("group\ttags", "candidate\treview\treview"),
+        ),
+        (
+            ("mn", "rename", "Page"),
+            ("group\tpages", "candidate\tPage 日本語\tPage 日本語 -- "),
+        ),
+        (
+            ("mn", "rename", "Page 日本語", "replacement"),
+            ("status\t1",),
+        ),
+        (
+            ("mn", "delete", "--id", ""),
+            ("group\tpage IDs", " -- Page 日本語"),
+        ),
+        (
+            ("mn", "put", "input.txt", "--tag", "co"),
+            ("group\ttags", "candidate\tcommon\tcommon"),
+        ),
+        (
+            ("mn", "get", "Page"),
+            ("group\tpages", "candidate\tPage 日本語\tPage 日本語 -- "),
+        ),
+        (
+            ("mn", "tags", "list", "act"),
+            ("group\ttags", "candidate\tactive\tactive"),
+        ),
+        (
+            ("mn", "tags", "show", "Page"),
+            ("group\tpages", "candidate\tPage 日本語\tPage 日本語 -- "),
+        ),
+        (
+            ("mn", "tags", "add", "Page 日本語", "--tag", "rev"),
+            ("group\ttags", "candidate\treview\treview"),
+        ),
+        (
+            ("mn", "tags", "remove", "Page 日本語", "--tag", "act"),
+            ("group\ttags", "candidate\tactive\tactive"),
+        ),
+        (
+            ("mn", "tags", "replace", "Page 日本語", "--tag", "co"),
+            ("group\ttags", "candidate\tcommon\tcommon"),
+        ),
+        (
+            ("mn", "tags", "clear", "Page"),
+            ("group\tpages", "candidate\tPage 日本語\tPage 日本語 -- "),
+        ),
+        (
+            ("mn", "tags", "add", "--tag", "rev"),
+            ("status\t1",),
+        ),
+        (
             ("mn", "cat", "--notebook", "corrupt", ""),
             ("status\t1",),
         ),
@@ -623,6 +735,10 @@ print -r -- $'status\\t'\"$?\"
             completion_directory
         )
         scenario_environment["MN_ARTIFACT_COMMAND"] = tokens[1]
+        if tokens[1] == "tags":
+            scenario_environment["MN_ARTIFACT_TAG_COMMAND"] = tokens[2]
+        if tokens[1] == "notebooks":
+            scenario_environment["MN_ARTIFACT_NOTEBOOK_COMMAND"] = tokens[2]
         result = run_command(
             executable=Path(zsh_path),
             arguments=("-f", str(driver_path), str(len(tokens)), *tokens),
@@ -635,6 +751,70 @@ print -r -- $'status\\t'\"$?\"
         require_not_contains(result, "function-called")
         for fragment in expected_fragments:
             require_contains(result, fragment)
+
+    unavailable_provider_directory = root / "empty provider path"
+    unavailable_provider_directory.mkdir()
+    failure_scenarios = (
+        (unavailable_provider_directory, None),
+        (failure_provider_directory, "malformed"),
+        (failure_provider_directory, "nonzero"),
+    )
+    for provider_path, provider_mode in failure_scenarios:
+        scenario_environment = environment.copy()
+        scenario_environment["PATH"] = str(provider_path)
+        scenario_environment["MN_ARTIFACT_COMPLETION_DIRECTORY"] = str(
+            completion_directory
+        )
+        scenario_environment["MN_ARTIFACT_COMMAND"] = "use"
+        scenario_environment["MN_ARTIFACT_RECORD_SPECS"] = "yes"
+        if provider_mode is not None:
+            scenario_environment["MN_ARTIFACT_PROVIDER_MODE"] = provider_mode
+        result = run_command(
+            executable=Path(zsh_path),
+            arguments=("-f", str(driver_path), "3", "mn", "use", ""),
+            working_directory=workspace,
+            environment=scenario_environment,
+            timeout_seconds=timeout_seconds,
+        )
+        require_exit_code(result, 0)
+        require_empty_stderr(result)
+        require_contains(result, "spec\t_mn_use\t1:notebook:->mn_dynamic")
+        require_contains(result, "status\t1")
+        require_not_contains(result, "function-called")
+
+    provider_arguments_path = root / "explicit deadline provider arguments.txt"
+    explicit_environment = environment.copy()
+    explicit_environment["PATH"] = str(failure_provider_directory)
+    explicit_environment["MN_ARTIFACT_COMPLETION_DIRECTORY"] = str(
+        explicit_completion_directory
+    )
+    explicit_environment["MN_ARTIFACT_COMMAND"] = "use"
+    explicit_environment["MN_ARTIFACT_PROVIDER_MODE"] = "record"
+    explicit_environment["MN_ARTIFACT_PROVIDER_ARGUMENTS"] = str(
+        provider_arguments_path
+    )
+    explicit_result = run_command(
+        executable=Path(zsh_path),
+        arguments=("-f", str(driver_path), "3", "mn", "use", ""),
+        working_directory=workspace,
+        environment=explicit_environment,
+        timeout_seconds=timeout_seconds,
+    )
+    require_exit_code(explicit_result, 0)
+    require_empty_stderr(explicit_result)
+    require_contains(explicit_result, "status\t1")
+    explicit_arguments = provider_arguments_path.read_text(
+        encoding="utf-8"
+    ).splitlines()
+    deadline_indexes = [
+        index
+        for index, argument in enumerate(explicit_arguments)
+        if argument == "--query-deadline-ms"
+    ]
+    if deadline_indexes != [4] or explicit_arguments[5:6] != ["500"]:
+        raise VerificationError(
+            "actual zsh did not pass the explicit 500 ms provider deadline exactly once"
+        )
 
 
 def require_file_bytes(path: Path, expected: bytes, purpose: str) -> None:
@@ -905,6 +1085,7 @@ def run_artifact_smoke(
     if b"--query-deadline-ms" in default_provider_invocation:
         raise VerificationError("default completion script overrode the provider deadline")
 
+    explicit_deadline_completion_script: bytes | None = None
     for deadline in ("1", "200", "500", "5000"):
         explicit_completion = invoke(
             "completion", "zsh", "--query-deadline-ms", deadline
@@ -921,6 +1102,11 @@ def run_artifact_smoke(
             raise VerificationError(
                 f"explicit completion deadline {deadline} was not passed exactly once"
             )
+        if deadline == "500":
+            explicit_deadline_completion_script = explicit_completion.standard_output
+
+    if explicit_deadline_completion_script is None:
+        raise VerificationError("explicit completion deadline fixture was not generated")
 
     for deadline in ("0", "5001", "not-an-integer"):
         invalid_deadline = invoke(
@@ -1116,6 +1302,23 @@ Path(sys.argv[-1]).write_text(
     require_empty_stderr(new_page)
     require_contains(new_page, f'Created page "{page_name}"')
 
+    unsafe_page_name = "Other $x 'quote' [draft]* 日本"
+    second_page = invoke(
+        "new",
+        unsafe_page_name,
+        "--tag",
+        "common",
+        "--tag",
+        "review",
+        "--editor",
+        sys.executable,
+        f"--editor-arg={editor_helper}",
+        "--editor-arg={file}",
+    )
+    require_exit_code(second_page, 0)
+    require_empty_stderr(second_page)
+    require_contains(second_page, f'Created page "{unsafe_page_name}"')
+
     corrupt_notebook = workspace / "corrupt.mnote"
     corrupt_notebook.write_text("not a SQLite database", encoding="utf-8")
     failure_workspace = root / "completion failure workspace"
@@ -1173,6 +1376,123 @@ Path(sys.argv[-1]).write_text(
     ):
         raise VerificationError("artifact provider did not return the cat Page ID")
 
+    provider_coverage = (
+        (
+            "find page pattern",
+            ("mn", "find", "body", "--name", ""),
+            "page-name-pattern",
+            None,
+            page_name,
+        ),
+        ("edit page", ("mn", "edit", "Page"), "page-name", page_name, None),
+        (
+            "new tag",
+            ("mn", "new", "draft", "--tag", "rev"),
+            "tag-label",
+            "review",
+            None,
+        ),
+        (
+            "rename page",
+            ("mn", "rename", "Page"),
+            "page-name",
+            page_name,
+            None,
+        ),
+        (
+            "delete Page ID",
+            ("mn", "delete", "--id", ""),
+            "page-id",
+            None,
+            None,
+        ),
+        ("get page", ("mn", "get", "Page"), "page-name", page_name, None),
+        (
+            "put tag",
+            ("mn", "put", "input.txt", "--tag", "co"),
+            "tag-label",
+            "common",
+            None,
+        ),
+        (
+            "tag catalog",
+            ("mn", "tags", "list", "act"),
+            "tag-pattern",
+            None,
+            "active",
+        ),
+        (
+            "tag target",
+            ("mn", "tags", "show", "Page"),
+            "page-name",
+            page_name,
+            None,
+        ),
+        (
+            "tag add set",
+            ("mn", "tags", "add", page_name, "--tag", "rev"),
+            "tag-label",
+            "review",
+            None,
+        ),
+        (
+            "tag remove set",
+            ("mn", "tags", "remove", page_name, "--tag", "act"),
+            "tag-label",
+            "active",
+            None,
+        ),
+        (
+            "tag replace set",
+            ("mn", "tags", "replace", page_name, "--tag", "co"),
+            "tag-label",
+            "common",
+            None,
+        ),
+        (
+            "tag clear target",
+            ("mn", "tags", "clear", "Page"),
+            "page-name",
+            page_name,
+            None,
+        ),
+        (
+            "administrative notebook",
+            ("mn", "notebooks", "backup", "--notebook", "artifact"),
+            "notebook",
+            notebook_name,
+            None,
+        ),
+    )
+    for (
+        label,
+        tokens,
+        expected_kind,
+        expected_value,
+        expected_display,
+    ) in provider_coverage:
+        candidates = invoke_candidates(tokens, len(tokens) - 1)
+        if not any(
+            kind == expected_kind
+            and (expected_value is None or value == expected_value)
+            and (expected_display is None or display == expected_display)
+            for kind, value, display, _ in candidates
+        ):
+            raise VerificationError(
+                f"artifact provider did not return the {label} candidate"
+            )
+
+    for tokens in (
+        ("mn", "rename", page_name, "replacement"),
+        ("mn", "tags", "add", "--tag", "rev"),
+    ):
+        candidates = invoke_candidates(tokens, len(tokens) - 1)
+        if candidates:
+            raise VerificationError(
+                "artifact provider returned candidates for a new value or "
+                "unresolved mutation target"
+            )
+
     corrupt_candidates = invoke_candidates(
         ("mn", "cat", "--notebook", "corrupt", ""),
         4,
@@ -1191,6 +1511,9 @@ Path(sys.argv[-1]).write_text(
         run_zsh_completion_smoke(
             executable=executable,
             completion_script=completion.standard_output,
+            explicit_deadline_completion_script=(
+                explicit_deadline_completion_script
+            ),
             workspace=workspace,
             environment=environment,
             root=root,
