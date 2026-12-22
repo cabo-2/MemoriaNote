@@ -164,6 +164,10 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Install zsh for artifact verification
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes zsh
+
       - name: Package Native AOT release archive
         run: >-
           python .github/scripts/package-release.py
