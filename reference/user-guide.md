@@ -1,6 +1,6 @@
 # Memoria Note user guide
 
-This guide documents the public command-line interface for Memoria Note `v0.7.0`. Use
+This guide documents the public command-line interface for Memoria Note `v0.8.0`. Use
 `mn --help` and `mn <command> --help` for concise syntax at the terminal. This guide is the
 maintained reference for installation, workflows, operations, recovery, and process behavior.
 
@@ -70,21 +70,21 @@ the expected tag and RID.
 On Windows, calculate the archive digest and compare it with the matching line in `SHA256SUMS`:
 
 ```powershell
-Get-FileHash .\mn-v0.7.0-win-x64.zip -Algorithm SHA256
-Select-String "mn-v0.7.0-win-x64.zip" .\SHA256SUMS
+Get-FileHash .\mn-v0.8.0-win-x64.zip -Algorithm SHA256
+Select-String "mn-v0.8.0-win-x64.zip" .\SHA256SUMS
 ```
 
 The hexadecimal values must be equal, ignoring letter case.
 
 ### Linux installation
 
-Install each release beside earlier versions and expose it through a symbolic link. For `v0.7.0`:
+Install each release beside earlier versions and expose it through a symbolic link. For `v0.8.0`:
 
 ```bash
-tar -xzf mn-v0.7.0-linux-x64.tar.gz
+tar -xzf mn-v0.8.0-linux-x64.tar.gz
 mkdir -p "$HOME/.local/lib/memoria-note" "$HOME/.local/bin"
-mv mn-v0.7.0-linux-x64 "$HOME/.local/lib/memoria-note/0.7.0"
-ln -s "$HOME/.local/lib/memoria-note/0.7.0/mn" "$HOME/.local/bin/mn"
+mv mn-v0.8.0-linux-x64 "$HOME/.local/lib/memoria-note/0.8.0"
+ln -s "$HOME/.local/lib/memoria-note/0.8.0/mn" "$HOME/.local/bin/mn"
 mn --version
 ```
 
@@ -97,7 +97,7 @@ beside it.
 Extract the ZIP, then move or rename its complete root directory to a versioned location such as:
 
 ```text
-%LOCALAPPDATA%\Programs\MemoriaNote\0.7.0
+%LOCALAPPDATA%\Programs\MemoriaNote\0.8.0
 ```
 
 Add that version directory—not just `mn.exe`—to the user `PATH`. Open a new terminal and verify the
@@ -121,11 +121,12 @@ For an application rollback, point the Linux link or Windows `PATH` entry back t
 intact version. Installing, updating, rolling back, or removing the application does not alter
 workspaces, notebook files, workspace selection, or user configuration.
 
-`v0.7.0` adds CLI API v1 but does not change the notebook, archive, workspace configuration, user
-configuration, or application package formats. A retained `v0.6.0` installation is therefore the
-supported immediate application rollback target. API v1 clients require `v0.7.0` or later; do not
-route them to a rolled-back executable. The default flat text import/export name mapping introduced
-in `v0.6.0` remains unchanged.
+`v0.8.0` adds bounded dynamic zsh completion and the notebook benchmark but does not change the
+notebook, archive, workspace configuration, user configuration, CLI API v1, or application package
+formats. A retained `v0.7.0` installation is therefore the supported immediate application rollback
+target. Dynamic completion and the benchmark require `v0.8.0`; after rollback, regenerate `_mn`
+from the `v0.7.0` executable before using completion. API v1 clients continue to require `v0.7.0`
+or later. The default flat text import/export name mapping introduced in `v0.6.0` remains unchanged.
 
 Before moving from a format `1` release to a format `2` release, keep the original notebook or a
 CM1 archive; migration creates a separate format `2` notebook. For later updates, create a native CM2
@@ -801,7 +802,7 @@ Archive v1 is a logical backup of every authoritative value in one notebook; it 
 SQLite file bytes. It is validated before publication and fully validated before a restore target
 is created. Checksums detect corruption but do not authenticate the archive's source.
 
-The native `v0.3.0` through `v0.7.0` tuple is archive format `1`, content model `2`, and source
+The native `v0.3.0` through `v0.8.0` tuple is archive format `1`, content model `2`, and source
 notebook format `2`.
 The legacy tuple `(1, 1, "1")` is read only by explicit migration. Mixed and unknown tuples are
 rejected rather than interpreted as a nearby version. The normative layout and compatibility
@@ -839,6 +840,21 @@ mkdir -p "$HOME/.local/share/zsh/site-functions"
 mn completion zsh > "$HOME/.local/share/zsh/site-functions/_mn"
 ```
 
+The generated script uses the provider's default 200 ms query deadline. To assess slower local
+storage, run the fixed diagnostic in the target workspace and regenerate the script only when its
+recommendation is greater than 200 ms:
+
+```console
+mn notebooks benchmark --workspace /path/to/workspace
+mn completion zsh --query-deadline-ms 500 \
+  > "$HOME/.local/share/zsh/site-functions/_mn"
+```
+
+The benchmark does not change existing notebooks or selection and does not automatically shorten
+its workload or stop at an elapsed-time cutoff. It removes only its own temporary notebook and
+reports any cleanup failure. A recommendation is specific to the measured machine, filesystem,
+workspace location, and load; rerun it after a material storage or environment change.
+
 Add the directory to `fpath` before `compinit` in `~/.zshrc`:
 
 ```zsh
@@ -852,10 +868,18 @@ Start a new shell after changing the configuration. After updating Memoria Note,
 with the newly installed executable. To uninstall completion, remove `_mn`; remove the `fpath`
 entry as well if the directory is no longer used.
 
-Completion supports zsh only. It combines command metadata, fixed values, suitable native paths,
-and bounded read-only notebook, page, Page ID, and tag candidates. Dynamic lookup failures are
-silent and leave static completion available. Bash, fish, and PowerShell completion are not
-supported.
+Completion supports zsh 5.9 or later on the supported Linux environment. It combines command
+metadata, fixed values, suitable native paths, and bounded read-only notebook, page, Page ID, and
+tag candidates. Notebook candidates are offered for `use` and `--notebook`; exact page names, Page
+IDs, tag filters, and mutation-specific literal tag sets are offered only where the command accepts
+them. New notebook, page, and tag values remain user input and intentionally receive no dynamic
+candidate. `mn api v1` retains only command, option, fixed-value, and native path completion.
+
+Candidate queries are advisory and never make the returned set authoritative. A command entered
+manually still performs its normal current-state validation. Missing, invalid, unsupported, or
+corrupt state, provider timeout or failure, malformed output, and protocol mismatch are silent and
+leave static completion and normal command entry available. Bash, fish, and PowerShell completion
+are not supported.
 
 ## Automation and the CLI process contract
 
@@ -1050,7 +1074,8 @@ directory changes which `config.toml` the process uses; it does not change the w
   outside the initial support contract.
 - Workspaces are flat. Notebook discovery does not recurse into subdirectories.
 - Text import and export are flat and do not carry tags or full page identity metadata.
-- Static zsh completion is the only supported shell completion and does not query persisted data.
+- Static and bounded dynamic completion are supported for zsh 5.9 or later; other shells are not
+  supported in this release.
 - There is no installer, automatic updater, package-manager package, or automatic data migration.
 - CLI API v1 performs one operation per process; there is no batch, persistent-process, or REST
   interface.
