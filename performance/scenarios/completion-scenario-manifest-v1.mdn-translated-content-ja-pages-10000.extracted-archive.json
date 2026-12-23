@@ -266,9 +266,7 @@
           "prefixClass": "empty",
           "candidateKind": "page-name-pattern",
           "candidateCount": 100,
-          "requiredValues": [
-            "Glossary/Falsy"
-          ]
+          "requiredValues": []
         }
       },
       "warmupCount": 3,

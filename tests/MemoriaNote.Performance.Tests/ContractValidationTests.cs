@@ -115,6 +115,16 @@ public sealed class ContractValidationTests
                 scenarios.Count(scenario =>
                     scenario.Expected.Completion?.CandidateCount == 100),
                 Is.GreaterThanOrEqualTo(8));
+            Assert.That(
+                scenarios.Single(scenario => scenario.ScenarioId ==
+                    "completion-page-pattern-empty.mdn-translated-content-ja." +
+                    "extracted-archive").Expected.Completion!.RequiredValues,
+                Is.Empty);
+            Assert.That(
+                scenarios.Single(scenario => scenario.ScenarioId ==
+                    "completion-page-pattern-one.mdn-translated-content-ja." +
+                    "extracted-archive").Expected.Completion!.RequiredValues,
+                Does.Contain("Glossary/Falsy"));
         }
     }
 
