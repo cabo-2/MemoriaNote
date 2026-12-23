@@ -164,6 +164,7 @@ internal sealed class PerformanceRunner
                             runRoot,
                             datasetDirectory,
                             options.DatasetArchivePath,
+                            options,
                             options.KeepTemporary,
                             cancellationToken);
                     }
@@ -235,7 +236,19 @@ internal sealed class PerformanceRunner
                 ExecutableSizeBytes = new FileInfo(executablePath).Length,
                 ArchiveSha256 = options.ArchivePath == null
                     ? null
-                    : await ContentHasher.HashFileAsync(options.ArchivePath, cancellationToken)
+                    : await ContentHasher.HashFileAsync(options.ArchivePath, cancellationToken),
+                CompletionProtocolVersion = options.CompletionProtocolVersion,
+                CompletionScriptSha256 = options.CompletionScriptPath == null
+                    ? null
+                    : await ContentHasher.HashFileAsync(
+                        options.CompletionScriptPath,
+                        cancellationToken),
+                ZshVersion = options.ZshVersion,
+                ZshExecutableSha256 = options.ZshExecutablePath == null
+                    ? null
+                    : await ContentHasher.HashFileAsync(
+                        options.ZshExecutablePath,
+                        cancellationToken)
             },
             Environment = EnvironmentProbe.Capture(
                 options.EnvironmentLabel,
@@ -250,6 +263,7 @@ internal sealed class PerformanceRunner
         string runRoot,
         string? datasetDirectory,
         string? datasetArchivePath,
+        RunOptions options,
         bool keepTemporary,
         CancellationToken cancellationToken)
     {
@@ -265,10 +279,13 @@ internal sealed class PerformanceRunner
                     CreateTrialName(scenario.ScenarioId, "shared"),
                     datasetDirectory,
                     datasetArchivePath,
+                    executablePath,
+                    options.ZshExecutablePath,
+                    options.CompletionScriptPath,
+                    options.ZshDriverPath,
                     keepTemporary);
                 var arrangeIssue = await ArrangeAsync(
                     scenario,
-                    executablePath,
                     reusedContext,
                     cancellationToken);
                 if (arrangeIssue != null)
@@ -288,6 +305,10 @@ internal sealed class PerformanceRunner
                         CreateTrialName(scenario.ScenarioId, $"warmup-{warmup}"),
                         datasetDirectory,
                         datasetArchivePath,
+                        executablePath,
+                        options.ZshExecutablePath,
+                        options.CompletionScriptPath,
+                        options.ZshDriverPath,
                         keepTemporary)
                     : null;
                 var context = trial ?? reusedContext!;
@@ -295,7 +316,6 @@ internal sealed class PerformanceRunner
                 {
                     var arrangeIssue = await ArrangeAsync(
                         scenario,
-                        executablePath,
                         context,
                         cancellationToken);
                     if (arrangeIssue != null)
@@ -309,7 +329,6 @@ internal sealed class PerformanceRunner
                 var warmupResult = await ExecuteCommandAsync(
                     scenario.Command,
                     scenario.Expected,
-                    executablePath,
                     context,
                     scenario.TimeoutMilliseconds,
                     cancellationToken);
@@ -330,6 +349,10 @@ internal sealed class PerformanceRunner
                         CreateTrialName(scenario.ScenarioId, $"sample-{sequence}"),
                         datasetDirectory,
                         datasetArchivePath,
+                        executablePath,
+                        options.ZshExecutablePath,
+                        options.CompletionScriptPath,
+                        options.ZshDriverPath,
                         keepTemporary)
                     : null;
                 var context = trial ?? reusedContext!;
@@ -337,7 +360,6 @@ internal sealed class PerformanceRunner
                 {
                     var arrangeIssue = await ArrangeAsync(
                         scenario,
-                        executablePath,
                         context,
                         cancellationToken);
                     if (arrangeIssue != null)
@@ -353,7 +375,6 @@ internal sealed class PerformanceRunner
                 var execution = await ExecuteCommandAsync(
                     scenario.Command,
                     scenario.Expected,
-                    executablePath,
                     context,
                     scenario.TimeoutMilliseconds,
                     cancellationToken);
@@ -401,7 +422,6 @@ internal sealed class PerformanceRunner
 
     async Task<string?> ArrangeAsync(
         ScenarioDefinition scenario,
-        string executablePath,
         TrialContext context,
         CancellationToken cancellationToken)
     {
@@ -410,7 +430,6 @@ internal sealed class PerformanceRunner
             var execution = await ExecuteCommandAsync(
                 step.Command,
                 step.Expected,
-                executablePath,
                 context,
                 scenario.TimeoutMilliseconds,
                 cancellationToken);
@@ -423,22 +442,27 @@ internal sealed class PerformanceRunner
     async Task<ValidatedExecution> ExecuteCommandAsync(
         ProcessCommandDefinition command,
         ExpectedProcessResult expected,
-        string executablePath,
         TrialContext context,
         int timeoutMilliseconds,
         CancellationToken cancellationToken)
     {
         var request = context.CreateRequest(
-            executablePath,
             command,
             TimeSpan.FromMilliseconds(timeoutMilliseconds));
         var execution = await _processExecutor.ExecuteAsync(request, cancellationToken);
-        return new ValidatedExecution(
-            execution,
-            ValidateExecution(execution, expected, context));
+        var validation = ValidateExecution(execution, expected, context);
+        var completion = expected.Completion == null ||
+            execution.Status != ProcessExecutionStatus.Valid
+            ? null
+            : CompletionOutputValidator.Validate(
+                execution.StandardOutput,
+                expected.Completion);
+        if (completion != null)
+            validation.AddRange(completion.Issues);
+        return new ValidatedExecution(execution, validation, completion);
     }
 
-    static IReadOnlyList<string> ValidateExecution(
+    static List<string> ValidateExecution(
         ProcessExecutionResult execution,
         ExpectedProcessResult expected,
         TrialContext context)
@@ -545,6 +569,8 @@ internal sealed class PerformanceRunner
             StandardErrorBytes = execution.Execution.StandardError.LongLength,
             PeakWorkingSetBytes = execution.Execution.PeakWorkingSetBytes,
             TotalProcessorTimeNanoseconds = execution.Execution.TotalProcessorTimeNanoseconds,
+            CandidateCount = execution.Completion?.CandidateCount,
+            EncodedResponseBytes = execution.Completion?.EncodedResponseBytes,
             SecondaryMetricUnavailableReason =
                 execution.Execution.SecondaryMetricUnavailableReason,
             Validation = new ValidationOutcome
@@ -570,6 +596,17 @@ internal sealed class PerformanceRunner
                     Variant = scenario.Comparison.Variant,
                     ExpectedLogicalItemCount =
                         scenario.Comparison.ExpectedLogicalItemCount
+                },
+            Completion = scenario.Expected.Completion == null
+                ? null
+                : new CompletionIdentity
+                {
+                    Variant = scenario.Expected.Completion.Variant,
+                    ProtocolVersion = scenario.Expected.Completion.ProtocolVersion,
+                    SemanticInput = scenario.Expected.Completion.SemanticInput,
+                    PrefixClass = scenario.Expected.Completion.PrefixClass,
+                    CandidateKind = scenario.Expected.Completion.CandidateKind,
+                    ExpectedCandidateCount = scenario.Expected.Completion.CandidateCount
                 },
             WarmupCount = scenario.WarmupCount,
             MeasurementCount = scenario.MeasurementCount,
@@ -654,6 +691,47 @@ internal sealed class PerformanceRunner
         }
         if (options.FixtureDescriptorPath != null && options.DatasetManifestPath == null)
             throw new ContractException("Tagged fixture measurements require --dataset-manifest.");
+        var requiresZsh = scenarios.Any(scenario =>
+            scenario.Command.Executable == "zsh" ||
+            scenario.Arrange.Any(step => step.Command.Executable == "zsh"));
+        if (requiresZsh)
+        {
+            if (options.ZshExecutablePath == null ||
+                !File.Exists(options.ZshExecutablePath))
+            {
+                throw new ContractException(
+                    "zsh scenarios require --zsh-executable <path>.");
+            }
+            if (options.CompletionScriptPath == null ||
+                !File.Exists(options.CompletionScriptPath))
+            {
+                throw new ContractException(
+                    "zsh scenarios require --completion-script <path>.");
+            }
+            if (options.ZshDriverPath == null || !File.Exists(options.ZshDriverPath))
+                throw new ContractException("zsh scenarios require --zsh-driver <path>.");
+            if (string.IsNullOrWhiteSpace(options.ZshVersion))
+                throw new ContractException("zsh scenarios require --zsh-version <text>.");
+        }
+        var completionExpectations = scenarios
+            .Select(scenario => scenario.Expected.Completion)
+            .Where(expectation => expectation != null)
+            .Select(expectation => expectation!)
+            .ToArray();
+        if (completionExpectations.Length > 0 &&
+            options.CompletionProtocolVersion == null)
+        {
+            throw new ContractException(
+                "completion scenarios require --completion-protocol-version <value>.");
+        }
+        if (options.CompletionProtocolVersion != null && completionExpectations.Any(
+            expectation => expectation.ProtocolVersion !=
+                options.CompletionProtocolVersion.Value))
+        {
+            throw new ContractException(
+                "The configured completion protocol version does not match every " +
+                "selected scenario.");
+        }
         if (File.Exists(options.OutputPath))
         {
             throw new ContractException(
@@ -762,7 +840,8 @@ internal sealed class PerformanceRunner
 
     sealed record ValidatedExecution(
         ProcessExecutionResult Execution,
-        IReadOnlyList<string> Validation);
+        IReadOnlyList<string> Validation,
+        CompletionValidation? Completion);
 
     sealed record ScenarioExecution(
         ScenarioResult Result,

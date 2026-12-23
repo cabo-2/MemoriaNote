@@ -1,0 +1,1123 @@
+{
+  "schemaVersion": "1",
+  "scenarios": [
+    {
+      "scenarioId": "completion-page-name-empty.mdn-translated-content-ja.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures 100 page-name candidates from the Japanese 10,000-page fixture.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "mdn-translated-content-ja",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "6",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "cat",
+          "--notebook",
+          "benchmark",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn cat <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "page-name",
+          "candidateCount": 100,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-page-name-one.mdn-translated-content-ja.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures one selective Japanese-corpus page-name candidate.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "mdn-translated-content-ja",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "6",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "cat",
+          "--notebook",
+          "benchmark",
+          "Glossary/Falsy"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn cat Glossary/Falsy",
+          "prefixClass": "selective",
+          "candidateKind": "page-name",
+          "candidateCount": 1,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-page-pattern-empty.mdn-translated-content-ja.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures 100 exact page-pattern candidates in the Japanese corpus.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "mdn-translated-content-ja",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "6",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 100,
+          "requiredValues": [
+            "Glossary/Falsy"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-page-pattern-one.mdn-translated-content-ja.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures one selective exact page-pattern candidate in the Japanese corpus.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "mdn-translated-content-ja",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "6",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "Glossary/Falsy"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls Glossary/Falsy",
+          "prefixClass": "selective",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 1,
+          "requiredValues": [
+            "Glossary/Falsy"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-page-id-one.mdn-translated-content-ja.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures one selective complete Page ID projection in the Japanese corpus.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page-id"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "mdn-translated-content-ja",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "7",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "cat",
+          "--notebook",
+          "benchmark",
+          "--id",
+          "aa44f"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn cat --id aa44f",
+          "prefixClass": "selective",
+          "candidateKind": "page-id",
+          "candidateCount": 1,
+          "requiredValues": [
+            "aa44fe01-ab3b-5409-8e9f-837a6506b0e3"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-page-id-ambiguous.mdn-translated-content-ja.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures the 100-candidate Page ID limit in the Japanese corpus.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page-id"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "mdn-translated-content-ja",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "7",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "cat",
+          "--notebook",
+          "benchmark",
+          "--id",
+          "a"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn cat --id a",
+          "prefixClass": "ambiguous",
+          "candidateKind": "page-id",
+          "candidateCount": 100,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-tag-empty.mdn-translated-content-ja.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures the 100-candidate tag hard limit in the Japanese corpus.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-tag"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "mdn-translated-content-ja",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "7",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls --tag <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "tag-pattern",
+          "candidateCount": 100,
+          "requiredValues": [
+            "games/anatomy"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-tag-one.mdn-translated-content-ja.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures one selective exact tag-pattern candidate in the Japanese corpus.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-tag"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "mdn-translated-content-ja",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "7",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "games/anatomy"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls --tag games/anatomy",
+          "prefixClass": "selective",
+          "candidateKind": "tag-pattern",
+          "candidateCount": 1,
+          "requiredValues": [
+            "games/anatomy"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-conditioned-common.mdn-translated-content-ja.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures 100 pages conditioned by the common web tag.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-conditioned"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "mdn-translated-content-ja",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "8",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "web",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls --tag web <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 100,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-conditioned-rare.mdn-translated-content-ja.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures one page conditioned by the rare games/anatomy tag.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-conditioned"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "mdn-translated-content-ja",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "8",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "games/anatomy",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls --tag games/anatomy <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 1,
+          "requiredValues": [
+            "Games/Anatomy"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-conditioned-and.mdn-translated-content-ja.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures the 100-candidate limit with web and web/api AND semantics.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-conditioned"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "mdn-translated-content-ja",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "10",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "web",
+          "--tag",
+          "web/api",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls --tag web --tag web/api <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 100,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-conditioned-zero.mdn-translated-content-ja.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures a zero-result conditioned page request in the Japanese corpus.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-conditioned"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "mdn-translated-content-ja",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "8",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "impossible",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls --tag impossible <empty>",
+          "prefixClass": "zero",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 0,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    }
+  ]
+}

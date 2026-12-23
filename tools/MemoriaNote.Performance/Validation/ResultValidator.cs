@@ -6,6 +6,16 @@ namespace MemoriaNote.Performance.Validation;
 
 internal static partial class ResultValidator
 {
+    static readonly HashSet<string> CompletionCandidateKinds =
+    [
+        "notebook",
+        "page-name",
+        "page-name-pattern",
+        "page-id",
+        "tag-label",
+        "tag-pattern"
+    ];
+
     internal static IReadOnlyList<string> Validate(PerformanceResultDocument result)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -46,6 +56,24 @@ internal static partial class ResultValidator
             issues.Add("target.executableSizeBytes must be positive.");
         if (result.Target.ArchiveSha256 != null)
             ValidateSha256(result.Target.ArchiveSha256, "target.archiveSha256", issues);
+        if (result.Target.CompletionProtocolVersion <= 0)
+            issues.Add("target.completionProtocolVersion must be positive when present.");
+        if (result.Target.CompletionScriptSha256 != null)
+        {
+            ValidateSha256(
+                result.Target.CompletionScriptSha256,
+                "target.completionScriptSha256",
+                issues);
+        }
+        if (result.Target.ZshVersion != null)
+            RequireText(result.Target.ZshVersion, "target.zshVersion", issues);
+        if (result.Target.ZshExecutableSha256 != null)
+        {
+            ValidateSha256(
+                result.Target.ZshExecutableSha256,
+                "target.zshExecutableSha256",
+                issues);
+        }
 
         if (result.Dataset != null)
         {
@@ -111,6 +139,39 @@ internal static partial class ResultValidator
                         $"{prefix}.comparison condition and variant are duplicated.");
                 }
             }
+            if (scenario.Completion != null)
+            {
+                if (scenario.Completion.Variant is not ("provider" or "zsh"))
+                    issues.Add($"{prefix}.completion.variant is not supported.");
+                if (scenario.Completion.ProtocolVersion <= 0)
+                    issues.Add($"{prefix}.completion.protocolVersion must be positive.");
+                RequireText(
+                    scenario.Completion.SemanticInput,
+                    $"{prefix}.completion.semanticInput",
+                    issues);
+                RequireText(
+                    scenario.Completion.PrefixClass,
+                    $"{prefix}.completion.prefixClass",
+                    issues);
+                if (scenario.Completion.ExpectedCandidateCount is < 0 or > 100)
+                {
+                    issues.Add(
+                        $"{prefix}.completion.expectedCandidateCount must be " +
+                        "between 0 and 100.");
+                }
+                if (scenario.Completion.ExpectedCandidateCount > 0)
+                {
+                    RequireText(
+                        scenario.Completion.CandidateKind!,
+                        $"{prefix}.completion.candidateKind",
+                        issues);
+                }
+                if (scenario.Completion.CandidateKind != null &&
+                    !CompletionCandidateKinds.Contains(scenario.Completion.CandidateKind))
+                {
+                    issues.Add($"{prefix}.completion.candidateKind is not supported.");
+                }
+            }
             RequireStatus(scenario.Status, $"{prefix}.status", issues);
             if (scenario.WarmupCount < 0)
                 issues.Add($"{prefix}.warmupCount cannot be negative.");
@@ -124,6 +185,32 @@ internal static partial class ResultValidator
 
         var hasInvalidScenario = result.ScenarioResults.Any(
             scenario => scenario.Status == "invalid");
+        var completionResults = result.ScenarioResults
+            .Where(scenario => scenario.Completion != null)
+            .ToArray();
+        if (completionResults.Length > 0 &&
+            result.Target.CompletionProtocolVersion == null)
+        {
+            issues.Add(
+                "target.completionProtocolVersion is required for completion results.");
+        }
+        if (result.Target.CompletionProtocolVersion != null && completionResults.Any(
+            scenario => scenario.Completion!.ProtocolVersion !=
+                result.Target.CompletionProtocolVersion.Value))
+        {
+            issues.Add(
+                "target.completionProtocolVersion does not match every completion result.");
+        }
+        if (completionResults.Any(scenario => scenario.Completion!.Variant == "zsh"))
+        {
+            if (result.Target.CompletionScriptSha256 == null ||
+                result.Target.ZshVersion == null ||
+                result.Target.ZshExecutableSha256 == null)
+            {
+                issues.Add(
+                    "zsh completion results require script and zsh target identities.");
+            }
+        }
         if ((result.Run.Status == "invalid") != hasInvalidScenario)
         {
             issues.Add(
@@ -184,6 +271,13 @@ internal static partial class ResultValidator
                 issues.Add($"{samplePath}.elapsedNanoseconds cannot be negative.");
             if (sample.StandardOutputBytes < 0 || sample.StandardErrorBytes < 0)
                 issues.Add($"{samplePath} stream byte counts cannot be negative.");
+            if (sample.CandidateCount is < 0 or > 100)
+                issues.Add($"{samplePath}.candidateCount must be between 0 and 100.");
+            if (sample.EncodedResponseBytes is < 0 or > 262144)
+            {
+                issues.Add(
+                    $"{samplePath}.encodedResponseBytes must be between 0 and 262144.");
+            }
             if (sample.Status is not (
                 "valid" or "timeout" or "cancelled" or "start-failure" or "invalid"))
             {
@@ -205,6 +299,23 @@ internal static partial class ResultValidator
                 issues.Add($"{prefix} does not contain the declared measurement count.");
             if (scenario.Samples.Any(sample => sample.Status != "valid"))
                 issues.Add($"{prefix} contains an invalid sample but is marked valid.");
+            if (scenario.Completion != null && scenario.Samples.Any(sample =>
+                sample.CandidateCount != scenario.Completion.ExpectedCandidateCount))
+            {
+                issues.Add($"{prefix} contains a mismatched completion candidate count.");
+            }
+            if (scenario.Completion?.Variant == "provider" && scenario.Samples.Any(
+                sample => sample.EncodedResponseBytes != sample.StandardOutputBytes))
+            {
+                issues.Add(
+                    $"{prefix} provider encoded response bytes must match stdout bytes.");
+            }
+            if (scenario.Completion?.Variant == "zsh" && scenario.Samples.Any(
+                sample => sample.EncodedResponseBytes != null))
+            {
+                issues.Add(
+                    $"{prefix} zsh samples cannot report provider response bytes.");
+            }
             if (scenario.Summary == null)
             {
                 issues.Add($"{prefix}.summary is required for a valid scenario.");

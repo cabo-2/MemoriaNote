@@ -50,7 +50,8 @@ DEFAULT_CACHE_ROOT = Path("performance/.cache")
 DEFAULT_RESULTS_ROOT = Path("performance/results")
 DEFAULT_REPORTS_ROOT = Path("performance/reports")
 DEFAULT_TEMPORARY_ROOT = Path("performance/.tmp/checkpoints")
-FIXTURE_SUPPORT_LEVELS = {"phase-14", "phase-16"}
+FIXTURE_SUPPORT_LEVELS = {"phase-14", "phase-16", "phase-17"}
+COMPLETION_SUPPORT_LEVELS = {"phase-17"}
 
 
 class WorkflowError(RuntimeError):
@@ -87,6 +88,15 @@ class FixtureInput:
     archive_path: Path
     descriptor_path: Path
     descriptor: dict
+
+
+@dataclass(frozen=True)
+class CompletionInput:
+    protocol_version: int
+    script_path: Path
+    driver_path: Path
+    zsh_path: Path
+    zsh_version: str
 
 
 @dataclass(frozen=True)
@@ -137,6 +147,45 @@ RUN_SPECS = (
         616,
     ),
 )
+
+COMPLETION_RUN_SPECS = (
+    RunSpec(
+        "completion-generic",
+        Path("performance/scenarios/completion-scenario-manifest-v1.extracted-archive.json"),
+    ),
+    RunSpec(
+        "completion-dotnet-docs-en",
+        Path(
+            "performance/scenarios/"
+            "completion-scenario-manifest-v1.dotnet-docs-en-pages-10000."
+            "extracted-archive.json"
+        ),
+        Path("performance/datasets/dotnet-docs-en/dataset-manifest.json"),
+        "pages-10000",
+        10000,
+        10000,
+        0,
+        34,
+    ),
+    RunSpec(
+        "completion-mdn-translated-content-ja",
+        Path(
+            "performance/scenarios/"
+            "completion-scenario-manifest-v1.mdn-translated-content-ja-pages-10000."
+            "extracted-archive.json"
+        ),
+        Path("performance/datasets/mdn-translated-content-ja/dataset-manifest.json"),
+        "pages-10000",
+        10000,
+        10000,
+        0,
+        616,
+    ),
+)
+
+
+def run_specs_for_support_level(value: object) -> tuple[RunSpec, ...]:
+    return COMPLETION_RUN_SPECS if value in COMPLETION_SUPPORT_LEVELS else RUN_SPECS
 
 
 def parse_arguments(arguments: Sequence[str]) -> argparse.Namespace:
@@ -841,6 +890,43 @@ def verify_product_version(
         raise WorkflowError("Artifact --version output does not match the profile.")
 
 
+def prepare_completion_input(
+    profile: Mapping[str, object],
+    executable: Path,
+    output_root: Path,
+) -> CompletionInput | None:
+    if profile["scenarioSupportLevel"] not in COMPLETION_SUPPORT_LEVELS:
+        return None
+    if profile["hostOs"] != "linux":
+        raise WorkflowError(
+            "Phase 17 completion performance measurement requires a Linux profile."
+        )
+    zsh_command = shutil.which("zsh")
+    if zsh_command is None:
+        raise WorkflowError("Phase 17 completion performance measurement requires zsh.")
+    zsh_path = Path(zsh_command).resolve()
+    version = run_command([str(zsh_path), "--version"], REPOSITORY_ROOT)
+    require_success(version, "zsh version preflight")
+    zsh_version = require_text(version.standard_output.strip(), "zsh version")
+
+    generated = run_command([str(executable), "completion", "zsh"], REPOSITORY_ROOT)
+    if generated.exit_code != 0 or generated.standard_error:
+        echo_command_result(generated)
+        raise WorkflowError("Published artifact completion generation failed.")
+    script = generated.standard_output
+    if not script or script.startswith("\ufeff") or "\r" in script or not script.endswith("\n"):
+        raise WorkflowError("Published artifact generated an invalid completion script.")
+    output_root.mkdir(parents=True, exist_ok=False)
+    script_path = output_root / "_mn"
+    script_path.write_text(script, encoding="utf-8", newline="\n")
+    driver_path = REPOSITORY_ROOT / Path(
+        "performance/scripts/zsh-completion-performance-driver.zsh"
+    )
+    if not driver_path.is_file():
+        raise WorkflowError("The zsh completion performance driver was not found.")
+    return CompletionInput(1, script_path, driver_path, zsh_path, zsh_version)
+
+
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -898,6 +984,7 @@ def runner_arguments(
     power_mode_note: str | None,
     keep_temporary: bool,
     fixture: FixtureInput | None = None,
+    completion: CompletionInput | None = None,
     scenario_ids: Sequence[str] = (),
 ) -> list[str]:
     arguments = runner_base_arguments(action)
@@ -951,6 +1038,21 @@ def runner_arguments(
                 str(fixture.descriptor_path),
             ]
         )
+    if completion is not None:
+        arguments.extend(
+            [
+                "--zsh-executable",
+                str(completion.zsh_path),
+                "--completion-script",
+                str(completion.script_path),
+                "--zsh-driver",
+                str(completion.driver_path),
+                "--completion-protocol-version",
+                str(completion.protocol_version),
+                "--zsh-version",
+                completion.zsh_version,
+            ]
+        )
     if power_mode_note:
         arguments.extend(["--power-mode-note", power_mode_note])
     if output_path is not None:
@@ -976,6 +1078,8 @@ def session_input_records(
     paths.update(
         spec.dataset_manifest for spec in specs if spec.dataset_manifest is not None
     )
+    if specs == COMPLETION_RUN_SPECS:
+        paths.add(Path("performance/scripts/zsh-completion-performance-driver.zsh"))
     for relative_path in sorted(paths, key=lambda value: value.as_posix()):
         path = REPOSITORY_ROOT / relative_path
         records.append(
@@ -983,6 +1087,8 @@ def session_input_records(
                 "kind": (
                     "scenario-manifest"
                     if "scenarios" in relative_path.parts
+                    else "zsh-driver"
+                    if relative_path.name.endswith("driver.zsh")
                     else "dataset-manifest"
                 ),
                 "path": relative_path.as_posix(),
@@ -1002,7 +1108,10 @@ def validate_operator_text(value: str, field: str) -> None:
         raise WorkflowError(f"{field} must be a non-empty single-line value.")
 
 
-def resolve_run_selection(arguments: argparse.Namespace) -> RunSelection:
+def resolve_run_selection(
+    arguments: argparse.Namespace,
+    specs: Sequence[RunSpec] = RUN_SPECS,
+) -> RunSelection:
     requested_scenarios = tuple(dict.fromkeys(getattr(arguments, "scenario", []) or []))
     requested_groups = tuple(
         dict.fromkeys(getattr(arguments, "scenario_group", []) or [])
@@ -1021,10 +1130,10 @@ def resolve_run_selection(arguments: argparse.Namespace) -> RunSelection:
 
     if not (requested_scenarios or requested_groups or requested_conditions):
         return RunSelection(
-            scenario_ids_by_spec={spec.name: () for spec in RUN_SPECS},
-            run_specs=tuple(spec.name for spec in RUN_SPECS),
+            scenario_ids_by_spec={spec.name: () for spec in specs},
+            run_specs=tuple(spec.name for spec in specs),
             fixture_run_specs=tuple(
-                spec.name for spec in RUN_SPECS if spec.fixture_scale is not None
+                spec.name for spec in specs if spec.fixture_scale is not None
             ),
             scenarios=(),
             groups=(),
@@ -1037,7 +1146,7 @@ def resolve_run_selection(arguments: argparse.Namespace) -> RunSelection:
     known_groups: set[str] = set()
     known_conditions: set[str] = set()
     fixture_run_specs: list[str] = []
-    for spec in RUN_SPECS:
+    for spec in specs:
         document = read_json(
             REPOSITORY_ROOT / spec.scenario_manifest,
             f"Scenario manifest for {spec.name}",
@@ -1093,7 +1202,7 @@ def resolve_run_selection(arguments: argparse.Namespace) -> RunSelection:
     return RunSelection(
         scenario_ids_by_spec=scenario_ids_by_spec,
         run_specs=tuple(
-            spec.name for spec in RUN_SPECS if spec.name in scenario_ids_by_spec
+            spec.name for spec in specs if spec.name in scenario_ids_by_spec
         ),
         fixture_run_specs=tuple(fixture_run_specs),
         scenarios=requested_scenarios,
@@ -1125,10 +1234,11 @@ def prepare_workflow(arguments: argparse.Namespace) -> None:
     repository_relative(profile_path)
     profile = load_artifact_profile(profile_path)
     validate_profile_host(profile, host)
+    specs = run_specs_for_support_level(profile["scenarioSupportLevel"])
     cache_root = resolve_from_repository(arguments.cache_root)
     restore = run_command(["dotnet", "restore", "MemoriaNote.sln"], REPOSITORY_ROOT)
     require_success(restore, "Solution restore")
-    for spec in RUN_SPECS:
+    for spec in specs:
         if spec.dataset_manifest is not None:
             prepare_dataset(REPOSITORY_ROOT / spec.dataset_manifest, cache_root)
     if arguments.artifact_input:
@@ -1198,15 +1308,14 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
     validate_operator_text(arguments.environment_label, "environment-label")
     if arguments.power_mode_note:
         validate_operator_text(arguments.power_mode_note, "power-mode-note")
-    selection = resolve_run_selection(arguments)
-    active_specs = tuple(
-        spec for spec in RUN_SPECS if spec.name in selection.run_specs
-    )
     host = detect_host()
     profile_path = resolve_from_repository(arguments.artifact_profile)
     repository_relative(profile_path)
     profile = load_artifact_profile(profile_path)
     validate_profile_host(profile, host)
+    specs = run_specs_for_support_level(profile["scenarioSupportLevel"])
+    selection = resolve_run_selection(arguments, specs)
+    active_specs = tuple(spec for spec in specs if spec.name in selection.run_specs)
     cache_root = resolve_from_repository(arguments.cache_root)
     results_root = resolve_from_repository(arguments.results_root)
     temporary_root = resolve_from_repository(arguments.temporary_root)
@@ -1262,6 +1371,11 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
             profile, artifact_input, work_root / "artifact"
         )
         verify_product_version(profile, executable)
+        completion = prepare_completion_input(
+            profile,
+            executable,
+            work_root / "completion",
+        )
         fixtures: dict[str, FixtureInput] = {}
         for spec in selected_tagged_fixture_specs(
             profile["scenarioSupportLevel"], selection, active_specs
@@ -1311,6 +1425,7 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
                     arguments.power_mode_note,
                     arguments.keep_temporary,
                     fixtures.get(spec.name),
+                    completion,
                     selected_ids,
                 ),
                 REPOSITORY_ROOT,
@@ -1333,6 +1448,7 @@ def run_workflow(arguments: argparse.Namespace) -> Path:
                     arguments.power_mode_note,
                     arguments.keep_temporary,
                     fixtures.get(spec.name),
+                    completion,
                     selected_ids,
                 ),
                 REPOSITORY_ROOT,
@@ -1495,7 +1611,9 @@ def validate_session_record(session: Mapping[str, object]) -> None:
                 raise WorkflowError(f"selection.{field} cannot contain duplicates.")
         if not isinstance(selection["full"], bool):
             raise WorkflowError("selection.full must be a boolean.")
-        known_specs = {spec.name for spec in RUN_SPECS}
+        known_specs = {
+            spec.name for spec in (*RUN_SPECS, *COMPLETION_RUN_SPECS)
+        }
         if not set(selection["runSpecs"]).issubset(known_specs):
             raise WorkflowError("selection.runSpecs contains an unknown run spec.")
         if not set(selection["fixtureRunSpecs"]).issubset(
@@ -1533,6 +1651,7 @@ def validate_session_record(session: Mapping[str, object]) -> None:
             "artifact-profile",
             "scenario-manifest",
             "dataset-manifest",
+            "zsh-driver",
         }:
             raise WorkflowError("Checkpoint input kind is not supported.")
         validate_relative_path(item["path"], "input.path")
@@ -1610,10 +1729,11 @@ def validate_session_record(session: Mapping[str, object]) -> None:
     if session["status"] == "valid":
         if runner is None:
             raise WorkflowError("Valid checkpoint session does not identify the runner.")
+        session_specs = run_specs_for_support_level(artifact["scenarioSupportLevel"])
         expected_names = (
             list(selection["runSpecs"])
             if isinstance(selection, dict)
-            else [spec.name for spec in RUN_SPECS]
+            else [spec.name for spec in session_specs]
         )
         if result_names != expected_names:
             raise WorkflowError("Valid checkpoint session does not contain every result.")
@@ -1624,7 +1744,7 @@ def validate_session_record(session: Mapping[str, object]) -> None:
             expected_fixture_results = (
                 list(selection["fixtureRunSpecs"])
                 if isinstance(selection, dict)
-                else [spec.name for spec in RUN_SPECS if spec.fixture_scale is not None]
+                else [spec.name for spec in session_specs if spec.fixture_scale is not None]
             )
         else:
             expected_fixture_results = []
@@ -1835,6 +1955,19 @@ def render_report(session: Mapping[str, object], results: Sequence[dict]) -> str
             f"| Archive SHA-256 | {code(target.get('archiveSha256', 'N/A'))} |",
             f"| Runner version | {markdown(run['runnerVersion'])} |",
             f"| Runner commit | {code(run['runnerCommit'])} |",
+        ]
+    )
+    completion_target_rows = (
+        ("Completion protocol", target.get("completionProtocolVersion")),
+        ("Generated completion script SHA-256", target.get("completionScriptSha256")),
+        ("zsh version", target.get("zshVersion")),
+        ("zsh executable SHA-256", target.get("zshExecutableSha256")),
+    )
+    for label, value in completion_target_rows:
+        if value is not None:
+            lines.append(f"| {label} | {code(value)} |")
+    lines.extend(
+        [
             "",
             "## Inputs",
             "",
@@ -1918,6 +2051,65 @@ def render_report(session: Mapping[str, object], results: Sequence[dict]) -> str
                 f"{format_milliseconds(summary.get('minNanoseconds'))} | "
                 f"{format_milliseconds(summary.get('maxNanoseconds'))} | "
                 f"{format_milliseconds(summary.get('arithmeticMeanNanoseconds'))} |"
+            )
+
+    completion_entries = []
+    for result, entry in zip(results, session_results, strict=True):
+        for scenario in result.get("scenarioResults", []):
+            completion = scenario.get("completion")
+            if isinstance(completion, dict):
+                completion_entries.append((entry["name"], scenario, completion))
+    if completion_entries:
+        lines.extend(
+            [
+                "",
+                "## Completion end-to-end characteristics",
+                "",
+                "Provider latency includes process startup, query, and protocol framing. "
+                "zsh latency additionally includes generated-script decode and candidate registration. "
+                "Peak working set is the measured root process and does not aggregate descendants.",
+                "",
+                "| Result | Semantic input | Variant | Prefix | Kind | Expected / observed candidates | n | p50 ms | p95 ms | encoded response bytes | stdout bytes | peak working set p50 |",
+                "| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for result_name, scenario, completion in completion_entries:
+            summary = scenario.get("summary") or {}
+            samples = scenario.get("samples") or []
+            candidate_values = [
+                sample["candidateCount"]
+                for sample in samples
+                if isinstance(sample.get("candidateCount"), int)
+            ]
+            response_values = [
+                sample["encodedResponseBytes"]
+                for sample in samples
+                if isinstance(sample.get("encodedResponseBytes"), int)
+            ]
+            stdout_values = [
+                sample["standardOutputBytes"]
+                for sample in samples
+                if isinstance(sample.get("standardOutputBytes"), int)
+            ]
+            peak_values = [
+                sample["peakWorkingSetBytes"]
+                for sample in samples
+                if isinstance(sample.get("peakWorkingSetBytes"), int)
+            ]
+            peak_p50 = nearest_rank(peak_values, 0.50)
+            observed = format_sample_bytes(candidate_values)
+            lines.append(
+                f"| {markdown(result_name)} | {markdown(completion.get('semanticInput', 'N/A'))} | "
+                f"{markdown(completion.get('variant', 'N/A'))} | "
+                f"{markdown(completion.get('prefixClass', 'N/A'))} | "
+                f"{markdown(completion.get('candidateKind', 'N/A'))} | "
+                f"{markdown(completion.get('expectedCandidateCount', 'N/A'))} / {observed} | "
+                f"{markdown(summary.get('sampleCount', 'N/A'))} | "
+                f"{format_milliseconds(summary.get('p50Nanoseconds'))} | "
+                f"{format_milliseconds(summary.get('p95Nanoseconds'))} | "
+                f"{format_sample_bytes(response_values)} | "
+                f"{format_sample_bytes(stdout_values)} | "
+                f"{markdown(peak_p50 if peak_p50 is not None else 'N/A')} |"
             )
 
     comparison_entries = []

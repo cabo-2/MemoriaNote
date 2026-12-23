@@ -11,6 +11,17 @@ internal static partial class ManifestValidators
         ["process-cold", "warm-reopen", "fresh-state", "os-cold-diagnostic"];
     static readonly HashSet<string> ResetPolicies = ["per-trial", "reuse-state"];
     static readonly HashSet<string> ApiJsonModes = ["single-document", "stream"];
+    static readonly HashSet<string> ExecutableKinds = ["target", "zsh"];
+    static readonly HashSet<string> CompletionVariants = ["provider", "zsh"];
+    static readonly HashSet<string> CompletionCandidateKinds =
+    [
+        "notebook",
+        "page-name",
+        "page-name-pattern",
+        "page-id",
+        "tag-label",
+        "tag-pattern"
+    ];
 
     internal static IReadOnlyList<string> Validate(ScenarioManifestDocument manifest)
     {
@@ -271,6 +282,8 @@ internal static partial class ManifestValidators
         string path,
         List<string> issues)
     {
+        if (!ExecutableKinds.Contains(command.Executable))
+            issues.Add($"{path}.executable is not supported.");
         if (command.Arguments.Any(argument => argument == null))
             issues.Add($"{path}.arguments cannot contain null.");
         RequireText(command.WorkingDirectory, $"{path}.workingDirectory", issues);
@@ -295,6 +308,8 @@ internal static partial class ManifestValidators
             issues.Add($"{path}.standardOutputLineCount cannot be negative.");
         if (expected.ApiJson != null)
             ValidateApiJson(expected.ApiJson, $"{path}.apiJson", issues);
+        if (expected.Completion != null)
+            ValidateCompletion(expected.Completion, $"{path}.completion", issues);
         for (var index = 0; index < expected.FileSystemEntries.Count; index++)
         {
             var entry = expected.FileSystemEntries[index];
@@ -309,6 +324,37 @@ internal static partial class ManifestValidators
             if (entry.SizeBytes < 0)
                 issues.Add($"{entryPath}.sizeBytes cannot be negative.");
             ValidateOptionalSha256(entry.Sha256, $"{entryPath}.sha256", issues);
+        }
+    }
+
+    static void ValidateCompletion(
+        CompletionExpectation expected,
+        string path,
+        List<string> issues)
+    {
+        if (!CompletionVariants.Contains(expected.Variant))
+            issues.Add($"{path}.variant is not supported.");
+        if (expected.ProtocolVersion <= 0)
+            issues.Add($"{path}.protocolVersion must be positive.");
+        RequireText(expected.SemanticInput, $"{path}.semanticInput", issues);
+        ValidateIdentifier(expected.PrefixClass, $"{path}.prefixClass", issues);
+        if (expected.CandidateKind != null &&
+            !CompletionCandidateKinds.Contains(expected.CandidateKind))
+        {
+            issues.Add($"{path}.candidateKind is not supported.");
+        }
+        if (expected.CandidateCount < 0 || expected.CandidateCount > 100)
+            issues.Add($"{path}.candidateCount must be between 0 and 100.");
+        if (expected.CandidateCount > 0 && expected.CandidateKind == null)
+            issues.Add($"{path}.candidateKind is required for non-empty output.");
+        if (expected.RequiredValues.Count > expected.CandidateCount)
+            issues.Add($"{path}.requiredValues cannot exceed candidateCount.");
+        if (expected.RequiredValues.Any(value => value == null))
+            issues.Add($"{path}.requiredValues cannot contain null.");
+        if (expected.RequiredValues.Distinct(StringComparer.Ordinal).Count() !=
+            expected.RequiredValues.Count)
+        {
+            issues.Add($"{path}.requiredValues cannot contain duplicates.");
         }
     }
 

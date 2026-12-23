@@ -66,6 +66,8 @@ internal sealed class ArrangeStepDefinition
 
 internal sealed class ProcessCommandDefinition
 {
+    public string Executable { get; set; } = "target";
+
     public List<string> Arguments { get; set; } = [];
 
     public string? StandardInput { get; set; }
@@ -91,7 +93,26 @@ internal sealed class ExpectedProcessResult
 
     public ApiJsonExpectation? ApiJson { get; set; }
 
+    public CompletionExpectation? Completion { get; set; }
+
     public List<ExpectedFileSystemEntry> FileSystemEntries { get; set; } = [];
+}
+
+internal sealed class CompletionExpectation
+{
+    public string Variant { get; set; } = string.Empty;
+
+    public int ProtocolVersion { get; set; }
+
+    public string SemanticInput { get; set; } = string.Empty;
+
+    public string PrefixClass { get; set; } = string.Empty;
+
+    public string? CandidateKind { get; set; }
+
+    public int CandidateCount { get; set; }
+
+    public List<string> RequiredValues { get; set; } = [];
 }
 
 internal sealed class ApiJsonExpectation

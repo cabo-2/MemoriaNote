@@ -56,6 +56,14 @@ internal sealed class TargetIdentity
     public long ExecutableSizeBytes { get; set; }
 
     public string? ArchiveSha256 { get; set; }
+
+    public int? CompletionProtocolVersion { get; set; }
+
+    public string? CompletionScriptSha256 { get; set; }
+
+    public string? ZshVersion { get; set; }
+
+    public string? ZshExecutableSha256 { get; set; }
 }
 
 internal sealed class DatasetIdentity
@@ -123,6 +131,8 @@ internal sealed class ScenarioResult
 
     public ScenarioComparisonIdentity? Comparison { get; set; }
 
+    public CompletionIdentity? Completion { get; set; }
+
     public int WarmupCount { get; set; }
 
     public int MeasurementCount { get; set; }
@@ -138,6 +148,21 @@ internal sealed class ScenarioResult
     public PerformanceSummary? Summary { get; set; }
 
     public ValidationOutcome Validation { get; set; } = new();
+}
+
+internal sealed class CompletionIdentity
+{
+    public string Variant { get; set; } = string.Empty;
+
+    public int ProtocolVersion { get; set; }
+
+    public string SemanticInput { get; set; } = string.Empty;
+
+    public string PrefixClass { get; set; } = string.Empty;
+
+    public string? CandidateKind { get; set; }
+
+    public int ExpectedCandidateCount { get; set; }
 }
 
 internal sealed class ScenarioComparisonIdentity
@@ -166,6 +191,10 @@ internal sealed class PerformanceSample
     public long? PeakWorkingSetBytes { get; set; }
 
     public long? TotalProcessorTimeNanoseconds { get; set; }
+
+    public int? CandidateCount { get; set; }
+
+    public long? EncodedResponseBytes { get; set; }
 
     public string? SecondaryMetricUnavailableReason { get; set; }
 

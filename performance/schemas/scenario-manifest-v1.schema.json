@@ -42,9 +42,44 @@
         "standardErrorEmpty": { "type": "boolean" },
         "standardOutputLineCount": { "type": "integer", "minimum": 0 },
         "apiJson": { "$ref": "#/$defs/apiJson" },
+        "completion": { "$ref": "#/$defs/completion" },
         "fileSystemEntries": {
           "type": "array",
           "items": { "$ref": "#/$defs/fileSystemEntry" }
+        }
+      }
+    },
+    "completion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "variant",
+        "protocolVersion",
+        "semanticInput",
+        "prefixClass",
+        "candidateCount",
+        "requiredValues"
+      ],
+      "properties": {
+        "variant": { "enum": ["provider", "zsh"] },
+        "protocolVersion": { "type": "integer", "minimum": 1 },
+        "semanticInput": { "type": "string", "minLength": 1 },
+        "prefixClass": { "$ref": "#/$defs/identifier" },
+        "candidateKind": {
+          "enum": [
+            "notebook",
+            "page-name",
+            "page-name-pattern",
+            "page-id",
+            "tag-label",
+            "tag-pattern"
+          ]
+        },
+        "candidateCount": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "requiredValues": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string" }
         }
       }
     },
@@ -102,6 +137,7 @@
       "additionalProperties": false,
       "required": ["arguments", "workingDirectory", "environment"],
       "properties": {
+        "executable": { "enum": ["target", "zsh"] },
         "arguments": {
           "type": "array",
           "items": { "type": "string" }

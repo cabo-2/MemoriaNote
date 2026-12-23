@@ -11,6 +11,10 @@ internal sealed class TrialContext : IDisposable
         string name,
         string? datasetDirectory,
         string? datasetArchivePath,
+        string targetExecutablePath,
+        string? zshExecutablePath,
+        string? completionScriptPath,
+        string? zshDriverPath,
         bool keep)
     {
         RootDirectory = Path.Combine(parentDirectory, name);
@@ -21,6 +25,10 @@ internal sealed class TrialContext : IDisposable
         DotNetHomeDirectory = Path.Combine(RootDirectory, "dotnet-home");
         DatasetDirectory = datasetDirectory;
         DatasetArchivePath = datasetArchivePath;
+        TargetExecutablePath = targetExecutablePath;
+        ZshExecutablePath = zshExecutablePath;
+        CompletionScriptPath = completionScriptPath;
+        ZshDriverPath = zshDriverPath;
         _keep = keep;
 
         Directory.CreateDirectory(WorkingDirectory);
@@ -46,8 +54,15 @@ internal sealed class TrialContext : IDisposable
 
     internal string? DatasetArchivePath { get; }
 
+    internal string TargetExecutablePath { get; }
+
+    internal string? ZshExecutablePath { get; }
+
+    internal string? CompletionScriptPath { get; }
+
+    internal string? ZshDriverPath { get; }
+
     internal ProcessExecutionRequest CreateRequest(
-        string executablePath,
         ProcessCommandDefinition command,
         TimeSpan timeout)
     {
@@ -63,11 +78,23 @@ internal sealed class TrialContext : IDisposable
             ["TMP"] = TemporaryDirectory,
             ["TEMP"] = TemporaryDirectory
         };
+        var targetDirectory = Path.GetDirectoryName(TargetExecutablePath)!;
+        environment["PATH"] = targetDirectory + Path.PathSeparator +
+            Environment.GetEnvironmentVariable("PATH");
+        if (CompletionScriptPath != null)
+            environment["MN_PERF_COMPLETION_SCRIPT"] = CompletionScriptPath;
         foreach (var variable in command.Environment)
             environment[variable.Key] = Expand(variable.Value);
 
         return new ProcessExecutionRequest(
-            executablePath,
+            command.Executable switch
+            {
+                "target" => TargetExecutablePath,
+                "zsh" => ZshExecutablePath ?? throw new InvalidOperationException(
+                    "The scenario requested zsh without a configured executable."),
+                _ => throw new InvalidOperationException(
+                    $"Unsupported scenario executable '{command.Executable}'.")
+            },
             command.Arguments.Select(Expand).ToArray(),
             command.StandardInput == null ? null : Expand(command.StandardInput),
             Expand(command.WorkingDirectory),
@@ -83,6 +110,35 @@ internal sealed class TrialContext : IDisposable
             .Replace("{workspace}", WorkspaceDirectory, StringComparison.Ordinal)
             .Replace("{applicationData}", ApplicationDataDirectory, StringComparison.Ordinal)
             .Replace("{temp}", TemporaryDirectory, StringComparison.Ordinal);
+        expanded = expanded
+            .Replace(
+                "{targetExecutable}",
+                TargetExecutablePath,
+                StringComparison.Ordinal)
+            .Replace(
+                "{targetDirectory}",
+                Path.GetDirectoryName(TargetExecutablePath)!,
+                StringComparison.Ordinal);
+        if (expanded.Contains("{completionScript}", StringComparison.Ordinal))
+        {
+            if (CompletionScriptPath == null)
+                throw new InvalidOperationException(
+                    "The scenario used {completionScript} without a generated script.");
+            expanded = expanded.Replace(
+                "{completionScript}",
+                CompletionScriptPath,
+                StringComparison.Ordinal);
+        }
+        if (expanded.Contains("{zshDriver}", StringComparison.Ordinal))
+        {
+            if (ZshDriverPath == null)
+                throw new InvalidOperationException(
+                    "The scenario used {zshDriver} without a configured driver.");
+            expanded = expanded.Replace(
+                "{zshDriver}",
+                ZshDriverPath,
+                StringComparison.Ordinal);
+        }
         if (expanded.Contains("{dataset}", StringComparison.Ordinal))
         {
             if (DatasetDirectory == null)

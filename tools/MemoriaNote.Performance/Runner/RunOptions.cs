@@ -14,6 +14,16 @@ internal sealed record RunOptions
 
     internal required string ExecutablePath { get; init; }
 
+    internal string? ZshExecutablePath { get; init; }
+
+    internal string? CompletionScriptPath { get; init; }
+
+    internal string? ZshDriverPath { get; init; }
+
+    internal int? CompletionProtocolVersion { get; init; }
+
+    internal string? ZshVersion { get; init; }
+
     internal required string ArtifactId { get; init; }
 
     internal required string ProductVersion { get; init; }
