@@ -43,7 +43,11 @@
         "scenarioSupportLevel": { "type": "string", "minLength": 1 },
         "executableSha256": { "$ref": "#/$defs/sha256" },
         "executableSizeBytes": { "type": "integer", "minimum": 1 },
-        "archiveSha256": { "$ref": "#/$defs/sha256" }
+        "archiveSha256": { "$ref": "#/$defs/sha256" },
+        "completionProtocolVersion": { "type": "integer", "minimum": 1 },
+        "completionScriptSha256": { "$ref": "#/$defs/sha256" },
+        "zshVersion": { "type": "string", "minLength": 1 },
+        "zshExecutableSha256": { "$ref": "#/$defs/sha256" }
       }
     },
     "dataset": {
@@ -112,6 +116,8 @@
         "standardErrorBytes": { "type": "integer", "minimum": 0 },
         "peakWorkingSetBytes": { "type": ["integer", "null"], "minimum": 0 },
         "totalProcessorTimeNanoseconds": { "type": ["integer", "null"], "minimum": 0 },
+        "candidateCount": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "encodedResponseBytes": { "type": "integer", "minimum": 0, "maximum": 262144 },
         "secondaryMetricUnavailableReason": { "type": "string", "minLength": 1 },
         "validation": { "$ref": "#/$defs/validation" }
       }
@@ -139,6 +145,7 @@
         "scenarioVersion": { "type": "string", "minLength": 1 },
         "cacheMode": { "type": "string", "minLength": 1 },
         "comparison": { "$ref": "#/$defs/comparison" },
+        "completion": { "$ref": "#/$defs/completion" },
         "warmupCount": { "type": "integer", "minimum": 0 },
         "measurementCount": { "type": "integer", "minimum": 1 },
         "timeoutMilliseconds": { "type": "integer", "minimum": 1 },
@@ -157,6 +164,19 @@
         "conditionId": { "type": "string", "minLength": 1 },
         "variant": { "type": "string", "minLength": 1 },
         "expectedLogicalItemCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "completion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["variant", "protocolVersion", "semanticInput", "prefixClass", "expectedCandidateCount"],
+      "properties": {
+        "variant": { "enum": ["provider", "zsh"] },
+        "protocolVersion": { "type": "integer", "minimum": 1 },
+        "semanticInput": { "type": "string", "minLength": 1 },
+        "prefixClass": { "type": "string", "minLength": 1 },
+        "candidateKind": { "type": "string", "minLength": 1 },
+        "expectedCandidateCount": { "type": "integer", "minimum": 0, "maximum": 100 }
       }
     },
     "failure": {

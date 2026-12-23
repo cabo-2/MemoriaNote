@@ -13,7 +13,8 @@ public datasets or release artifacts.
 
 - Python 3.10 or later.
 - The .NET 10 SDK.
-- A native Linux or Windows x64 host.
+- A native Linux or Windows x64 host. The Phase 17 completion checkpoint additionally requires
+  `zsh` on Linux.
 - Network access for `prepare`. The `run` and `report` commands are offline.
 
 Generating profiles for a published release additionally requires Bash, an authenticated GitHub
@@ -39,6 +40,8 @@ the profile matching the host:
 | `v0.6.0` | Windows x64 | `performance/artifacts/v0.6.0-win-x64.json` |
 | `v0.7.0` | Linux x64 | `performance/artifacts/v0.7.0-linux-x64.json` |
 | `v0.7.0` | Windows x64 | `performance/artifacts/v0.7.0-win-x64.json` |
+| `v0.8.0` | Linux x64 | `performance/artifacts/v0.8.0-linux-x64.json` |
+| `v0.8.0` | Windows x64 | `performance/artifacts/v0.8.0-win-x64.json` |
 
 ## Generate release artifact profiles
 
@@ -46,18 +49,18 @@ After a release is published and its final assets are available, generate both h
 the repository root:
 
 ```console
-bash performance/scripts/generate-release-artifact-profiles.sh v0.7.0 phase-16 native-aot
+bash performance/scripts/generate-release-artifact-profiles.sh v0.8.0 phase-17 native-aot
 ```
 
 The script rejects drafts and prereleases, validates the remote tag commit and tagged product
 version, downloads the two archives and `SHA256SUMS`, and verifies both archive checksums. Downloads
-are stored under `performance/.cache/artifacts/v0.7.0/download/`; the generated profiles are stored
+are stored under `performance/.cache/artifacts/v0.8.0/download/`; the generated profiles are stored
 under `performance/artifacts/`.
 
 The second argument is the explicit scenario support level recorded in both generated profiles.
 It must match the `availability` value of scenarios supported by that release.
 The optional third argument records the deployment kind and defaults to `self-contained`; pass
-`native-aot` for Native AOT releases such as `v0.7.0`.
+`native-aot` for Native AOT releases such as `v0.8.0`.
 
 A matching cache or profile is reused without modification. Existing content that differs from the
 published release is an error and is never overwritten. The script supports later stable release
@@ -78,7 +81,7 @@ release archive:
 
 ```console
 python performance/scripts/checkpoint.py prepare \
-  --artifact-profile performance/artifacts/v0.7.0-linux-x64.json
+  --artifact-profile performance/artifacts/v0.8.0-linux-x64.json
 ```
 
 PowerShell accepts the same arguments when the command is entered on one line or written with its
@@ -98,15 +101,30 @@ Run the generic, English, and Japanese manifests as one checkpoint session:
 
 ```console
 python performance/scripts/checkpoint.py run \
-  --artifact-profile performance/artifacts/v0.7.0-linux-x64.json \
-  --roadmap-id XCLI-1650 \
-  --description "v0.7.0 API v1 performance checkpoint" \
+  --artifact-profile performance/artifacts/v0.8.0-linux-x64.json \
+  --roadmap-id XCLI-1750 \
+  --description "v0.8.0 zsh completion performance checkpoint" \
   --environment-label linux-reference-1
 ```
 
 `run` is offline. It verifies both datasets and the archive, builds the already restored solution in
 `Release`, safely extracts the artifact into a new temporary directory, checks `mn --version`, and
 runs and validates every configured manifest.
+
+The `phase-17` profile selects the completion checkpoint matrix instead of the earlier command/API
+matrix. It generates `_mn` once from the published artifact outside all measured intervals, records
+the generated script and installed zsh identities, and measures 32 scenarios with three warm-ups
+and 30 samples each. The matrix covers 0, 1, and 100 candidates; empty and selective prefixes;
+notebook, page name, Page ID, tag, and tag-conditioned page semantics; and three representative
+actual-zsh presentation paths. Only the Linux profile can run this checkpoint. The Windows profile
+is retained as the authenticated published-artifact definition and is rejected for Phase 17
+measurement because actual zsh is part of the required boundary.
+
+Provider samples include published-process startup, bounded query, and protocol framing. Actual-zsh
+samples additionally include zsh startup, generated-script decode, provider invocation, and
+candidate registration. Candidate validation, fixture restoration, completion-script generation,
+and report rendering are outside timing. The runner records provider encoded bytes, captured stdout
+bytes, and root-process peak working set; peak working set does not aggregate child processes.
 
 For the `phase-14` and `phase-16` profiles, `run` also materializes one tagged archive v1/CM2 fixture from each
 already verified 10,000-page prepared dataset. Fixture generation and `notebooks restore` are
@@ -170,6 +188,12 @@ peak working set p50, and human-relative latency delta fields that
 can be derived automatically. It excludes raw samples, command output, host names, user names, and
 machine-specific absolute paths. Result and report output paths must be new unless a different new
 path is selected.
+
+For completion sessions, the report also includes protocol/script/zsh identities and a dedicated
+table for semantic input, provider versus zsh boundary, prefix class, candidate kind and count,
+p50/p95 latency, provider response bytes, captured stdout bytes, and peak working set p50. XCLI-1750
+is a post-release characterization: the report records limitations and observed behavior but does
+not apply a new fixed latency threshold or reopen the v0.8.0 release gate.
 
 Use `--output <path>` when a different new report path is required. A reviewed report intended to
 become canonical documentation can therefore be generated explicitly outside the ignored directory.

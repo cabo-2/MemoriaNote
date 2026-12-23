@@ -129,6 +129,36 @@ public sealed class ResultValidatorTests
             Has.Some.Contains("must be absent from result version 1"));
     }
 
+    /// <summary>Verifies provider completion identity and per-sample metrics are consistent.</summary>
+    [Test]
+    public void Validate_ProviderCompletionMetrics_AreValid()
+    {
+        var result = CreateValidResult();
+        result.Target.CompletionProtocolVersion = 1;
+        var scenario = result.ScenarioResults[0];
+        scenario.Completion = new CompletionIdentity
+        {
+            Variant = "provider",
+            ProtocolVersion = 1,
+            SemanticInput = "mn ls <empty>",
+            PrefixClass = "empty",
+            CandidateKind = "page-name",
+            ExpectedCandidateCount = 100
+        };
+        foreach (var sample in scenario.Samples)
+        {
+            sample.CandidateCount = 100;
+            sample.EncodedResponseBytes = sample.StandardOutputBytes;
+        }
+
+        Assert.That(ResultValidator.Validate(result), Is.Empty);
+
+        result.Target.CompletionProtocolVersion = 2;
+        Assert.That(
+            ResultValidator.Validate(result),
+            Has.Some.Contains("does not match every completion result"));
+    }
+
     internal static PerformanceResultDocument CreateValidResult()
     {
         var samples = Enumerable.Range(1, 20)

@@ -1,0 +1,232 @@
+{
+  "schemaVersion": "1",
+  "scenarios": [
+    {
+      "scenarioId": "completion-startup-zero.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures a valid zero-candidate provider request without opening a notebook.",
+      "availability": ["phase-17"],
+      "groups": ["completion", "completion-provider", "startup-reference"],
+      "artifactInputKind": "extracted-archive",
+      "cacheMode": "process-cold",
+      "arrange": [],
+      "command": {
+        "arguments": ["completion", "candidates", "--protocol", "1", "--current", "2", "--", "mn", "status", ""],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn status <empty>",
+          "prefixClass": "none",
+          "candidateCount": 0,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-notebook-empty.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures notebook candidates with an empty prefix and unsafe display data.",
+      "availability": ["phase-17"],
+      "groups": ["completion", "completion-provider", "completion-notebook"],
+      "artifactInputKind": "extracted-archive",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "create", "alpha"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["alpha.mnote"],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        },
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "create", "team $x 'quote' [draft] 日本"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["team $x 'quote' [draft] 日本.mnote"],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "arguments": ["completion", "candidates", "--protocol", "1", "--current", "4", "--", "mn", "--workspace", "{workspace}", "use", ""],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn --workspace <fixture> use <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "notebook",
+          "candidateCount": 2,
+          "requiredValues": ["alpha.mnote", "team $x 'quote' [draft] 日本.mnote"]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-notebook-selective.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures a selective notebook prefix with Unicode and shell metacharacters.",
+      "availability": ["phase-17"],
+      "groups": ["completion", "completion-provider", "completion-notebook"],
+      "artifactInputKind": "extracted-archive",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "create", "alpha"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["alpha.mnote"],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        },
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "create", "team $x 'quote' [draft] 日本"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["team $x 'quote' [draft] 日本.mnote"],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "arguments": ["completion", "candidates", "--protocol", "1", "--current", "4", "--", "mn", "--workspace", "{workspace}", "use", "team"],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn --workspace <fixture> use team",
+          "prefixClass": "selective",
+          "candidateKind": "notebook",
+          "candidateCount": 1,
+          "requiredValues": ["team $x 'quote' [draft] 日本.mnote"]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-zsh-use-empty.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures generated zsh decode and registration for notebook candidates.",
+      "availability": ["phase-17"],
+      "groups": ["completion", "completion-zsh", "completion-notebook"],
+      "artifactInputKind": "extracted-archive",
+      "cacheMode": "process-cold",
+      "arrange": [
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "create", "alpha"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["alpha.mnote"],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        },
+        {
+          "command": {
+            "arguments": ["--workspace", "{workspace}", "create", "team $x 'quote' [draft] 日本"],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": ["team $x 'quote' [draft] 日本.mnote"],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true
+          }
+        }
+      ],
+      "command": {
+        "executable": "zsh",
+        "arguments": ["-f", "{zshDriver}", "5", "mn", "--workspace", "{workspace}", "use", ""],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "zsh",
+          "protocolVersion": 1,
+          "semanticInput": "mn --workspace <fixture> use <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "notebook",
+          "candidateCount": 2,
+          "requiredValues": ["alpha.mnote", "team $x 'quote' [draft] 日本.mnote"]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    }
+  ]
+}

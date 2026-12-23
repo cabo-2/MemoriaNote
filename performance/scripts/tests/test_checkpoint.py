@@ -38,6 +38,8 @@ class ArtifactProfileTests(unittest.TestCase):
             ("v0.6.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
             ("v0.7.0-linux-x64.json", checkpoint.HostIdentity("linux", "x64")),
             ("v0.7.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
+            ("v0.8.0-linux-x64.json", checkpoint.HostIdentity("linux", "x64")),
+            ("v0.8.0-win-x64.json", checkpoint.HostIdentity("windows", "x64")),
         )
         for file_name, host in cases:
             with self.subTest(file_name=file_name):
@@ -376,6 +378,26 @@ class PrepareWorkflowTests(unittest.TestCase):
 
 
 class ScenarioSelectionTests(unittest.TestCase):
+    def test_phase_17_selects_completion_matrix(self) -> None:
+        specs = checkpoint.run_specs_for_support_level("phase-17")
+        selection = checkpoint.resolve_run_selection(
+            Namespace(scenario=[], scenario_group=[], condition=[]), specs
+        )
+
+        self.assertEqual(specs, checkpoint.COMPLETION_RUN_SPECS)
+        self.assertEqual(
+            selection.run_specs,
+            (
+                "completion-generic",
+                "completion-dotnet-docs-en",
+                "completion-mdn-translated-content-ja",
+            ),
+        )
+        self.assertEqual(
+            selection.fixture_run_specs,
+            ("completion-dotnet-docs-en", "completion-mdn-translated-content-ja"),
+        )
+
     def test_selects_api_stream_group_across_dataset_manifests(self) -> None:
         selection = checkpoint.resolve_run_selection(
             Namespace(scenario=[], scenario_group=["api-stream"], condition=[])
@@ -560,6 +582,49 @@ class ReportTests(unittest.TestCase):
 
         self.assertIn("## Presentation comparisons", report)
         self.assertIn("| api-single | 2 | valid | 3 | 1.500 | 3.000 | +50.00% | +50.00% | 200 | 2000 |", report)
+
+    def test_renders_completion_identity_and_characteristics(self) -> None:
+        session = sample_session()
+        results = [sample_result(), sample_result(), sample_result()]
+        target = results[0]["target"]
+        target.update(
+            {
+                "completionProtocolVersion": 1,
+                "completionScriptSha256": "7" * 64,
+                "zshVersion": "zsh 5.9",
+                "zshExecutableSha256": "8" * 64,
+            }
+        )
+        for result in results[1:]:
+            result["target"].update(target)
+        scenario = results[0]["scenarioResults"][0]
+        scenario["completion"] = {
+            "variant": "provider",
+            "protocolVersion": 1,
+            "semanticInput": "mn ls <empty>",
+            "prefixClass": "empty",
+            "candidateKind": "page-name",
+            "expectedCandidateCount": 100,
+        }
+        scenario["samples"] = [
+            {
+                "candidateCount": 100,
+                "encodedResponseBytes": 4096,
+                "standardOutputBytes": 4096,
+                "peakWorkingSetBytes": 20_000_000,
+            }
+            for _ in range(3)
+        ]
+
+        report = checkpoint.render_report(session, results)
+
+        self.assertIn("| Completion protocol | `1` |", report)
+        self.assertIn("| zsh version | `zsh 5.9` |", report)
+        self.assertIn("## Completion end-to-end characteristics", report)
+        self.assertIn(
+            "| generic | mn ls <empty> | provider | empty | page-name | 100 / 100 | 3 | 1.500 | 2.500 | 4096 | 4096 | 20000000 |",
+            report,
+        )
 
 
 class WorkflowIntegrationTests(unittest.TestCase):

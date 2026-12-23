@@ -1,0 +1,1488 @@
+{
+  "schemaVersion": "1",
+  "scenarios": [
+    {
+      "scenarioId": "completion-page-name-empty.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures 100 page-name candidates from the English 10,000-page fixture.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "6",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "cat",
+          "--notebook",
+          "benchmark",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn cat <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "page-name",
+          "candidateCount": 100,
+          "requiredValues": [
+            "AGENTS"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-page-name-one.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures one selective page-name candidate.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "6",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "cat",
+          "--notebook",
+          "benchmark",
+          "AGENT"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn cat AGENT",
+          "prefixClass": "selective",
+          "candidateKind": "page-name",
+          "candidateCount": 1,
+          "requiredValues": [
+            "AGENTS"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-page-name-zero.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures a complete zero-result page-name response.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "6",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "cat",
+          "--notebook",
+          "benchmark",
+          "__none__"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn cat __none__",
+          "prefixClass": "zero",
+          "candidateKind": "page-name",
+          "candidateCount": 0,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-page-pattern-empty.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures 100 exact page-pattern candidates.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "6",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 100,
+          "requiredValues": [
+            "AGENTS"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-page-pattern-one.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures one selective exact page-pattern candidate.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "6",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "AGENT"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls AGENT",
+          "prefixClass": "selective",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 1,
+          "requiredValues": [
+            "AGENTS"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-page-pattern-zero.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures a complete zero-result page-pattern response.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "6",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "__none__"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls __none__",
+          "prefixClass": "zero",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 0,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-page-id-one.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures one selective complete Page ID projection.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page-id"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "7",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "cat",
+          "--notebook",
+          "benchmark",
+          "--id",
+          "49ce6"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn cat --id 49ce6",
+          "prefixClass": "selective",
+          "candidateKind": "page-id",
+          "candidateCount": 1,
+          "requiredValues": [
+            "49ce686e-d25e-5aaf-8cea-19943ba351e4"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-page-id-ambiguous.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures the 100-candidate Page ID hard limit.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-page-id"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "7",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "cat",
+          "--notebook",
+          "benchmark",
+          "--id",
+          "4"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn cat --id 4",
+          "prefixClass": "ambiguous",
+          "candidateKind": "page-id",
+          "candidateCount": 100,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-tag-empty.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures the complete English tag catalog candidate set.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-tag"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "7",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls --tag <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "tag-pattern",
+          "candidateCount": 34,
+          "requiredValues": [
+            "framework",
+            "get-started"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-tag-one.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures one selective exact tag-pattern candidate.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-tag"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "7",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "frame"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls --tag frame",
+          "prefixClass": "selective",
+          "candidateKind": "tag-pattern",
+          "candidateCount": 1,
+          "requiredValues": [
+            "framework"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-conditioned-common.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures 100 page candidates conditioned by a common tag.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-conditioned"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "8",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "framework",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls --tag framework <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 100,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-conditioned-rare.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures one page candidate conditioned by a rare tag.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-conditioned"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "8",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "get-started",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls --tag get-started <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 1,
+          "requiredValues": [
+            "ai/get-started-app-chat-template"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-conditioned-and.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures the 100-candidate limit with two-tag AND semantics.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-conditioned"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "10",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "how-to",
+          "--tag",
+          "standard",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls --tag how-to --tag standard <empty>",
+          "prefixClass": "empty",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 100,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-conditioned-zero.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures a zero-result conditioned page request.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-provider",
+        "completion-conditioned"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "warm-reopen",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "arguments": [
+          "completion",
+          "candidates",
+          "--protocol",
+          "1",
+          "--current",
+          "8",
+          "--",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "--tag",
+          "impossible",
+          ""
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "provider",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls --tag impossible <empty>",
+          "prefixClass": "zero",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 0,
+          "requiredValues": []
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-zsh-ls-one.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures actual zsh decode and registration for an exact page pattern.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-zsh"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "process-cold",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "executable": "zsh",
+        "arguments": [
+          "-f",
+          "{zshDriver}",
+          "7",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "ls",
+          "--notebook",
+          "benchmark",
+          "AGENT"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "zsh",
+          "protocolVersion": 1,
+          "semanticInput": "mn ls AGENT",
+          "prefixClass": "selective",
+          "candidateKind": "page-name-pattern",
+          "candidateCount": 1,
+          "requiredValues": [
+            "AGENTS"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    },
+    {
+      "scenarioId": "completion-zsh-cat-one.dotnet-docs-en.extracted-archive",
+      "scenarioVersion": "1",
+      "description": "Measures actual zsh decode and registration for a page name.",
+      "availability": [
+        "phase-17"
+      ],
+      "groups": [
+        "completion",
+        "completion-zsh"
+      ],
+      "artifactInputKind": "extracted-archive",
+      "datasetId": "dotnet-docs-en",
+      "scaleId": "pages-10000",
+      "cacheMode": "process-cold",
+      "arrange": [
+        {
+          "command": {
+            "arguments": [
+              "notebooks",
+              "restore",
+              "{datasetArchive}",
+              "--workspace",
+              "{workspace}",
+              "--target",
+              "benchmark"
+            ],
+            "workingDirectory": "{working}",
+            "environment": {}
+          },
+          "expected": {
+            "exitCode": 0,
+            "standardOutputContains": [
+              "Restore completed:",
+              "pages=10000"
+            ],
+            "standardErrorContains": [],
+            "standardOutputEmpty": false,
+            "standardErrorEmpty": true,
+            "fileSystemEntries": [
+              {
+                "path": "{workspace}/benchmark.mnote",
+                "kind": "file",
+                "exists": true
+              }
+            ]
+          }
+        }
+      ],
+      "command": {
+        "executable": "zsh",
+        "arguments": [
+          "-f",
+          "{zshDriver}",
+          "7",
+          "mn",
+          "--workspace",
+          "{workspace}",
+          "cat",
+          "--notebook",
+          "benchmark",
+          "AGENT"
+        ],
+        "workingDirectory": "{working}",
+        "environment": {}
+      },
+      "expected": {
+        "exitCode": 0,
+        "standardOutputContains": [],
+        "standardErrorContains": [],
+        "standardOutputEmpty": false,
+        "standardErrorEmpty": true,
+        "completion": {
+          "variant": "zsh",
+          "protocolVersion": 1,
+          "semanticInput": "mn cat AGENT",
+          "prefixClass": "selective",
+          "candidateKind": "page-name",
+          "candidateCount": 1,
+          "requiredValues": [
+            "AGENTS"
+          ]
+        }
+      },
+      "warmupCount": 3,
+      "measurementCount": 30,
+      "timeoutMilliseconds": 5000,
+      "resetPolicy": "reuse-state"
+    }
+  ]
+}

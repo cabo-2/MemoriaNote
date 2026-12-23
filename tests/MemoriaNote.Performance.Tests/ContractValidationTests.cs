@@ -24,7 +24,7 @@ public sealed class ContractValidationTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(manifests, Has.Count.EqualTo(5));
+            Assert.That(manifests, Has.Count.EqualTo(8));
             Assert.That(manifests, Has.All.Property("SchemaVersion").EqualTo("1"));
             Assert.That(
                 manifests.SelectMany(manifest => manifest.Scenarios)
@@ -69,6 +69,62 @@ public sealed class ContractValidationTests
                 manifests.SelectMany(manifest => manifest.Scenarios)
                     .Count(scenario => scenario.Groups.Contains("api-stream")),
                 Is.EqualTo(22));
+        }
+    }
+
+    /// <summary>Verifies the Phase 17 completion checkpoint matrix is fixed at 32 scenarios.</summary>
+    [Test]
+    public async Task ScenarioManifest_Phase17CompletionMatrix_IsComplete()
+    {
+        var directory = System.IO.Path.Combine(
+            TestPaths.RepositoryRoot,
+            "performance",
+            "scenarios");
+        var names = new[]
+        {
+            "completion-scenario-manifest-v1.extracted-archive.json",
+            "completion-scenario-manifest-v1.dotnet-docs-en-pages-10000.extracted-archive.json",
+            "completion-scenario-manifest-v1.mdn-translated-content-ja-pages-10000.extracted-archive.json"
+        };
+        var manifests = new List<ScenarioManifestDocument>();
+        foreach (var name in names)
+        {
+            manifests.Add(await ContractLoader.ReadScenarioManifestAsync(
+                System.IO.Path.Combine(directory, name)));
+        }
+        var scenarios = manifests.SelectMany(manifest => manifest.Scenarios).ToArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(manifests[0].Scenarios, Has.Count.EqualTo(4));
+            Assert.That(manifests[1].Scenarios, Has.Count.EqualTo(16));
+            Assert.That(manifests[2].Scenarios, Has.Count.EqualTo(12));
+            Assert.That(scenarios, Has.Length.EqualTo(32));
+            Assert.That(
+                scenarios,
+                Has.All.Property("Expected").Property("Completion").Not.Null);
+            Assert.That(
+                scenarios.Count(scenario =>
+                    scenario.Expected.Completion?.Variant == "zsh"),
+                Is.EqualTo(3));
+            Assert.That(
+                scenarios.Count(scenario =>
+                    scenario.Expected.Completion?.CandidateCount == 0),
+                Is.GreaterThanOrEqualTo(3));
+            Assert.That(
+                scenarios.Count(scenario =>
+                    scenario.Expected.Completion?.CandidateCount == 100),
+                Is.GreaterThanOrEqualTo(8));
+            Assert.That(
+                scenarios.Single(scenario => scenario.ScenarioId ==
+                    "completion-page-pattern-empty.mdn-translated-content-ja." +
+                    "extracted-archive").Expected.Completion!.RequiredValues,
+                Is.Empty);
+            Assert.That(
+                scenarios.Single(scenario => scenario.ScenarioId ==
+                    "completion-page-pattern-one.mdn-translated-content-ja." +
+                    "extracted-archive").Expected.Completion!.RequiredValues,
+                Does.Contain("Glossary/Falsy"));
         }
     }
 

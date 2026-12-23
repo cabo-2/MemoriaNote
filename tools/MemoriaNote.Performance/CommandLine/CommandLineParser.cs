@@ -55,6 +55,13 @@ internal static class CommandLineParser
             DatasetArchivePath = Optional(values, "--dataset-archive"),
             FixtureDescriptorPath = Optional(values, "--fixture-descriptor"),
             ExecutablePath = Required(values, "--executable"),
+            ZshExecutablePath = Optional(values, "--zsh-executable"),
+            CompletionScriptPath = Optional(values, "--completion-script"),
+            ZshDriverPath = Optional(values, "--zsh-driver"),
+            CompletionProtocolVersion = ParseOptionalPositiveInt(
+                values,
+                "--completion-protocol-version"),
+            ZshVersion = Optional(values, "--zsh-version"),
             ArtifactId = Required(values, "--artifact-id"),
             ProductVersion = Required(values, "--product-version"),
             SourceCommit = Required(values, "--source-commit"),
@@ -95,6 +102,25 @@ internal static class CommandLineParser
         return values.GetValueOrDefault(name);
     }
 
+    static int? ParseOptionalPositiveInt(
+        IReadOnlyDictionary<string, string> values,
+        string name)
+    {
+        var value = Optional(values, name);
+        if (value == null)
+            return null;
+        if (!int.TryParse(
+            value,
+            System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var parsed) || parsed <= 0)
+        {
+            throw new CommandLineException(
+                $"Option '{name}' requires a positive integer.");
+        }
+        return parsed;
+    }
+
     static readonly HashSet<string> KnownRunOptions =
     [
         "--scenario-manifest",
@@ -103,6 +129,11 @@ internal static class CommandLineParser
         "--dataset-archive",
         "--fixture-descriptor",
         "--executable",
+        "--zsh-executable",
+        "--completion-script",
+        "--zsh-driver",
+        "--completion-protocol-version",
+        "--zsh-version",
         "--artifact-id",
         "--product-version",
         "--source-commit",

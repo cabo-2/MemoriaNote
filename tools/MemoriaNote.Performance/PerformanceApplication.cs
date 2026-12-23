@@ -178,6 +178,11 @@ internal sealed class PerformanceApplication
         "  --dataset-root <path>\n" +
         "  --dataset-archive <path>\n" +
         "  --fixture-descriptor <path>\n" +
+        "  --zsh-executable <path>\n" +
+        "  --completion-script <path>\n" +
+        "  --zsh-driver <path>\n" +
+        "  --completion-protocol-version <positive integer>\n" +
+        "  --zsh-version <text>\n" +
         "  --archive <path>\n" +
         "  --configuration <name>\n" +
         "  --power-mode-note <text>\n" +
