@@ -56,6 +56,13 @@ checksum, scale, and page count, verifies the exact archive SHA-256, and expands
 version 2 with the tagged fixture identity; non-fixture runs continue to emit version 1, and
 `validate-result` accepts both versions.
 
+Completion scenarios require `--completion-protocol-version`. Scenarios whose command executable is
+`zsh` also require `--zsh-executable`, `--completion-script`, `--zsh-driver`, and `--zsh-version`.
+The runner verifies these files before measurement, selects either the published target or zsh for
+each manifest command, prepends the published target directory to `PATH`, and records SHA-256
+identities for the generated script and zsh executable. The configured protocol version must match
+every selected completion expectation.
+
 `--scenario-support-level` is required. A scenario runs only when its `availability` contains the
 artifact level. Otherwise the runner records it as `skipped`, including the reason, without running
 its arrange or measured commands. Intentional skips do not invalidate the overall run.
@@ -78,12 +85,34 @@ declares the measured artifact input kind.
 - An optional `apiJson` expectation validates strict UTF-8 single-document JSON or NDJSON after the
   measured interval. It checks the API format/version/operation, success outcome, JSON Pointer item
   count, gap-free stream sequence, and exactly one final terminal result.
+- An optional `completion` expectation validates output after timing. Provider output must satisfy
+  the versioned tab protocol, strict UTF-8 and canonical percent encoding, the 100-candidate and
+  256-KiB bounds, the declared candidate kind/count, required values, terminal count, and duplicate
+  rejection. The zsh driver captures generated-adapter `compadd` registrations as a NUL-delimited
+  stream so shell metacharacters and Unicode remain lossless.
 - Valid results retain all raw samples and nearest-rank p50/p95 summaries.
 - Machine-specific absolute paths, command output, host names, and user names are not stored in the
   result.
 
 The checked-in `synthetic-small` dataset is for harness correctness only. Representative English and
 Japanese tag checkpoints belong to `XCLI-1470`.
+
+## Phase 17 completion checkpoint
+
+The three `completion-scenario-manifest-v1*.extracted-archive.json` manifests are the published
+v0.8.0 XCLI-1750 matrix. They reuse the fixed 10,000-page English and Japanese prepared datasets and
+their deterministic tagged archive fixtures. Dataset and fixture preparation is outside timing.
+
+The matrix has 32 scenarios and 960 measured samples: provider zero/one/100-candidate cases across
+notebook, page name, Page ID, tag, and tag-conditioned page inputs, plus representative `use`, `ls`,
+and `cat` invocations through actual zsh. Every scenario performs three unmeasured warm-ups followed
+by 30 process-cold measurements with a 5,000 ms per-process timeout. Provider measurements retain
+encoded protocol byte counts. zsh measurements retain the lossless registration stream size; the
+provider response is internal to the generated adapter and is therefore reported as unavailable.
+
+This checkpoint characterizes end-to-end behavior without introducing a pass/fail latency
+threshold. Root-process peak working set is useful within a scenario boundary but is not a complete
+process-tree working-set measurement, especially for zsh scenarios that invoke `mn` as a child.
 
 ## Prepared dataset identity
 
