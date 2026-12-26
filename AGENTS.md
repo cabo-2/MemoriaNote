@@ -22,11 +22,15 @@ This project uses C# targeting **.NET 10**.
 - Required reviewer approval is not expected for solo development. Automated checks must pass when CI is available.
 - Merge pull requests with GitHub's **Squash and merge** option so that each pull request becomes one logical commit on `main`, then delete the merged branch. Do not use **Create a merge commit** or **Rebase and merge** unless a specific change requires it.
 
+## Sandbox Execution
+
+Run all `dotnet`, `git`, and `pwsh` commands outside the sandbox. This applies to read-only inspection, focused checks,
+required verification, and commands that change repository state.
+
 ## Build Verification
 
-Before committing code changes or marking a pull request ready, run the following verification commands outside the
-sandbox from the repository root. MSBuild and VSTest use local sockets for interprocess communication, which can be
-blocked by the sandbox and cause verification to fail independently of the source or tests:
+Before committing code changes or marking a pull request ready, run the following verification commands from the
+repository root:
 
 ```bash
 dotnet build MemoriaNote.sln
