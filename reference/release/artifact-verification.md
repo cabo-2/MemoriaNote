@@ -33,6 +33,9 @@ The smoke scenarios cover:
 - file-based archive v1 backup and restore;
 - zsh completion encoding, full dynamic workflow coverage, failure fallback, and actual zsh 5.9
   adapter execution;
+- PowerShell completion encoding, `TabExpansion2`, static and tag-aware dynamic candidates, native
+  path and application completion, failure fallback, repeat registration, and actual `pwsh` 7.6 or
+  later on Linux and Windows;
 - Native AOT executable format, absence of managed runtime files, and RID-specific SQLite native
   dependencies.
 
@@ -174,6 +177,8 @@ loses the required SQLite native dependency.
 
 The user-facing procedure is maintained in the
 [installation, update, and uninstall guide](../user-guide.md#installation-update-and-uninstall).
+Shell completion installation and removal are maintained separately in the
+[shell completion guide](../completion/README.md).
 
 ### Linux
 
@@ -208,9 +213,9 @@ to the user `PATH`.
 
 ## zsh completion rehearsal
 
-The supported completion target for this release is zsh 5.9 or later on the supported Linux
-environment. Windows artifact verification covers the shell-independent provider and protocol but
-does not require zsh.
+The supported zsh completion target is zsh 5.9 or later on the supported Linux environment.
+Windows does not require zsh; PowerShell completion is verified separately on both operating
+systems.
 
 Generate completion from the installed `mn` of the same release version:
 
@@ -249,6 +254,42 @@ compinit
 - [ ] Regenerate `_mn` after an update and verify it came from the new binary.
 - [ ] Remove `_mn` during uninstall and confirm no stale completion remains.
 
+## PowerShell completion rehearsal
+
+The supported PowerShell target is PowerShell 7.6 or later, launched as `pwsh`. Windows PowerShell
+5.1, `powershell.exe`, PowerShell 7.5 or earlier, and a public `pwsh` generator alias are not
+supported. Use the [shell completion guide](../completion/README.md#powershell-installation) for
+the user-facing installation procedure.
+
+Generate `MemoriaNote.ps1` from the installed `mn` of the same release and dot-source it from the
+current-user profile. Do not pipe the generated script to `Invoke-Expression`.
+
+- [ ] Record `$PSVersionTable.PSVersion` and confirm it is 7.6 or later.
+- [ ] Confirm `mn completion powershell` writes UTF-8 without BOM, LF line endings, and no
+      diagnostics, then dot-source the saved script in a new `pwsh` session.
+- [ ] Complete the root command, a representative nested command, `--workspace`, one fixed value,
+      and representative notebook, page, Page ID, and tag candidates.
+- [ ] Complete file, directory, new-output, and application positions and confirm PowerShell-native
+      candidates remain available after completer registration.
+- [ ] Confirm spaces, Unicode, single quotes, double quotes, backticks, dollar signs, brackets,
+      wildcard characters, and semicolons remain data and do not execute expressions.
+- [ ] Confirm a function or alias named `mn` is not used as the dynamic provider when the installed
+      `mn` application remains on `PATH`.
+- [ ] Dot-source the same generated script twice and confirm candidate counts are not duplicated.
+- [ ] Confirm unavailable, nonzero, malformed, timed-out, and corrupt-state providers remove only
+      Memoria Note dynamic candidates. Distinguish PowerShell's zero-result filesystem fallback
+      from provider candidates.
+- [ ] Confirm the default script passes no query-deadline override, then generate
+      `mn completion powershell --query-deadline-ms 500` and confirm the explicit script returns the
+      same representative dynamic candidates.
+- [ ] Exercise completion through PSReadLine in an interactive terminal, including completion of a
+      `NewFilePathFromPageName` position and any second-Tab interaction. Automated CI uses actual
+      `pwsh` with `TabExpansion2`; this item supplies the real-key interaction evidence.
+- [ ] Regenerate the script after update or rollback and verify it came from the newly active
+      executable.
+- [ ] Remove the profile dot-source line and generated script, start a new `pwsh` session, and
+      confirm no Memoria Note registration remains.
+
 ## Release evidence
 
 Record release-specific results in the draft GitHub Release body or another
@@ -263,10 +304,12 @@ SHA256SUMS checked by:
 
 Linux distribution and version:
 Linux shell and zsh version:
+Linux PowerShell version:
 Linux automated smoke result:
 Linux runtime-free/manual result:
 Linux benchmark report and recommendation:
 Linux default-deadline provider/zsh repetitions:
+Linux PowerShell TabExpansion2/PSReadLine result:
 
 Windows edition and version:
 PowerShell version:
@@ -274,6 +317,7 @@ Windows automated smoke result:
 Windows runtime-free/manual result:
 Windows benchmark report and recommendation:
 Windows default-deadline provider repetitions:
+Windows PowerShell TabExpansion2/PSReadLine result:
 
 Install/update/uninstall result:
 Completion result:
