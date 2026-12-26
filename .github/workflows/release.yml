@@ -57,14 +57,22 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - ubuntu-latest
-          - windows-latest
+          - ubuntu-24.04
+          - windows-2025
 
     steps:
       - name: Check out release commit
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.validate.outputs.commit }}
+
+      - name: Verify preinstalled PowerShell
+        shell: pwsh
+        run: |
+          Write-Host "PowerShell $($PSVersionTable.PSVersion)"
+          if ($PSVersionTable.PSVersion -lt [version]'7.6') {
+            throw 'PowerShell 7.6 or later is required.'
+          }
 
       - name: Test repository scripts
         run: python -m unittest discover --start-directory .github/scripts/tests --pattern "test_*.py"
@@ -158,6 +166,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.validate.outputs.commit }}
+
+      - name: Verify preinstalled PowerShell
+        shell: pwsh
+        run: |
+          Write-Host "PowerShell $($PSVersionTable.PSVersion)"
+          if ($PSVersionTable.PSVersion -lt [version]'7.6') {
+            throw 'PowerShell 7.6 or later is required.'
+          }
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v6

@@ -48,9 +48,9 @@ public sealed class PowerShellCompletionGeneratorTests
         }
     }
 
-    /// <summary>Verifies the foundation stays disconnected from the public parser.</summary>
+    /// <summary>Verifies the integration publishes the PowerShell command.</summary>
     [Test]
-    public void ProductionTree_DoesNotPublishPowerShellCommand()
+    public void ProductionTree_PublishesPowerShellCommand()
     {
         var tree = CreateProductionTree();
         var completion = tree.RootCommand.Subcommands.Single(
@@ -58,7 +58,7 @@ public sealed class PowerShellCompletionGeneratorTests
 
         Assert.That(
             completion.Subcommands.Select(command => command.Name),
-            Does.Not.Contain("powershell"));
+            Does.Contain("powershell"));
     }
 
     /// <summary>Verifies the generated adapter uses supported public PowerShell APIs.</summary>

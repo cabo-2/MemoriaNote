@@ -9,14 +9,21 @@ namespace MemoriaNote.Cli.Tests;
 public sealed class NotebookBenchmarkCommandHandlerTests
 {
     /// <summary>Verifies the default recommendation does not emit an override.</summary>
-    [TestCase(200, "  mn completion zsh")]
-    [TestCase(300, "  mn completion zsh --query-deadline-ms 300")]
+    [TestCase("zsh", 200, "  mn completion zsh")]
+    [TestCase("zsh", 300, "  mn completion zsh --query-deadline-ms 300")]
+    [TestCase("powershell", 200, "  mn completion powershell")]
+    [TestCase(
+        "powershell",
+        300,
+        "  mn completion powershell --query-deadline-ms 300")]
     public void CompletionGenerationCommand_UsesOverrideOnlyForNonDefault(
+        string shell,
         int recommendationMilliseconds,
         string expected)
     {
         Assert.That(
             ProductionNotebookBenchmarkRunner.CompletionGenerationCommand(
+                shell,
                 recommendationMilliseconds),
             Is.EqualTo(expected));
     }

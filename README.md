@@ -125,48 +125,25 @@ page extensions on export. This changes the default flat-directory naming used b
 the [user guide](reference/user-guide.md#backup-restore-and-data-transfer) for examples and
 compatibility details.
 
-## zsh completion
+## Shell completion
 
-Generate completion from the installed `mn`:
+Memoria Note generates completion adapters for zsh 5.9 or later and PowerShell 7.6 or later:
 
-```zsh
-mkdir -p "$HOME/.local/share/zsh/site-functions"
-mn completion zsh > "$HOME/.local/share/zsh/site-functions/_mn"
+```console
+mn completion zsh
+mn completion powershell
 ```
 
-The generated function supports zsh 5.9 or later and combines command metadata with bounded,
-read-only notebook, page, Page ID, and tag candidates. The candidate query deadline defaults to
-200 ms. On slower local storage, measure the workspace and generate a script with the recommended
-explicit deadline:
-
-```bash
-mn notebooks benchmark --workspace ./notes
-mn completion zsh --query-deadline-ms 500 \
-  > "$HOME/.local/share/zsh/site-functions/_mn"
-```
-
-The benchmark creates and removes only its own deterministic temporary notebook. It uses a fixed
-workload with no automatic duration cutoff or workload reduction; press `Ctrl+C` to cancel and
-request cleanup.
-
-Add the directory to `fpath` before `compinit` in `~/.zshrc`:
-
-```zsh
-fpath=("$HOME/.local/share/zsh/site-functions" $fpath)
-autoload -Uz compinit
-compinit
-```
-
-Restart zsh after changing the file. Regenerate `_mn` whenever `mn` is updated so the generated
-adapter and installed provider use the same protocol revision. A failed, unavailable, timed-out, or
-incompatible provider silently removes only dynamic candidates; static completion and normal CLI
-entry remain available. To uninstall completion, remove `_mn` and remove the `fpath` entry if the
-directory is no longer used.
+Both adapters combine static command metadata, shell-native path completion, and bounded read-only
+notebook, page, Page ID, and tag candidates. See [Shell completion](reference/completion/README.md)
+for installation, deadline tuning, update, rollback, removal, failure fallback, and troubleshooting.
 
 ## Documentation
 
 - [User guide](reference/user-guide.md): concepts, every command, operations, migration, recovery,
   troubleshooting, and the CLI process contract
+- [Shell completion](reference/completion/README.md): zsh and PowerShell installation, update,
+  removal, support, fallback, and troubleshooting
 - [CLI API v1](reference/cli-api/v1/README.md): versioned JSON operations, schemas, fixtures, errors,
   and compatibility policy
 - [Notebook check and repair](reference/maintenance/notebook-check-and-repair.md): maintenance
@@ -204,8 +181,8 @@ development suffix.
 - macOS, Arm, framework-dependent, managed self-contained, and ReadyToRun distributions are not
   provided.
 - Installers and package-manager packages are not provided.
-- Static and bounded dynamic completion are provided for zsh 5.9 or later only. Bash, fish, and
-  PowerShell completion are not supported.
+- Static and bounded dynamic completion are provided for zsh 5.9 or later and PowerShell 7.6 or
+  later. Bash, fish, Windows PowerShell 5.1, and PowerShell 7.5 or earlier are not supported.
 - Notebook files should be kept on a local filesystem. SQLite behavior on network or synchronized
   storage depends on that filesystem.
 
