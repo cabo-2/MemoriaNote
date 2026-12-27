@@ -86,7 +86,9 @@ public sealed class PowerShellCompletionAdapterTests
                 notebook.Matches.Any(match =>
                     match.CompletionText == "'team $x ''quote'' 日本.mnote'" &&
                     match.ListItemText == "team $x 'quote' 日本.mnote"),
-                Is.True);
+                Is.True,
+                "Actual notebook matches:" + Environment.NewLine +
+                string.Join(Environment.NewLine, notebook.Matches));
             Assert.That(
                 tag.Matches.Select(match => match.ListItemText),
                 Does.Contain("active"));
