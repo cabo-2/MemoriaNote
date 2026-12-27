@@ -399,7 +399,7 @@ public sealed class PowerShellCompletionAdapterTests
             ReplacementIndex = $completion.ReplacementIndex
             ReplacementLength = $completion.ReplacementLength
             Matches = $matches
-        } | ConvertTo-Json -Depth 4 -Compress
+        } | ConvertTo-Json -Depth 4 -Compress -EscapeHandling EscapeNonAscii
         """;
 
     sealed record ProcessResult(

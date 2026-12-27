@@ -943,7 +943,7 @@ foreach ($scenario in $scenarios) {
     [ordered]@{
         label = [string]$scenario.Label
         matches = $matches
-    } | ConvertTo-Json -Depth 4 -Compress
+    } | ConvertTo-Json -Depth 4 -Compress -EscapeHandling EscapeNonAscii
 }
 """,
         encoding="utf-8",
