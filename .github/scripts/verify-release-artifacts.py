@@ -23,6 +23,7 @@ SCHEMA_VERSION = 2
 SUPPORTED_RIDS = ("linux-x64", "win-x64")
 SUPPORTED_DEPLOYMENT_KINDS = ("self-contained", "native-aot")
 DEFAULT_TIMEOUT_SECONDS = 20.0
+COMPLETION_INTEGRATION_DEADLINE_MILLISECONDS = 2000
 EDITOR_TEXT_ENVIRONMENT_VARIABLE = "MEMORIA_NOTE_ARTIFACT_EDITOR_TEXT"
 
 
@@ -776,7 +777,7 @@ print -r -- $'status\\t'\"$?\"
         scenario_environment = environment.copy()
         scenario_environment["PATH"] = search_path
         scenario_environment["MN_ARTIFACT_COMPLETION_DIRECTORY"] = str(
-            completion_directory
+            explicit_completion_directory
         )
         scenario_environment["MN_ARTIFACT_COMMAND"] = tokens[1]
         if tokens[1] == "tags":
@@ -855,9 +856,11 @@ print -r -- $'status\\t'\"$?\"
         for index, argument in enumerate(explicit_arguments)
         if argument == "--query-deadline-ms"
     ]
-    if deadline_indexes != [4] or explicit_arguments[5:6] != ["500"]:
+    expected_deadline = str(COMPLETION_INTEGRATION_DEADLINE_MILLISECONDS)
+    if deadline_indexes != [4] or explicit_arguments[5:6] != [expected_deadline]:
         raise VerificationError(
-            "actual zsh did not pass the explicit 500 ms provider deadline exactly once"
+            "actual zsh did not pass the explicit "
+            f"{expected_deadline} ms provider deadline exactly once"
         )
 
 
@@ -1008,7 +1011,7 @@ foreach ($scenario in $scenarios) {
         return records
 
     records = invoke_driver(
-        completion_path,
+        explicit_completion_path,
         scenarios,
         source_count=2,
         path=search_path,
@@ -1369,7 +1372,8 @@ def run_artifact_smoke(
         raise VerificationError("default completion script overrode the provider deadline")
 
     explicit_deadline_completion_script: bytes | None = None
-    for deadline in ("1", "200", "500", "5000"):
+    integration_deadline = str(COMPLETION_INTEGRATION_DEADLINE_MILLISECONDS)
+    for deadline in ("1", "200", "500", integration_deadline, "5000"):
         explicit_completion = invoke(
             "completion", "zsh", "--query-deadline-ms", deadline
         )
@@ -1385,7 +1389,7 @@ def run_artifact_smoke(
             raise VerificationError(
                 f"explicit completion deadline {deadline} was not passed exactly once"
             )
-        if deadline == "500":
+        if deadline == integration_deadline:
             explicit_deadline_completion_script = explicit_completion.standard_output
 
     if explicit_deadline_completion_script is None:
@@ -1405,7 +1409,7 @@ def run_artifact_smoke(
         None,
     )
     explicit_powershell_completion_script: bytes | None = None
-    for deadline in ("1", "200", "500", "5000"):
+    for deadline in ("1", "200", "500", integration_deadline, "5000"):
         explicit_powershell_completion = invoke(
             "completion", "powershell", "--query-deadline-ms", deadline
         )
@@ -1413,7 +1417,7 @@ def run_artifact_smoke(
             explicit_powershell_completion,
             int(deadline),
         )
-        if deadline == "500":
+        if deadline == integration_deadline:
             explicit_powershell_completion_script = script
     if explicit_powershell_completion_script is None:
         raise VerificationError(

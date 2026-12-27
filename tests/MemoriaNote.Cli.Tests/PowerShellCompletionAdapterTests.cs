@@ -13,7 +13,7 @@ namespace MemoriaNote.Cli.Tests;
 public sealed class PowerShellCompletionAdapterTests
 {
     static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(15);
-    const string IntegrationQueryDeadlineMilliseconds = "5000";
+    const string IntegrationQueryDeadlineMilliseconds = "2000";
 
     /// <summary>Verifies the actual shell meets the supported minimum version.</summary>
     [Test]

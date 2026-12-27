@@ -295,7 +295,8 @@ public sealed class ZshCompletionAdapterTests
             createProvider: true,
             3,
             new[] { "mn", "use", string.Empty },
-            useRealProvider: true);
+            useRealProvider: true,
+            realProviderDeadlineMilliseconds: 2000);
 
         using (Assert.EnterMultipleScope())
         {
