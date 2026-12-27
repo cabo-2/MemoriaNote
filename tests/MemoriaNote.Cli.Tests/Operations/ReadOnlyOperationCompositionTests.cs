@@ -112,7 +112,7 @@ public sealed class ReadOnlyOperationCompositionTests
                 NotebookPageCandidatePrefixKind.Name,
                 tagFilter: null,
                 limit: 1,
-                TimeSpan.FromMilliseconds(10)),
+                TimeSpan.FromMilliseconds(1)),
             CancellationToken.None);
 
         using (Assert.EnterMultipleScope())

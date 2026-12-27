@@ -115,7 +115,8 @@ Verify and install a new version beside the old version before switching to it.
   executable passes `mn --version`.
 - On Windows, replace the old Memoria Note directory in the user `PATH` with the new version
   directory, then open a new terminal and verify it.
-- Regenerate zsh completion after switching the executable.
+- Regenerate every installed shell completion adapter after switching the executable. See
+  [Shell completion](completion/README.md).
 
 For an application rollback, point the Linux link or Windows `PATH` entry back to the previous
 intact version. Installing, updating, rolling back, or removing the application does not alter
@@ -136,7 +137,8 @@ until the new release has opened and backed up the data successfully.
 ### Uninstall
 
 Remove the Linux symbolic link or the Windows user `PATH` entry, then remove the installed version
-directories. Remove the generated `_mn` completion file if it was installed. Do not delete
+directories. Remove installed shell completion using the
+[shell-specific procedure](completion/README.md). Do not delete
 `.mnote` files, `mn-workspace.toml`, or the application-data directory unless the associated user
 data is intentionally being removed.
 
@@ -729,6 +731,28 @@ terminal rendering. Use `mn notebooks benchmark` in the target workspace for a l
 recommendation. Script generation itself does not initialize or modify the workspace, user
 configuration, notebook database, logs, or temporary application state.
 
+Installation, update, rollback, removal, and troubleshooting are documented in
+[Shell completion](completion/README.md).
+
+### `completion powershell`
+
+```text
+mn completion powershell [--query-deadline-ms <milliseconds>]
+```
+
+Writes a deterministic PowerShell native argument completer to standard output. The script supports
+PowerShell 7.6 or later launched as `pwsh`; Windows PowerShell 5.1 and PowerShell 7.5 or earlier are
+not supported. The public generator name is `powershell`; `pwsh` is not a command alias.
+
+The script uses the same command metadata, bounded read-only provider, candidate semantics, default
+200 ms deadline, and 1 through 5,000 ms override range as the zsh adapter. It registers one native
+completer for `mn`, uses PowerShell-native file, directory, and application completion, and treats
+decoded candidates as data rather than expressions. Script generation does not initialize or
+modify runtime state.
+
+Installation, profile registration, update, rollback, removal, and troubleshooting are documented
+in [Shell completion](completion/README.md).
+
 ## External editor and user configuration
 
 Run the interactive setup:
@@ -831,55 +855,15 @@ extensionless page `memo` exports as `memo.txt`, which default import names `mem
 archive backup/restore when exact identity round-trip is required. No import or export mode
 overwrites an existing destination implicitly.
 
-## zsh completion
+## Shell completion
 
-Install the generated function in a user-owned directory:
+Memoria Note supports zsh 5.9 or later and PowerShell 7.6 or later. Generated adapters combine
+static command metadata, shell-native path completion, and bounded read-only notebook, page, Page
+ID, and tag candidates. New notebook, page, and tag values remain free input where commands create
+them, and candidate selection never replaces normal command validation.
 
-```zsh
-mkdir -p "$HOME/.local/share/zsh/site-functions"
-mn completion zsh > "$HOME/.local/share/zsh/site-functions/_mn"
-```
-
-The generated script uses the provider's default 200 ms query deadline. To assess slower local
-storage, run the fixed diagnostic in the target workspace and regenerate the script only when its
-recommendation is greater than 200 ms:
-
-```console
-mn notebooks benchmark --workspace /path/to/workspace
-mn completion zsh --query-deadline-ms 500 \
-  > "$HOME/.local/share/zsh/site-functions/_mn"
-```
-
-The benchmark does not change existing notebooks or selection and does not automatically shorten
-its workload or stop at an elapsed-time cutoff. It removes only its own temporary notebook and
-reports any cleanup failure. A recommendation is specific to the measured machine, filesystem,
-workspace location, and load; rerun it after a material storage or environment change.
-
-Add the directory to `fpath` before `compinit` in `~/.zshrc`:
-
-```zsh
-fpath=("$HOME/.local/share/zsh/site-functions" $fpath)
-autoload -Uz compinit
-compinit
-```
-
-If `.zshrc` already invokes `compinit`, add only the `fpath` assignment before that invocation.
-Start a new shell after changing the configuration. After updating Memoria Note, regenerate `_mn`
-with the newly installed executable. To uninstall completion, remove `_mn`; remove the `fpath`
-entry as well if the directory is no longer used.
-
-Completion supports zsh 5.9 or later on the supported Linux environment. It combines command
-metadata, fixed values, suitable native paths, and bounded read-only notebook, page, Page ID, and
-tag candidates. Notebook candidates are offered for `use` and `--notebook`; exact page names, Page
-IDs, tag filters, and mutation-specific literal tag sets are offered only where the command accepts
-them. New notebook, page, and tag values remain user input and intentionally receive no dynamic
-candidate. `mn api v1` retains only command, option, fixed-value, and native path completion.
-
-Candidate queries are advisory and never make the returned set authoritative. A command entered
-manually still performs its normal current-state validation. Missing, invalid, unsupported, or
-corrupt state, provider timeout or failure, malformed output, and protocol mismatch are silent and
-leave static completion and normal command entry available. Bash, fish, and PowerShell completion
-are not supported.
+See [Shell completion](completion/README.md) for the support matrix, installation, deadline tuning,
+update, rollback, removal, candidate behavior, failure fallback, and troubleshooting.
 
 ## Automation and the CLI process contract
 
@@ -917,7 +901,8 @@ is observed by the command.
 - `notebooks backup` writes only binary archive bytes when standard output is selected.
 - `notebooks restore` can read binary archive bytes from standard input.
 - `notebooks metadata <text-option> -` reads the value from standard input.
-- `mn completion zsh` writes only the completion script to standard output.
+- `mn completion zsh` and `mn completion powershell` write only the requested completion script to
+  standard output.
 - A recognized `mn api v1` operation writes its JSON or NDJSON response to standard output,
   including expected failures. Standard error is reserved for failures outside that recognized API
   boundary or when a response cannot be published.
@@ -1049,6 +1034,7 @@ classification. Failure never creates or replaces the requested restore target.
 | `<workspace>/mn-workspace.toml` | Versioned saved notebook selection |
 | Path printed by `mn config path` | Versioned user editor configuration (`config.toml`) |
 | `$HOME/.local/share/zsh/site-functions/_mn` | Recommended user zsh completion file |
+| User-owned `MemoriaNote.ps1` referenced by the PowerShell profile | Recommended PowerShell completion file |
 
 Use `mn config path` to discover the exact `config.toml` path on the current platform. Temporary
 editor documents, logs, and other runtime files are application implementation details and should
@@ -1062,7 +1048,7 @@ not be used as durable data.
 | User-selected editor variable | Read when starting the editor if environment selection is configured |
 | `MEMORIA_NOTE_APPLICATION_DATA_DIRECTORY` | Overrides the application-data directory for this process |
 | `PATH` | Locates `mn` and editor executables when a path is not explicit |
-| `HOME` | Used by the documented Linux installation and zsh completion paths |
+| `HOME` | Used by documented installation and shell completion paths |
 
 The application-data override is useful for isolated execution and testing. Pointing it at another
 directory changes which `config.toml` the process uses; it does not change the workspace.
@@ -1074,8 +1060,8 @@ directory changes which `config.toml` the process uses; it does not change the w
   outside the initial support contract.
 - Workspaces are flat. Notebook discovery does not recurse into subdirectories.
 - Text import and export are flat and do not carry tags or full page identity metadata.
-- Static and bounded dynamic completion are supported for zsh 5.9 or later; other shells are not
-  supported in this release.
+- Static and bounded dynamic completion are supported for zsh 5.9 or later and PowerShell 7.6 or
+  later. Bash, fish, Windows PowerShell 5.1, and PowerShell 7.5 or earlier are not supported.
 - There is no installer, automatic updater, package-manager package, or automatic data migration.
 - CLI API v1 performs one operation per process; there is no batch, persistent-process, or REST
   interface.

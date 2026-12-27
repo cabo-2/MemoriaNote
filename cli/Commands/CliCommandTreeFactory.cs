@@ -1115,6 +1115,48 @@ namespace MemoriaNote.Cli.Commands
                 }
             });
             command.Subcommands.Add(zsh);
+
+            var powershell = Command(
+                "powershell",
+                "Generate a PowerShell completion script",
+                metadata);
+            var powershellQueryDeadline = NullableIntOption(
+                "--query-deadline-ms",
+                "milliseconds",
+                "Set the read-only candidate query deadline; does not include " +
+                "process startup or PowerShell presentation (1-5000)");
+            powershell.Options.Add(powershellQueryDeadline);
+            AddValidator(powershell, result =>
+            {
+                var value = result.GetValue(powershellQueryDeadline);
+                if (value is <= 0 or >
+                    CompletionCandidateCommandFactory.MaximumQueryDeadlineMilliseconds)
+                {
+                    result.AddError(
+                        "The completion query deadline must be between 1 and " +
+                        $"{CompletionCandidateCommandFactory.MaximumQueryDeadlineMilliseconds} " +
+                        "milliseconds.");
+                }
+            });
+            powershell.SetAction(result =>
+            {
+                try
+                {
+                    result.InvocationConfiguration.Output.Write(
+                        PowerShellCompletionGenerator.Generate(
+                            root,
+                            metadata,
+                            result.GetValue(powershellQueryDeadline)));
+                    return (int)CliExitCode.Success;
+                }
+                catch (Exception)
+                {
+                    result.InvocationConfiguration.Error.WriteLine(
+                        "Fatal: The PowerShell completion script could not be generated.");
+                    return (int)CliExitCode.Unexpected;
+                }
+            });
+            command.Subcommands.Add(powershell);
             command.Subcommands.Add(
                 CompletionCandidateCommandFactory.Create(root, metadata));
             return command;

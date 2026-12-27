@@ -41,6 +41,7 @@ public sealed class CliHelpContractTests
         "config editor unset",
         "completion",
         "completion zsh",
+        "completion powershell",
         "ls",
         "find",
         "tags",

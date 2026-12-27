@@ -173,16 +173,17 @@ internal sealed class ProductionNotebookBenchmarkRunner : INotebookBenchmarkRunn
     }
 
     internal static string CompletionGenerationCommand(
+        string shell,
         int recommendationMilliseconds)
     {
         if (recommendationMilliseconds ==
             CompletionCandidateProvider.DefaultDeadlineMilliseconds)
         {
-            return "  mn completion zsh";
+            return $"  mn completion {shell}";
         }
 
         return FormattableString.Invariant(
-            $"  mn completion zsh --query-deadline-ms {recommendationMilliseconds}");
+            $"  mn completion {shell} --query-deadline-ms {recommendationMilliseconds}");
     }
 
     private void WriteReport(
@@ -243,8 +244,13 @@ internal sealed class ProductionNotebookBenchmarkRunner : INotebookBenchmarkRunn
             _output.WriteLine(FormattableString.Invariant(
                 $"Recommended completion query deadline: {recommendation.Value} ms"));
             _output.WriteLine(string.Empty);
-            _output.WriteLine("Regenerate the zsh completion script with:");
-            _output.WriteLine(CompletionGenerationCommand(recommendation.Value));
+            _output.WriteLine("Regenerate each installed completion script with:");
+            _output.WriteLine(CompletionGenerationCommand(
+                "zsh",
+                recommendation.Value));
+            _output.WriteLine(CompletionGenerationCommand(
+                "powershell",
+                recommendation.Value));
         }
         else
         {

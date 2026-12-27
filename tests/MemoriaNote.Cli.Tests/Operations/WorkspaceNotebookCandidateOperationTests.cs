@@ -47,7 +47,7 @@ public sealed class WorkspaceNotebookCandidateOperationTests
             new InvocationTargetRequest(directory.Path),
             string.Empty,
             limit: 10,
-            TimeSpan.FromMilliseconds(10),
+            TimeSpan.FromMilliseconds(1),
             CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
