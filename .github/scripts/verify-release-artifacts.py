@@ -62,7 +62,60 @@ class ArchiveMember:
     mode: int
 
 
+@dataclass(frozen=True)
+class CrossShellCompletionScenario:
+    label: str
+    tokens: tuple[str, ...]
+    powershell_input: str
+    candidate_kind: str
+
+
+@dataclass(frozen=True)
+class ZshCompletionCandidate:
+    value: str
+    rendered_display: str
+
+
 SmokeRunner = Callable[[Path, str, str, str, Path, float], None]
+
+CROSS_SHELL_COMPLETION_SCENARIOS = (
+    CrossShellCompletionScenario(
+        "dynamic-notebook",
+        ("mn", "use", "art"),
+        "mn use art",
+        "notebook",
+    ),
+    CrossShellCompletionScenario(
+        "dynamic-page",
+        ("mn", "ls", "Pa"),
+        "mn ls Pa",
+        "page-name-pattern",
+    ),
+    CrossShellCompletionScenario(
+        "dynamic-tag",
+        ("mn", "ls", "--tag", "act"),
+        "mn ls --tag act",
+        "tag-pattern",
+    ),
+    CrossShellCompletionScenario(
+        "dynamic-tagged-page",
+        ("mn", "ls", "--tag", "active", "Pa"),
+        "mn ls --tag active Pa",
+        "page-name-pattern",
+    ),
+    CrossShellCompletionScenario(
+        "dynamic-page-id",
+        ("mn", "cat", "--id", ""),
+        "mn cat --id ",
+        "page-id",
+    ),
+    CrossShellCompletionScenario(
+        "dynamic-unsafe-page",
+        ("mn", "edit", "Other"),
+        "mn edit Other",
+        "page-name",
+    ),
+)
 
 
 def parse_arguments(arguments: Sequence[str]) -> argparse.Namespace:
@@ -479,6 +532,114 @@ def require_completion_response(
     return records
 
 
+def decode_powershell_completion_text(value: str) -> str:
+    if not value.startswith("'"):
+        if "'" in value:
+            raise VerificationError(
+                "PowerShell completion text contained an unquoted single quote"
+            )
+        return value
+    if len(value) < 2 or not value.endswith("'"):
+        raise VerificationError("PowerShell completion text used an incomplete quote")
+
+    decoded: list[str] = []
+    index = 1
+    end = len(value) - 1
+    while index < end:
+        character = value[index]
+        if character != "'":
+            decoded.append(character)
+            index += 1
+            continue
+        if index + 1 >= end or value[index + 1] != "'":
+            raise VerificationError(
+                "PowerShell completion text used an invalid quoted literal"
+            )
+        decoded.append("'")
+        index += 2
+    return "".join(decoded)
+
+
+def require_cross_shell_completion_conformance(
+    *,
+    scenario: CrossShellCompletionScenario,
+    provider_candidates: Sequence[tuple[str, str, str, str]],
+    zsh_candidates: Sequence[ZshCompletionCandidate],
+    powershell_candidates: Sequence[dict[str, object]],
+) -> None:
+    if not provider_candidates:
+        raise VerificationError(
+            f"cross-shell scenario {scenario.label!r} returned no provider candidates"
+        )
+    unexpected_kinds = sorted(
+        {
+            kind
+            for kind, _, _, _ in provider_candidates
+            if kind != scenario.candidate_kind
+        }
+    )
+    if unexpected_kinds:
+        raise VerificationError(
+            f"cross-shell scenario {scenario.label!r} returned unexpected "
+            f"provider kinds: {', '.join(unexpected_kinds)}"
+        )
+
+    expected_zsh = [
+        ZshCompletionCandidate(
+            value,
+            display if not description else f"{display} -- {description}",
+        )
+        for _, value, display, description in provider_candidates
+    ]
+    if list(zsh_candidates) != expected_zsh:
+        raise VerificationError(
+            f"zsh completion did not preserve provider candidate semantics "
+            f"and order for {scenario.label!r}: expected {expected_zsh!r}; "
+            f"received {list(zsh_candidates)!r}"
+        )
+
+    normalized_powershell: list[tuple[str, str, str, str]] = []
+    for candidate in powershell_candidates:
+        completion_text = candidate.get("completionText")
+        display = candidate.get("listItemText")
+        result_type = candidate.get("resultType")
+        tool_tip = candidate.get("toolTip")
+        if not all(
+            isinstance(value, str)
+            for value in (completion_text, display, result_type, tool_tip)
+        ):
+            raise VerificationError(
+                f"PowerShell completion returned an invalid candidate for "
+                f"{scenario.label!r}"
+            )
+        if result_type != "ParameterValue":
+            continue
+        normalized_powershell.append(
+            (
+                decode_powershell_completion_text(completion_text),
+                display,
+                tool_tip,
+                result_type,
+            )
+        )
+
+    expected_powershell = [
+        (
+            value,
+            display,
+            description if description else display,
+            "ParameterValue",
+        )
+        for _, value, display, description in provider_candidates
+    ]
+    if normalized_powershell != expected_powershell:
+        raise VerificationError(
+            f"PowerShell completion did not preserve provider candidate semantics "
+            f"and order for {scenario.label!r}: expected "
+            f"{expected_powershell!r}; received {normalized_powershell!r}"
+        )
+
+
 def require_powershell_completion_script(
     result: CommandResult,
     expected_deadline: int | None,
@@ -557,7 +718,7 @@ def run_zsh_completion_smoke(
     environment: dict[str, str],
     root: Path,
     timeout_seconds: float,
-) -> None:
+) -> dict[str, list[ZshCompletionCandidate]]:
     search_path = str(executable.parent) + os.pathsep + environment.get("PATH", "")
     zsh_path = shutil.which("zsh", path=search_path)
     if zsh_path is None:
@@ -772,7 +933,15 @@ print -r -- $'status\\t'\"$?\"
             ("mn", "cat", "--notebook", "corrupt", ""),
             ("status\t1",),
         ),
+    ) + tuple(
+        (scenario.tokens, ("candidate\t",))
+        for scenario in CROSS_SHELL_COMPLETION_SCENARIOS
     )
+    cross_shell_labels = {
+        scenario.tokens: scenario.label
+        for scenario in CROSS_SHELL_COMPLETION_SCENARIOS
+    }
+    cross_shell_candidates: dict[str, list[ZshCompletionCandidate]] = {}
     for tokens, expected_fragments in scenarios:
         scenario_environment = environment.copy()
         scenario_environment["PATH"] = search_path
@@ -796,6 +965,21 @@ print -r -- $'status\\t'\"$?\"
         require_not_contains(result, "function-called")
         for fragment in expected_fragments:
             require_contains(result, fragment)
+        cross_shell_label = cross_shell_labels.get(tokens)
+        if cross_shell_label is not None:
+            candidates: list[ZshCompletionCandidate] = []
+            output = decode_utf8(result.standard_output, "stdout", result)
+            for line in output.splitlines():
+                if not line.startswith("candidate\t"):
+                    continue
+                fields = line.split("\t", 2)
+                if len(fields) != 3:
+                    raise VerificationError(
+                        f"zsh completion returned an invalid candidate for "
+                        f"{cross_shell_label!r}"
+                    )
+                candidates.append(ZshCompletionCandidate(fields[1], fields[2]))
+            cross_shell_candidates[cross_shell_label] = candidates
 
     unavailable_provider_directory = root / "empty provider path"
     unavailable_provider_directory.mkdir()
@@ -862,6 +1046,7 @@ print -r -- $'status\\t'\"$?\"
             "actual zsh did not pass the explicit "
             f"{expected_deadline} ms provider deadline exactly once"
         )
+    return cross_shell_candidates
 
 
 def run_powershell_completion_smoke(
@@ -873,7 +1058,7 @@ def run_powershell_completion_smoke(
     environment: dict[str, str],
     root: Path,
     timeout_seconds: float,
-) -> None:
+) -> dict[str, list[dict[str, object]]]:
     search_path = str(executable.parent) + os.pathsep + environment.get("PATH", "")
     pwsh_path = shutil.which("pwsh", path=search_path)
     if pwsh_path is None:
@@ -959,6 +1144,12 @@ foreach ($scenario in $scenarios) {
         {"Label": "page-id", "Input": "mn cat --id "},
         {"Label": "file", "Input": "mn notebooks check cor"},
         {"Label": "executable", "Input": "mn new draft --editor pws"},
+    ) + tuple(
+        {
+            "Label": scenario.label,
+            "Input": scenario.powershell_input,
+        }
+        for scenario in CROSS_SHELL_COMPLETION_SCENARIOS
     )
 
     def invoke_driver(
@@ -1100,6 +1291,10 @@ foreach ($scenario in $scenarios) {
         raise VerificationError(
             "PowerShell zero-result completion did not retain filesystem fallback"
         )
+    return {
+        scenario.label: matches(scenario.label)
+        for scenario in CROSS_SHELL_COMPLETION_SCENARIOS
+    }
 
 
 def require_file_bytes(path: Path, expected: bytes, purpose: str) -> None:
@@ -1828,8 +2023,19 @@ Path(sys.argv[-1]).write_text(
     if missing_candidates:
         raise VerificationError("missing notebook completion was not a zero response")
 
+    cross_shell_provider_candidates = {
+        scenario.label: invoke_candidates(
+            scenario.tokens,
+            len(scenario.tokens) - 1,
+        )
+        for scenario in CROSS_SHELL_COMPLETION_SCENARIOS
+    }
+    zsh_cross_shell_candidates: dict[
+        str,
+        list[ZshCompletionCandidate],
+    ] | None = None
     if rid == "linux-x64":
-        run_zsh_completion_smoke(
+        zsh_cross_shell_candidates = run_zsh_completion_smoke(
             executable=executable,
             completion_script=completion.standard_output,
             explicit_deadline_completion_script=(
@@ -1841,7 +2047,7 @@ Path(sys.argv[-1]).write_text(
             timeout_seconds=timeout_seconds,
         )
 
-    run_powershell_completion_smoke(
+    powershell_cross_shell_candidates = run_powershell_completion_smoke(
         executable=executable,
         completion_script=powershell_completion_script,
         explicit_deadline_completion_script=(
@@ -1852,6 +2058,17 @@ Path(sys.argv[-1]).write_text(
         root=root,
         timeout_seconds=timeout_seconds,
     )
+    if zsh_cross_shell_candidates is not None:
+        for scenario in CROSS_SHELL_COMPLETION_SCENARIOS:
+            require_cross_shell_completion_conformance(
+                scenario=scenario,
+                provider_candidates=cross_shell_provider_candidates[scenario.label],
+                zsh_candidates=zsh_cross_shell_candidates.get(scenario.label, ()),
+                powershell_candidates=powershell_cross_shell_candidates.get(
+                    scenario.label,
+                    (),
+                ),
+            )
 
     state_after_completion = snapshot_paths(state_paths)
     if state_after_completion != state_before_completion:

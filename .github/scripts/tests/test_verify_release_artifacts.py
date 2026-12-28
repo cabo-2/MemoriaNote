@@ -265,6 +265,96 @@ class CompletionContractTests(unittest.TestCase):
         ):
             VERIFY.require_powershell_completion_script(result, 500)
 
+    def test_cross_shell_completion_preserves_provider_semantics(self) -> None:
+        scenario = VERIFY.CrossShellCompletionScenario(
+            "unsafe-page",
+            ("mn", "edit", "Other"),
+            "mn edit Other",
+            "page-name",
+        )
+        value = "Other $x 'quote' [draft]* 日本"
+        provider_candidates = [("page-name", value, value, "")]
+
+        VERIFY.require_cross_shell_completion_conformance(
+            scenario=scenario,
+            provider_candidates=provider_candidates,
+            zsh_candidates=[VERIFY.ZshCompletionCandidate(value, value)],
+            powershell_candidates=[
+                {
+                    "completionText": "--help",
+                    "listItemText": "--help",
+                    "resultType": "ParameterName",
+                    "toolTip": "Show help information.",
+                },
+                {
+                    "completionText": "'Other $x ''quote'' [draft]* 日本'",
+                    "listItemText": value,
+                    "resultType": "ParameterValue",
+                    "toolTip": value,
+                }
+            ],
+        )
+
+    def test_cross_shell_completion_rejects_changed_order(self) -> None:
+        scenario = VERIFY.CrossShellCompletionScenario(
+            "tags",
+            ("mn", "tags", "list", ""),
+            "mn tags list ",
+            "tag-pattern",
+        )
+        provider_candidates = [
+            ("tag-pattern", "active", "active", ""),
+            ("tag-pattern", "review", "review", ""),
+        ]
+
+        with self.assertRaisesRegex(
+            VERIFY.VerificationError,
+            "zsh completion did not preserve",
+        ):
+            VERIFY.require_cross_shell_completion_conformance(
+                scenario=scenario,
+                provider_candidates=provider_candidates,
+                zsh_candidates=[
+                    VERIFY.ZshCompletionCandidate("review", "review"),
+                    VERIFY.ZshCompletionCandidate("active", "active"),
+                ],
+                powershell_candidates=[],
+            )
+
+    def test_cross_shell_completion_rejects_powershell_changed_order(self) -> None:
+        scenario = VERIFY.CrossShellCompletionScenario(
+            "tags",
+            ("mn", "tags", "list", ""),
+            "mn tags list ",
+            "tag-pattern",
+        )
+        provider_candidates = [
+            ("tag-pattern", "active", "active", ""),
+            ("tag-pattern", "review", "review", ""),
+        ]
+
+        with self.assertRaisesRegex(
+            VERIFY.VerificationError,
+            "PowerShell completion did not preserve",
+        ):
+            VERIFY.require_cross_shell_completion_conformance(
+                scenario=scenario,
+                provider_candidates=provider_candidates,
+                zsh_candidates=[
+                    VERIFY.ZshCompletionCandidate("active", "active"),
+                    VERIFY.ZshCompletionCandidate("review", "review"),
+                ],
+                powershell_candidates=[
+                    {
+                        "completionText": value,
+                        "listItemText": value,
+                        "resultType": "ParameterValue",
+                        "toolTip": value,
+                    }
+                    for value in ("review", "active")
+                ],
+            )
+
 
 class ApiV1ContractTests(unittest.TestCase):
     def test_single_document_requires_exact_envelope_and_exit(self) -> None:

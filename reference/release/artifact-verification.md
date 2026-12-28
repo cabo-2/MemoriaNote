@@ -6,7 +6,7 @@ must be completed before a draft GitHub Release is published.
 
 The supported release targets are the Native AOT `linux-x64` and `win-x64`
 archives. macOS, Arm, framework-dependent deployment, managed self-contained,
-ReadyToRun, installers, and package managers are out of scope for `v0.8.0`.
+ReadyToRun, installers, and package managers are out of scope for `v0.9.0`.
 The Linux package is built on Ubuntu 24.04 and supports Ubuntu 24.04 or later;
 the Windows package supports x64 Windows versions supported by .NET 10.
 
@@ -36,6 +36,8 @@ The smoke scenarios cover:
 - PowerShell completion encoding, `TabExpansion2`, static and tag-aware dynamic candidates, native
   path and application completion, failure fallback, repeat registration, and actual `pwsh` 7.6 or
   later on Linux and Windows;
+- Linux cross-shell conformance of provider kind, value, display, description, and order after
+  applying only the documented zsh and PowerShell presentation rules;
 - Native AOT executable format, absence of managed runtime files, and RID-specific SQLite native
   dependencies.
 
@@ -84,16 +86,16 @@ verifying a release candidate:
 
 ```console
 python3 .github/scripts/package-release.py \
-  --tag v0.8.0 \
+  --tag v0.9.0 \
   --rid linux-x64 \
   --deployment-kind native-aot
 
 python3 .github/scripts/verify-release-artifacts.py package \
-  --package-results artifacts/release/v0.8.0/package-results.json \
-  --publish-executable artifacts/release/v0.8.0/publish/linux-x64/mn \
+  --package-results artifacts/release/v0.9.0/package-results.json \
+  --publish-executable artifacts/release/v0.9.0/publish/linux-x64/mn \
   --rid linux-x64 \
   --deployment-kind native-aot \
-  --expected-version 0.8.0
+  --expected-version 0.9.0
 ```
 
 The local Linux run is authoritative only for `linux-x64`. A Linux host may
@@ -106,16 +108,16 @@ Run the following from PowerShell at the repository root:
 
 ```powershell
 python .github/scripts/package-release.py `
-  --tag v0.8.0 `
+  --tag v0.9.0 `
   --rid win-x64 `
   --deployment-kind native-aot
 
 python .github/scripts/verify-release-artifacts.py package `
-  --package-results artifacts/release/v0.8.0/package-results.json `
-  --publish-executable artifacts/release/v0.8.0/publish/win-x64/mn.exe `
+  --package-results artifacts/release/v0.9.0/package-results.json `
+  --publish-executable artifacts/release/v0.9.0/publish/win-x64/mn.exe `
   --rid win-x64 `
   --deployment-kind native-aot `
-  --expected-version 0.8.0
+  --expected-version 0.9.0
 ```
 
 GitHub Actions provides the routine native Windows result. Before the initial
@@ -309,6 +311,7 @@ Linux automated smoke result:
 Linux runtime-free/manual result:
 Linux benchmark report and recommendation:
 Linux default-deadline provider/zsh repetitions:
+Linux zsh/PowerShell semantic conformance result:
 Linux PowerShell TabExpansion2/PSReadLine result:
 
 Windows edition and version:
@@ -320,7 +323,8 @@ Windows default-deadline provider repetitions:
 Windows PowerShell TabExpansion2/PSReadLine result:
 
 Install/update/uninstall result:
-Completion result:
+zsh regression result:
+PowerShell failure fallback and removal result:
 Default 200 ms decision:
 Notebook check/repair result:
 Page-tag workflow result:
