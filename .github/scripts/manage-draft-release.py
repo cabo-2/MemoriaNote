@@ -327,7 +327,10 @@ def release_body(tag: str, repository: str) -> str:
         "- [ ] The v0.5 text-transfer compatibility mappings were checked.\n"
         "- [ ] `SHA256SUMS` was checked against both archives.\n"
         "- [ ] Runtime-free Linux and Windows checks succeeded.\n"
-        "- [ ] Install, update, uninstall, and completion checks succeeded.\n"
+        "- [ ] zsh and PowerShell semantic candidate conformance succeeded.\n"
+        "- [ ] Linux and Windows actual `pwsh` completion checks succeeded.\n"
+        "- [ ] PSReadLine real-key completion and failure fallback were checked.\n"
+        "- [ ] Install, update, rollback, uninstall, and normal CLI checks succeeded.\n"
         "- [ ] Target OS, shell versions, deviations, reviewer, and date are recorded."
     )
 

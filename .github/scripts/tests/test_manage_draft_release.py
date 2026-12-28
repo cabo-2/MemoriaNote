@@ -194,6 +194,9 @@ class DraftPreparationTests(unittest.TestCase):
         self.assertIn("Page-tag and text-transfer artifact smoke", notes)
         self.assertIn("Schema v2 and archive v1/CM2 compatibility", notes)
         self.assertIn("v0.5 text-transfer compatibility mappings", notes)
+        self.assertIn("zsh and PowerShell semantic candidate conformance", notes)
+        self.assertIn("Linux and Windows actual `pwsh`", notes)
+        self.assertIn("PSReadLine real-key completion", notes)
         self.assertFalse(result["reused"])
 
     def test_prepare_reuses_draft_preserves_body_and_removes_old_checksum(self) -> None:

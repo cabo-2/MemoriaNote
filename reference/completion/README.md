@@ -4,6 +4,9 @@ Memoria Note provides generated completion adapters for zsh and PowerShell. Each
 static command metadata with bounded, read-only notebook, page, Page ID, and tag candidates from
 the installed `mn` executable.
 
+PowerShell completion is available in Memoria Note `v0.9.0` or later. zsh dynamic completion and
+the shared candidate provider are available in `v0.8.0` or later.
+
 | Shell | Minimum supported version | Generator command |
 | --- | --- | --- |
 | zsh | 5.9 | `mn completion zsh` |
@@ -129,6 +132,10 @@ mn completion powershell --query-deadline-ms 500 > $completionScript
 After changing the active `mn` version, regenerate `MemoriaNote.ps1` with that active executable and
 start a new `pwsh` session. Generated adapters resolve an application named `mn`; aliases, functions,
 and cmdlets are not used as the dynamic provider.
+
+Memoria Note `v0.8.0` and earlier cannot generate the PowerShell adapter. When rolling back to one
+of those releases, remove the profile dot-source line and generated script instead of retaining an
+adapter from a different release.
 
 PowerShell does not expose a public command to unregister one native argument completer. To remove
 Memoria Note completion, delete the dot-source line from the profile, remove the generated script,
