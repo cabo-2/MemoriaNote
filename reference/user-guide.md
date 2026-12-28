@@ -1,6 +1,6 @@
 # Memoria Note user guide
 
-This guide documents the public command-line interface for Memoria Note `v0.8.0`. Use
+This guide documents the public command-line interface for Memoria Note `v0.9.0`. Use
 `mn --help` and `mn <command> --help` for concise syntax at the terminal. This guide is the
 maintained reference for installation, workflows, operations, recovery, and process behavior.
 
@@ -70,21 +70,21 @@ the expected tag and RID.
 On Windows, calculate the archive digest and compare it with the matching line in `SHA256SUMS`:
 
 ```powershell
-Get-FileHash .\mn-v0.8.0-win-x64.zip -Algorithm SHA256
-Select-String "mn-v0.8.0-win-x64.zip" .\SHA256SUMS
+Get-FileHash .\mn-v0.9.0-win-x64.zip -Algorithm SHA256
+Select-String "mn-v0.9.0-win-x64.zip" .\SHA256SUMS
 ```
 
 The hexadecimal values must be equal, ignoring letter case.
 
 ### Linux installation
 
-Install each release beside earlier versions and expose it through a symbolic link. For `v0.8.0`:
+Install each release beside earlier versions and expose it through a symbolic link. For `v0.9.0`:
 
 ```bash
-tar -xzf mn-v0.8.0-linux-x64.tar.gz
+tar -xzf mn-v0.9.0-linux-x64.tar.gz
 mkdir -p "$HOME/.local/lib/memoria-note" "$HOME/.local/bin"
-mv mn-v0.8.0-linux-x64 "$HOME/.local/lib/memoria-note/0.8.0"
-ln -s "$HOME/.local/lib/memoria-note/0.8.0/mn" "$HOME/.local/bin/mn"
+mv mn-v0.9.0-linux-x64 "$HOME/.local/lib/memoria-note/0.9.0"
+ln -s "$HOME/.local/lib/memoria-note/0.9.0/mn" "$HOME/.local/bin/mn"
 mn --version
 ```
 
@@ -97,7 +97,7 @@ beside it.
 Extract the ZIP, then move or rename its complete root directory to a versioned location such as:
 
 ```text
-%LOCALAPPDATA%\Programs\MemoriaNote\0.8.0
+%LOCALAPPDATA%\Programs\MemoriaNote\0.9.0
 ```
 
 Add that version directory—not just `mn.exe`—to the user `PATH`. Open a new terminal and verify the
@@ -122,12 +122,15 @@ For an application rollback, point the Linux link or Windows `PATH` entry back t
 intact version. Installing, updating, rolling back, or removing the application does not alter
 workspaces, notebook files, workspace selection, or user configuration.
 
-`v0.8.0` adds bounded dynamic zsh completion and the notebook benchmark but does not change the
-notebook, archive, workspace configuration, user configuration, CLI API v1, or application package
-formats. A retained `v0.7.0` installation is therefore the supported immediate application rollback
-target. Dynamic completion and the benchmark require `v0.8.0`; after rollback, regenerate `_mn`
-from the `v0.7.0` executable before using completion. API v1 clients continue to require `v0.7.0`
-or later. The default flat text import/export name mapping introduced in `v0.6.0` remains unchanged.
+`v0.9.0` adds PowerShell 7 dynamic completion but does not change the notebook, archive, workspace
+configuration, user configuration, CLI API v1, completion provider protocol, or application package
+formats. A retained `v0.8.0` installation is therefore the supported immediate application rollback
+target. After rollback, regenerate `_mn` from the `v0.8.0` executable before using zsh completion.
+PowerShell completion requires `v0.9.0`; when rolling back to `v0.8.0`, remove its profile dot-source
+line and generated script as described in [Shell completion](completion/README.md). API v1 clients
+continue to require `v0.7.0` or later. The notebook benchmark and zsh dynamic completion remain
+available in `v0.8.0`, and the default flat text import/export name mapping introduced in `v0.6.0`
+remains unchanged.
 
 Before moving from a format `1` release to a format `2` release, keep the original notebook or a
 CM1 archive; migration creates a separate format `2` notebook. For later updates, create a native CM2
@@ -826,7 +829,7 @@ Archive v1 is a logical backup of every authoritative value in one notebook; it 
 SQLite file bytes. It is validated before publication and fully validated before a restore target
 is created. Checksums detect corruption but do not authenticate the archive's source.
 
-The native `v0.3.0` through `v0.8.0` tuple is archive format `1`, content model `2`, and source
+The native `v0.3.0` through `v0.9.0` tuple is archive format `1`, content model `2`, and source
 notebook format `2`.
 The legacy tuple `(1, 1, "1")` is read only by explicit migration. Mixed and unknown tuples are
 rejected rather than interpreted as a nearby version. The normative layout and compatibility
