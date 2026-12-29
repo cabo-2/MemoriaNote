@@ -3,7 +3,6 @@
 - format identifier: `memoria-note-archive`
 - archive format version: `1`
 - specification revision: `1`
-- release baseline: Memoria Note `v0.3.0`
 - last updated: 2026-11-28
 
 ## 1. Purpose and document map
@@ -17,7 +16,7 @@ the metadata and page payloads:
 - [content model version 1](content-models/v1/format.md) represents a notebook
   format `1` source and is retained as the legacy migration input contract;
 - [content model version 2](content-models/v2/format.md) represents a notebook
-  format `2` source and is the native `v0.3.0` backup and restore contract.
+  format `2` source and is the native backup and restore contract.
 
 The tuple of `archiveFormatVersion`, `contentModelVersion`, and
 `sourceNotebookFormatVersion` is matched exactly. A reader never treats an
@@ -105,7 +104,7 @@ checksum. ZIP CRC and strict manifest parsing detect ordinary manifest damage.
 
 The supported release tuples are:
 
-| Archive | Content model | Source notebook | `v0.3.0` through `v0.9.0` operation |
+| Archive | Content model | Source notebook | Supported operation |
 | ---: | ---: | --- | --- |
 | `1` | `1` | `1` | Read only by `notebooks migrate` |
 | `1` | `2` | `2` | Native `notebooks backup` and `notebooks restore` |
@@ -163,7 +162,7 @@ modify the source or replace an existing destination.
 
 ## 8. Compatibility and navigation
 
-Memoria Note `v0.3.0` through `v0.9.0` create format `2` notebooks and CM2 archives. A format `1`
+Memoria Note creates format `2` notebooks and CM2 archives. A format `1`
 notebook or CM1 archive is a supported migration source, not a normal notebook or native restore
 input. See the
 [schema v1 to v2 migration guide](../../migration/schema-v1-to-v2.md).
@@ -175,7 +174,7 @@ automatic down-conversion.
 
 The [notebook format 2 specification](../../notebook/v2/schema.md) defines the
 native authoritative-data and derived-data boundary. The
-[user guide](../../user-guide.md#backup-restore-and-data-transfer) documents
+[data protection guide](../../data-protection-and-recovery.md#backup) documents
 backup, restore, and transfer workflows. If a format `2` notebook cannot pass normal validation,
 use [Notebook check and repair](../../maintenance/notebook-check-and-repair.md) to check it or
 rebuild safely readable authoritative data into a new notebook. Maintenance does not modify this

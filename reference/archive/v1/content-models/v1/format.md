@@ -17,8 +17,8 @@ SQLite file bytes. The source contract is defined by the
 [notebook database schema v1 specification](../../../../notebook/v1/schema.md).
 
 The published tuple `(1, 1, "1")` retains its original meaning. Memoria Note
-`v0.3.0` reads it only through `notebooks migrate`; normal restore accepts CM2.
-Applications released before the schema v2 cutover may retain their original
+reads it only through `notebooks migrate`; normal restore accepts CM2.
+Applications supporting format `1` may retain their original
 CM1 backup and restore behavior.
 
 Archive v1 is intended for data portability and migration. Its checksums detect corruption and incomplete output;
@@ -220,12 +220,12 @@ the entire pages data set in memory.
 
 ## 9. Version compatibility matrix
 
-The tuple is fixed, while application operations vary by release:
+The tuple is fixed, while application operations vary by supported notebook format:
 
 | Application | Write CM1 | Read CM1 | Operation or target |
 | --- | --- | --- | --- |
-| `v0.2.x` | yes | yes | Native backup and restore to format `1` |
-| `v0.3.0` | no | yes | Explicit migration to a new format `2` notebook |
+| Format-1-compatible application with native CM1 support | yes | yes | Native backup and restore to format `1` |
+| Format-2 application with CM1 migration support | no | yes | Explicit migration to a new format `2` notebook |
 
 An unsupported value in any version field produces an unsupported-version result, not a malformed-JSON result. A
 future implementation may add a tuple only after defining its transformation and tests. Adding a new tuple does not
@@ -281,7 +281,7 @@ tables in primary-key order:
 SQLite file bytes, physical row layout, `sqlite_sequence`, `Contents`, FTS
 internals, triggers, indexes, and EF migration history are not copied values.
 
-The `v0.3.0` migration operation is intentionally not CM1 restore equivalence.
+The format 1 to 2 migration operation is intentionally not CM1 restore equivalence.
 It converts representable authoritative values to format `2`, drops or reports
 legacy-only values, and may publish a validated partial result. The exact
 allowlist, loss, warnings, and rollback behavior are defined by the

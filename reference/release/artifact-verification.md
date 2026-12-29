@@ -6,7 +6,7 @@ must be completed before a draft GitHub Release is published.
 
 The supported release targets are the Native AOT `linux-x64` and `win-x64`
 archives. macOS, Arm, framework-dependent deployment, managed self-contained,
-ReadyToRun, installers, and package managers are out of scope for `v0.9.0`.
+ReadyToRun, installers, and package managers are outside the release support scope.
 The Linux package is built on Ubuntu 24.04 and supports Ubuntu 24.04 or later;
 the Windows package supports x64 Windows versions supported by .NET 10.
 
@@ -26,7 +26,7 @@ The smoke scenarios cover:
 - a workspace path containing spaces and Unicode;
 - `create`, `use`, `new`, `ls`, and `cat` with an isolated editor helper;
 - page-tag creation, catalog, filtering, projection, mutation, repair, and archive round-trip;
-- single-file `put`/`get`, multi-extension import, default export, and `v0.5.0` compatibility
+- single-file `put`/`get`, multi-extension import, default export, and legacy name
   mappings;
 - `notebooks check`, schema v2 migration rejection, `notebooks repair`, and repaired-content
   verification;
@@ -86,16 +86,16 @@ verifying a release candidate:
 
 ```console
 python3 .github/scripts/package-release.py \
-  --tag v0.9.0 \
+  --tag '<tag>' \
   --rid linux-x64 \
   --deployment-kind native-aot
 
 python3 .github/scripts/verify-release-artifacts.py package \
-  --package-results artifacts/release/v0.9.0/package-results.json \
-  --publish-executable artifacts/release/v0.9.0/publish/linux-x64/mn \
+  --package-results 'artifacts/release/<tag>/package-results.json' \
+  --publish-executable 'artifacts/release/<tag>/publish/linux-x64/mn' \
   --rid linux-x64 \
   --deployment-kind native-aot \
-  --expected-version 0.9.0
+  --expected-version '<version>'
 ```
 
 The local Linux run is authoritative only for `linux-x64`. A Linux host may
@@ -108,16 +108,16 @@ Run the following from PowerShell at the repository root:
 
 ```powershell
 python .github/scripts/package-release.py `
-  --tag v0.9.0 `
+  --tag '<tag>' `
   --rid win-x64 `
   --deployment-kind native-aot
 
 python .github/scripts/verify-release-artifacts.py package `
-  --package-results artifacts/release/v0.9.0/package-results.json `
-  --publish-executable artifacts/release/v0.9.0/publish/win-x64/mn.exe `
+  --package-results 'artifacts/release/<tag>/package-results.json' `
+  --publish-executable 'artifacts/release/<tag>/publish/win-x64/mn.exe' `
   --rid win-x64 `
   --deployment-kind native-aot `
-  --expected-version 0.9.0
+  --expected-version '<version>'
 ```
 
 GitHub Actions provides the routine native Windows result. Before the initial
@@ -329,7 +329,7 @@ Default 200 ms decision:
 Notebook check/repair result:
 Page-tag workflow result:
 Text-transfer default mapping result:
-v0.5.0 text-transfer compatibility result:
+Legacy text-transfer mapping result:
 Schema/archive compatibility result:
 CLI API v1 schema/fixture result:
 CLI API v1 artifact smoke result:
