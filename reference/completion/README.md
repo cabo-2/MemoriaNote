@@ -176,7 +176,7 @@ commands, options, fixed values, native path completion, and normal command entr
   the target workspace and regenerate with its recommendation.
 - Do not edit the generated adapter. Change the installation or deadline command and regenerate it.
 
-See the command reference for the [zsh](../command-reference.md#completion-zsh) and
-[PowerShell](../command-reference.md#completion-powershell) generators, and the user guide for the
+See the command reference for the [zsh](../command/README.md#completion-zsh) and
+[PowerShell](../command/README.md#completion-powershell) generators, and the user guide for the
 [standard-stream contract](../user-guide.md#standard-streams). For release qualification, see the
 [artifact verification checklist](../release/artifact-verification.md).

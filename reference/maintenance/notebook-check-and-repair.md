@@ -4,9 +4,9 @@ This guide documents the public notebook maintenance contract (revision `1`). It
 inspect a format `2` notebook, decide whether it can be repaired safely, interpret reports and exit
 status, and start using a repaired notebook.
 
-For command syntax, see the [command reference](../command-reference.md#notebooks-check).
+For command syntax, see the [command reference](../command/README.md#notebooks-check).
 For selecting a recovery operation, see
-[Data protection and recovery](../data-protection-and-recovery.md). For the format identity and
+[Data protection and recovery](../data-protection/README.md). For the format identity and
 authoritative/derived-data boundary, see the [notebook format 2 specification](../notebook/v2/schema.md).
 
 ## Choose the correct operation
@@ -161,11 +161,11 @@ Maintenance never uses partial exit status `6`.
 | --- | --- |
 | Check passes | Continue using the source; keep normal backups |
 | Only rebuildable defects are reported | Preserve the source and sidecars, repair to a new path, then check the output |
-| Repair refuses an authoritative defect | Preserve the source and recover from an independent backup or [CM2 archive](../data-protection-and-recovery.md#restore) |
+| Repair refuses an authoritative defect | Preserve the source and recover from an independent backup or [CM2 archive](../data-protection/README.md#restore) |
 | Source is format `1` | Follow the [migration guide](../migration/schema-v1-to-v2.md) |
 | Source is a future format | Use a compatible newer Memoria Note release |
 | Source is busy | Stop readers/writers that hold the snapshot, then retry |
-| Source is unreadable or corrupt | Preserve it and recover from an independent backup or [CM2 archive](../data-protection-and-recovery.md#restore) |
+| Source is unreadable or corrupt | Preserve it and recover from an independent backup or [CM2 archive](../data-protection/README.md#restore) |
 
 Do not replace or delete the source until a repaired output has been checked, reviewed, and backed
 up independently.

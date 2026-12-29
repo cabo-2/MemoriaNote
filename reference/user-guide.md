@@ -135,7 +135,7 @@ intact version. Installing, updating, rolling back, or removing the application 
 workspaces, notebook files, workspace selection, or user configuration.
 
 Before switching to another release, read its release notes and review the
-[data compatibility and backup guidance](data-protection-and-recovery.md#application-update-and-rollback).
+[data compatibility and backup guidance](data-protection/README.md#application-update-and-rollback).
 Keep the earlier installation and a compatible backup until the new installation has been verified.
 When the downloaded package includes `release-manifest.json`, consult it for artifact identity
 and supported contract versions.
@@ -265,58 +265,58 @@ mn put README.md --tag imported
 mn get README.md exported-README.md --tag imported
 ```
 
-See [Text transfer](data-protection-and-recovery.md#text-transfer) for bulk import and export.
+See [Text transfer](data-protection/README.md#text-transfer) for bulk import and export.
 
 ## Command reference
 
 Use `mn <command> --help` for current syntax. The
-[command reference](command-reference.md) explains each command, its options, and effects.
+[command reference](command/README.md) explains each command, its options, and effects.
 
-- <a name="global-options"></a>[Global options](command-reference.md#global-options) — workspace override, version, and help.
+- <a name="global-options"></a>[Global options](command/README.md#global-options) — workspace override, version, and help.
 
 ### Workspace and notebook selection
 
-- <a name="create"></a>[`create`](command-reference.md#create) — Create a notebook.
-- <a name="use"></a>[`use`](command-reference.md#use) — Select a notebook.
-- <a name="status"></a>[`status`](command-reference.md#status) — Inspect workspace status.
+- <a name="create"></a>[`create`](command/README.md#create) — Create a notebook.
+- <a name="use"></a>[`use`](command/README.md#use) — Select a notebook.
+- <a name="status"></a>[`status`](command/README.md#status) — Inspect workspace status.
 
 ### Notebook operations
 
-- <a name="notebooks-list"></a>[`notebooks list`](command-reference.md#notebooks-list) — List notebooks.
-- <a name="notebooks-benchmark"></a>[`notebooks benchmark`](command-reference.md#notebooks-benchmark) — Measure notebook performance.
-- <a name="notebooks-check"></a>[`notebooks check`](command-reference.md#notebooks-check) — Check a notebook.
-- <a name="notebooks-repair"></a>[`notebooks repair`](command-reference.md#notebooks-repair) — Repair a notebook.
-- <a name="notebooks-backup"></a>[`notebooks backup`](command-reference.md#notebooks-backup) — Back up a notebook.
-- <a name="notebooks-restore"></a>[`notebooks restore`](command-reference.md#notebooks-restore) — Restore an archive.
-- <a name="notebooks-migrate"></a>[`notebooks migrate`](command-reference.md#notebooks-migrate) — Migrate an older notebook.
-- <a name="notebooks-import"></a>[`notebooks import`](command-reference.md#notebooks-import) — Import a text directory.
-- <a name="notebooks-export"></a>[`notebooks export`](command-reference.md#notebooks-export) — Export a text directory.
-- <a name="notebooks-metadata"></a>[`notebooks metadata`](command-reference.md#notebooks-metadata) — Inspect or update notebook metadata.
+- <a name="notebooks-list"></a>[`notebooks list`](command/README.md#notebooks-list) — List notebooks.
+- <a name="notebooks-benchmark"></a>[`notebooks benchmark`](command/README.md#notebooks-benchmark) — Measure notebook performance.
+- <a name="notebooks-check"></a>[`notebooks check`](command/README.md#notebooks-check) — Check a notebook.
+- <a name="notebooks-repair"></a>[`notebooks repair`](command/README.md#notebooks-repair) — Repair a notebook.
+- <a name="notebooks-backup"></a>[`notebooks backup`](command/README.md#notebooks-backup) — Back up a notebook.
+- <a name="notebooks-restore"></a>[`notebooks restore`](command/README.md#notebooks-restore) — Restore an archive.
+- <a name="notebooks-migrate"></a>[`notebooks migrate`](command/README.md#notebooks-migrate) — Migrate an older notebook.
+- <a name="notebooks-import"></a>[`notebooks import`](command/README.md#notebooks-import) — Import a text directory.
+- <a name="notebooks-export"></a>[`notebooks export`](command/README.md#notebooks-export) — Export a text directory.
+- <a name="notebooks-metadata"></a>[`notebooks metadata`](command/README.md#notebooks-metadata) — Inspect or update notebook metadata.
 
 ### Page operations
 
-- <a name="new"></a>[`new`](command-reference.md#new) — Create a page with an editor.
-- <a name="put"></a>[`put`](command-reference.md#put) — Create a page from a file.
-- <a name="get"></a>[`get`](command-reference.md#get) — Write a page to a file.
-- <a name="edit"></a>[`edit`](command-reference.md#edit) — Edit a page.
-- <a name="ls"></a>[`ls`](command-reference.md#ls) — List pages.
-- <a name="find"></a>[`find`](command-reference.md#find) — Search page bodies.
-- <a name="cat"></a>[`cat`](command-reference.md#cat) — Print a page body.
-- <a name="rename"></a>[`rename`](command-reference.md#rename) — Rename a page.
-- <a name="delete"></a>[`delete`](command-reference.md#delete) — Delete a page.
+- <a name="new"></a>[`new`](command/README.md#new) — Create a page with an editor.
+- <a name="put"></a>[`put`](command/README.md#put) — Create a page from a file.
+- <a name="get"></a>[`get`](command/README.md#get) — Write a page to a file.
+- <a name="edit"></a>[`edit`](command/README.md#edit) — Edit a page.
+- <a name="ls"></a>[`ls`](command/README.md#ls) — List pages.
+- <a name="find"></a>[`find`](command/README.md#find) — Search page bodies.
+- <a name="cat"></a>[`cat`](command/README.md#cat) — Print a page body.
+- <a name="rename"></a>[`rename`](command/README.md#rename) — Rename a page.
+- <a name="delete"></a>[`delete`](command/README.md#delete) — Delete a page.
 
 ### Tag operations
 
-- <a name="tags"></a>[`tags`](command-reference.md#tags) — List and modify page tags.
+- <a name="tags"></a>[`tags`](command/README.md#tags) — List and modify page tags.
 
 ### User configuration
 
-- <a name="config"></a>[`config`](command-reference.md#config) — Inspect and configure the editor.
+- <a name="config"></a>[`config`](command/README.md#config) — Inspect and configure the editor.
 
 ### Completion generators
 
-- <a name="completion-zsh"></a>[`completion zsh`](command-reference.md#completion-zsh) — Generate zsh completion.
-- <a name="completion-powershell"></a>[`completion powershell`](command-reference.md#completion-powershell) — Generate PowerShell completion.
+- <a name="completion-zsh"></a>[`completion zsh`](command/README.md#completion-zsh) — Generate zsh completion.
+- <a name="completion-powershell"></a>[`completion powershell`](command/README.md#completion-powershell) — Generate PowerShell completion.
 
 For versioned automation, see [CLI API v1](cli-api/v1/README.md).
 
@@ -338,7 +338,7 @@ The workflow offers three selections. Choose a usable editor to complete the qui
 
 Memoria Note waits for the editor to exit successfully before committing changed content.
 For invocation-only editor overrides, arguments, failure behavior, and configuration inspection,
-see [Editor options](command-reference.md#editor-options).
+see [Editor options](command/README.md#editor-options).
 
 ## Notebook maintenance
 
@@ -359,7 +359,7 @@ Create a logical archive when you need a full-fidelity backup of notebook conten
 transfer for page bodies and projected names. Before restoring, validate the archive and choose
 a new notebook name.
 
-See [Data protection and recovery](data-protection-and-recovery.md) for choosing an operation,
+See [Data protection and recovery](data-protection/README.md) for choosing an operation,
 creating and verifying backups, restoring, and transferring text.
 
 ## Shell completion
@@ -458,12 +458,12 @@ defines operation syntax, response schemas, fixtures, stable error codes, and co
 Start with `mn status`, `mn notebooks list --long`, and `mn config validate` to identify problems
 without altering data. Follow the appropriate recovery procedure:
 
-- <a name="inspect-state-without-changing-it"></a>[Inspect state](data-protection-and-recovery.md#inspect-state-without-changing-it).
-- <a name="invalid-workspace-selection"></a>[Resolve a workspace selection problem](data-protection-and-recovery.md#invalid-workspace-selection).
-- <a name="invalid-user-configuration"></a>[Resolve a user configuration problem](data-protection-and-recovery.md#invalid-user-configuration).
-- <a name="restore-and-rollback"></a>[Restore a backup](data-protection-and-recovery.md#restore) or
-  [review rollback compatibility](data-protection-and-recovery.md#application-update-and-rollback).
-- <a name="legacy-archives"></a>[Handle legacy archives and unsupported input](data-protection-and-recovery.md#legacy-and-unsupported-input).
+- <a name="inspect-state-without-changing-it"></a>[Inspect state](data-protection/README.md#inspect-state-without-changing-it).
+- <a name="invalid-workspace-selection"></a>[Resolve a workspace selection problem](data-protection/README.md#invalid-workspace-selection).
+- <a name="invalid-user-configuration"></a>[Resolve a user configuration problem](data-protection/README.md#invalid-user-configuration).
+- <a name="restore-and-rollback"></a>[Restore a backup](data-protection/README.md#restore) or
+  [review rollback compatibility](data-protection/README.md#application-update-and-rollback).
+- <a name="legacy-archives"></a>[Handle legacy archives and unsupported input](data-protection/README.md#legacy-and-unsupported-input).
 
 ## Files
 

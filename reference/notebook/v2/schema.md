@@ -283,7 +283,7 @@ guard triggers reject direct changes to `InternalId` and `PageId`.
 
 The release contains no body-search index. `find` uses a bounded Scan workflow
 over `Pages.Text`. Search result order, limits, case behavior, and snippets are
-application contracts documented in the [command reference](../../command-reference.md#find), not
+application contracts documented in the [command reference](../../command/README.md#find), not
 additional persisted schema objects.
 
 ## 8. Portable and local boundaries

@@ -1,8 +1,8 @@
 # Memoria Note data protection and recovery
 
 This guide covers protecting notebook data, restoring it safely, transferring text, and choosing
-the appropriate recovery operation. See the [user guide](user-guide.md) for everyday use and
-[command reference](command-reference.md) for command options.
+the appropriate recovery operation. See the [user guide](../user-guide.md) for everyday use and
+[command reference](../command/README.md) for command options.
 
 ## Choose the correct operation
 
@@ -11,8 +11,8 @@ the appropriate recovery operation. See the [user guide](user-guide.md) for ever
 | Protect all authoritative notebook values | [Create a logical backup](#backup) with `notebooks backup` |
 | Restore a native CM2 archive | [Validate and restore](#restore) to a new notebook |
 | Transfer one page body or a flat text directory | [Text transfer](#text-transfer) using `put`, `get`, import, or export |
-| Suspected integrity problem in a format `2` notebook | Preserve the file set and follow [Notebook check and repair](maintenance/notebook-check-and-repair.md) |
-| Format `1` notebook or CM1 archive | Preserve the original and follow [Format 1 to 2 migration](migration/schema-v1-to-v2.md) |
+| Suspected integrity problem in a format `2` notebook | Preserve the file set and follow [Notebook check and repair](../maintenance/notebook-check-and-repair.md) |
+| Format `1` notebook or CM1 archive | Preserve the original and follow [Format 1 to 2 migration](../migration/schema-v1-to-v2.md) |
 | Missing or invalid selection or editor configuration | [Inspect the current state](#inspect-state-without-changing-it) |
 | Legacy, unsupported, or unknown input | [Preserve the original and identify compatibility](#legacy-and-unsupported-input) |
 
@@ -23,7 +23,7 @@ the appropriate recovery operation. See the [user guide](user-guide.md) for ever
 Archive v1/CM2 is a logical backup of all authoritative values in one format `2` notebook,
 including notebook metadata, Page IDs, names, bodies, tags, timestamps, and revisions. The archive
 excludes SQLite physical layout and rebuildable derived data. See the
-[archive v1 specification](archive/v1/README.md) for the format and compatibility matrix.
+[archive v1 specification](../archive/v1/README.md) for the format and compatibility matrix.
 
 The backup operation reads one consistent snapshot and validates the archive before publishing
 it at a new file path. Select the notebook explicitly when backing up important data:
@@ -64,7 +64,7 @@ In PowerShell 7.6, use the explicit archive file argument instead of shell input
 or use a native-to-native binary pipeline. Shell output redirection can truncate an existing
 file before the command starts, so use a new filename or prefer the explicit backup file argument.
 Check the exit status of each command in a pipeline and keep diagnostics separate from the binary
-stream. See the [CLI process contract](user-guide.md#automation-and-the-cli-process-contract).
+stream. See the [CLI process contract](../user-guide.md#automation-and-the-cli-process-contract).
 
 <a name="restore"></a>
 
@@ -98,8 +98,8 @@ Restore never changes workspace selection.
    If the result is unsuitable, explicitly select the original compatible notebook again or return
    to the workspace root with `mn use --root`.
 
-See [restore options](command-reference.md#notebooks-restore) for syntax and
-[format migration](migration/schema-v1-to-v2.md) for CM1 input.
+See [restore options](../command/README.md#notebooks-restore) for syntax and
+[format migration](../migration/schema-v1-to-v2.md) for CM1 input.
 
 ## Text transfer
 
@@ -118,7 +118,7 @@ mn notebooks import imported-text --notebook work --extension .md --dry-run
 Use existing input files and directories and new output paths. Import defaults to conflict policy
 `fail`, with explicit `skip` and `replace` alternatives. Export defaults to rejecting projected-name
 collisions; `--name-conflict id-suffix` can give colliding files unique names. See the
-[import](command-reference.md#notebooks-import) and [export](command-reference.md#notebooks-export)
+[import](../command/README.md#notebooks-import) and [export](../command/README.md#notebooks-export)
 entries for exact naming, conflict, and publication behavior.
 
 ### Current and legacy name mapping
@@ -149,16 +149,16 @@ successfully.
 
 For a format `1` source, retain the original or a CM1 archive. Migration creates a separate
 format `2` notebook and has no in-place downgrade. For a current format `2` notebook, create
-a native CM2 backup. Consult the [notebook format compatibility matrix](notebook/v2/schema.md#11-format-1-and-format-2-compatibility-matrix)
-and [archive compatibility](archive/v1/README.md#8-compatibility-and-navigation) before opening
+a native CM2 backup. Consult the [notebook format compatibility matrix](../notebook/v2/schema.md#11-format-1-and-format-2-compatibility-matrix)
+and [archive compatibility](../archive/v1/README.md#8-compatibility-and-navigation) before opening
 data with an older application.
 
 Switching the installed executable does not rewrite data. When compatibility differs, recover
 from the retained original or backup with a compatible application. Changes made only with the
 newer format may need to be transferred separately. Preserve the newer data as well.
 
-Follow the [installation and rollback procedure](user-guide.md#update-and-rollback) to switch
-executables, and regenerate or remove [shell completion](completion/README.md) as appropriate for
+Follow the [installation and rollback procedure](../user-guide.md#update-and-rollback) to switch
+executables, and regenerate or remove [shell completion](../completion/README.md) as appropriate for
 the selected executable.
 
 ## Recovery and troubleshooting
@@ -192,15 +192,15 @@ Use `mn config path` to locate the file and `mn config validate` to classify it.
 or unsupported `config.toml` is not silently replaced. Preserve a copy for diagnosis, then remove
 or rename it only when intentionally resetting editor configuration. Run
 `mn config editor setup` to create a valid replacement, or use
-[invocation-only editor options](command-reference.md#editor-options) for one command.
+[invocation-only editor options](../command/README.md#editor-options) for one command.
 
 ### Notebook integrity and format problems
 
 Stop readers and writers using the notebook before copying its source file set. Preserve the
 source database and all existing SQLite sidecars together before attempting repair.
-Use the [maintenance guide](maintenance/notebook-check-and-repair.md#decide-the-next-action) to
+Use the [maintenance guide](../maintenance/notebook-check-and-repair.md#decide-the-next-action) to
 choose check, repair, or another action for a format `2` notebook. Use the
-[migration guide](migration/schema-v1-to-v2.md) for format `1` notebooks or CM1 archives.
+[migration guide](../migration/schema-v1-to-v2.md) for format `1` notebooks or CM1 archives.
 If the available archive is a valid CM2 input, follow the [restore procedure](#restore).
 
 <a name="legacy-and-unsupported-input"></a>
@@ -217,5 +217,5 @@ An unrelated, malformed, damaged, or unsupported-version ZIP may receive a diffe
 classification. A failed archive validation never creates or replaces the requested restore target.
 
 An unknown future notebook format or archive tuple must be left unchanged until a compatible
-application is available. Refer to the [notebook format specification](notebook/v2/schema.md)
-and [archive format specification](archive/v1/README.md) to identify supported inputs.
+application is available. Refer to the [notebook format specification](../notebook/v2/schema.md)
+and [archive format specification](../archive/v1/README.md) to identify supported inputs.

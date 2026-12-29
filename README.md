@@ -122,7 +122,7 @@ error codes, framing, and compatibility rules.
 `v0.6.0` introduced preservation of selected file extensions in imported page names and portable
 page extensions on export. This changes the default flat-directory naming used by `v0.5.0`. Use
 `--strip-extension` when importing or `--append-txt` when exporting to request the old mapping. See
-the [data protection guide](reference/data-protection-and-recovery.md#text-transfer) for examples and
+the [data protection guide](reference/data-protection/README.md#text-transfer) for examples and
 compatibility details.
 
 ## Shell completion
@@ -144,8 +144,8 @@ candidate semantics and installation model.
 
 - [User guide](reference/user-guide.md): installation, concepts, everyday workflows, and the CLI
   process contract
-- [Command reference](reference/command-reference.md): command syntax, options, and behavior
-- [Data protection and recovery](reference/data-protection-and-recovery.md): backup, restore,
+- [Command reference](reference/command/README.md): command syntax, options, and behavior
+- [Data protection and recovery](reference/data-protection/README.md): backup, restore,
   text transfer, and recovery
 - [Shell completion](reference/completion/README.md): zsh and PowerShell installation, update,
   removal, support, fallback, and troubleshooting

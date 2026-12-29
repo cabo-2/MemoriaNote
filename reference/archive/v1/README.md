@@ -174,7 +174,7 @@ automatic down-conversion.
 
 The [notebook format 2 specification](../../notebook/v2/schema.md) defines the
 native authoritative-data and derived-data boundary. The
-[data protection guide](../../data-protection-and-recovery.md#backup) documents
+[data protection guide](../../data-protection/README.md#backup) documents
 backup, restore, and transfer workflows. If a format `2` notebook cannot pass normal validation,
 use [Notebook check and repair](../../maintenance/notebook-check-and-repair.md) to check it or
 rebuild safely readable authoritative data into a new notebook. Maintenance does not modify this

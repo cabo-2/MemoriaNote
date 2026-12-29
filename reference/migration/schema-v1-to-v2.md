@@ -5,7 +5,7 @@ It never changes authoritative source content or main-database bytes and never r
 or selects the source notebook or archive. A live SQLite source can acquire runtime sidecars as
 described below.
 Ordinary Memoria Note commands require notebook format `2`. For choosing between migration,
-restore, or text transfer, see [Data protection and recovery](../data-protection-and-recovery.md).
+restore, or text transfer, see [Data protection and recovery](../data-protection/README.md).
 
 ## 1. Before migrating
 

@@ -1,8 +1,8 @@
 # Memoria Note command reference
 
 Use this reference to look up human CLI command syntax, options, target selection, and effects.
-Start with the [user guide](user-guide.md) for installation and everyday workflows. The
-[CLI API v1 reference](cli-api/v1/README.md) describes versioned machine-readable operations.
+Start with the [user guide](../user-guide.md) for installation and everyday workflows. The
+[CLI API v1 reference](../cli-api/v1/README.md) describes versioned machine-readable operations.
 
 ## Invocation and global options
 
@@ -23,8 +23,8 @@ Running `mn` without a command is equivalent to `mn status`.
 `--workspace` is inherited by workspace-aware subcommands and may be placed before or after the
 subcommand.
 
-See [Target resolution](user-guide.md#target-resolution) for shared workspace, notebook, and page
-selection rules, and the [CLI process contract](user-guide.md#automation-and-the-cli-process-contract)
+See [Target resolution](../user-guide.md#target-resolution) for shared workspace, notebook, and page
+selection rules, and the [CLI process contract](../user-guide.md#automation-and-the-cli-process-contract)
 for exit statuses and standard streams.
 
 ## Workspace and notebook selection
@@ -65,7 +65,7 @@ mn status [--workspace <directory>]
 Shows the physical workspace, virtual location, selected notebook, and one of `root`, `ready`,
 `read-only`, `missing`, `invalid`, or `unsupported`. It may include a detail and safe next action.
 `root`, `ready`, and `read-only` return success. See
-[State-reporting output](user-guide.md#state-reporting-output) for nonzero cases.
+[State-reporting output](../user-guide.md#state-reporting-output) for nonzero cases.
 
 ## Notebook operations
 
@@ -106,7 +106,7 @@ The recommendation is derived only from valid completion-query samples. It appli
 safety margin to the largest first sample or measured p95 and selects 200, 300, 500, 1,000, 2,000,
 or 5,000 ms. Storage throughput is diagnostic context and is not used to infer the deadline. The
 command does not modify an installed completion script or provide a versioned machine-readable
-result. See [Query deadline](completion/README.md#query-deadline) for applying the recommendation.
+result. See [Query deadline](../completion/README.md#query-deadline) for applying the recommendation.
 
 <a name="notebooks-check"></a>
 
@@ -118,7 +118,7 @@ mn notebooks check <source>
 
 Checks an existing format `2` notebook at a file path resolved from the process current directory.
 The command reports issues without modifying the source or its sidecars. See
-[Notebook check and repair](maintenance/notebook-check-and-repair.md#check-a-notebook)
+[Notebook check and repair](../maintenance/notebook-check-and-repair.md#check-a-notebook)
 for validation layers, issue codes, and report interpretation.
 
 <a name="notebooks-repair"></a>
@@ -131,7 +131,7 @@ mn notebooks repair <source> --output <notebook>
 
 Reconstructs safely readable authoritative format `2` data in a separate, validated notebook.
 Both arguments are paths relative to the process current directory. The output must be new.
-See [Notebook check and repair](maintenance/notebook-check-and-repair.md#repair-a-notebook)
+See [Notebook check and repair](../maintenance/notebook-check-and-repair.md#repair-a-notebook)
 for preflight, refusal conditions, and publication safety.
 
 <a name="notebooks-backup"></a>
@@ -146,7 +146,7 @@ Creates a validated archive v1/CM2 backup from one consistent format `2` noteboo
 An explicit file destination must be new. Omit `<archive>` or use `-` to write binary archive bytes
 to redirected standard output; use `./-` for a literal file named `-`.
 
-See [Create and verify a backup](data-protection-and-recovery.md#backup) for examples and safe storage.
+See [Create and verify a backup](../data-protection/README.md#backup) for examples and safe storage.
 
 <a name="notebooks-restore"></a>
 
@@ -160,7 +160,7 @@ Restores a validated archive v1/CM2 into a new format `2` notebook in the worksp
 `--dry-run` validates the archive and reports counts without creating the target. Omit
 `<archive>` or use `-` to read redirected binary standard input. Restore never selects the output.
 
-See [Restore a backup](data-protection-and-recovery.md#restore) for validation and selection steps.
+See [Restore a backup](../data-protection/README.md#restore) for validation and selection steps.
 
 <a name="notebooks-migrate"></a>
 
@@ -177,7 +177,7 @@ existing destinations, and workspace selection are never modified. `--output` is
 dry-run as well as publication. The default report level is `warning`; page-local errors may
 produce a fully validated partial output and exit status `6`.
 
-Read the [schema v1 to v2 migration guide](migration/schema-v1-to-v2.md) before migrating. It
+Read the [schema v1 to v2 migration guide](../migration/schema-v1-to-v2.md) before migrating. It
 documents backup, loss and warning policy, the resolution document, reruns, workspace selection,
 and rollback.
 
@@ -210,7 +210,7 @@ By default, the selected extension remains part of the exact page name: `README.
 atomic: validation or write failure does not leave a partial import. A logically read-only notebook
 rejects imports.
 
-See [Text transfer](data-protection-and-recovery.md#text-transfer) for mapping examples and data loss boundaries.
+See [Text transfer](../data-protection/README.md#text-transfer) for mapping examples and data loss boundaries.
 
 <a name="notebooks-export"></a>
 
@@ -232,7 +232,7 @@ name collisions; `id-suffix` adds Page ID material to produce unique physical na
 not change the notebook. Text export carries bodies and projected names only, not tags, Page IDs,
 timestamps, revisions, or notebook metadata.
 
-See [Text transfer](data-protection-and-recovery.md#text-transfer) for mapping examples and data loss boundaries.
+See [Text transfer](../data-protection/README.md#text-transfer) for mapping examples and data loss boundaries.
 
 <a name="notebooks-metadata"></a>
 
@@ -274,7 +274,7 @@ Opens an external editor and creates the page only after the editor exits succes
 content passes validation. A duplicate current page name is rejected. If the editor makes no
 change, no page is created. Each `--tag` value is a literal initial label, not a pattern. Duplicate
 labels are removed and the canonical set is stored atomically with the new page. See [editor options](#editor-options)
-for editor overrides, and the [quick start](user-guide.md#quick-start) for an example.
+for editor overrides, and the [quick start](../user-guide.md#quick-start) for an example.
 
 <a name="put"></a>
 
@@ -310,7 +310,7 @@ name selection only; it does not accept `--id`.
 Repeatable `--tag` patterns are combined with AND and `--untagged` is mutually exclusive with
 them. The body and tag precondition come from one current snapshot. A mismatch or publication
 failure leaves the final destination absent. Success writes a summary to standard output, never
-the page body. See [Text transfer](data-protection-and-recovery.md#text-transfer) for examples of
+the page body. See [Text transfer](../data-protection/README.md#text-transfer) for examples of
 `put` and `get`.
 
 <a name="edit"></a>
@@ -549,7 +549,7 @@ Memoria Note waits for the editor process. A nonzero exit, unavailable executabl
 file, invalid UTF-8, validation failure, concurrent page change, or cancellation leaves notebook
 content unchanged.
 
-See [External editor setup](user-guide.md#external-editor-and-user-configuration) for the
+See [External editor setup](../user-guide.md#external-editor-and-user-configuration) for the
 interactive workflow.
 
 ## Completion generators
@@ -564,8 +564,8 @@ mn completion zsh [--query-deadline-ms <milliseconds>]
 
 Writes a deterministic zsh completion function to standard output.
 
-See [Shell completion](completion/README.md#zsh-installation) for installation and the
-[query deadline](completion/README.md#query-deadline) for tuning.
+See [Shell completion](../completion/README.md#zsh-installation) for installation and the
+[query deadline](../completion/README.md#query-deadline) for tuning.
 
 <a name="completion-powershell"></a>
 
@@ -577,8 +577,8 @@ mn completion powershell [--query-deadline-ms <milliseconds>]
 
 Writes a deterministic PowerShell native argument completer to standard output.
 
-See [Shell completion](completion/README.md#powershell-installation) for installation and the
-[query deadline](completion/README.md#query-deadline) for tuning.
+See [Shell completion](../completion/README.md#powershell-installation) for installation and the
+[query deadline](../completion/README.md#query-deadline) for tuning.
 
 Both generators write only the script to standard output, without initializing workspace,
 user configuration, notebook, logs, or temporary application state. They accept the same
@@ -587,4 +587,4 @@ integer deadline override and use the same bounded read-only candidate provider.
 ## Versioned API
 
 Use `mn api v1 --help` to explore the machine-readable interface. See the
-[CLI API v1 reference](cli-api/v1/README.md#operations) for the complete operation catalog.
+[CLI API v1 reference](../cli-api/v1/README.md#operations) for the complete operation catalog.
