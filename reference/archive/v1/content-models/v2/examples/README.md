@@ -1,7 +1,7 @@
 # Archive v1 content model version 2 examples
 
 These examples belong to the released content model version 2 reference package. They describe the native
-`v0.3.0` backup and restore tuple `(1, 2, "2")`.
+native backup and restore tuple `(1, 2, "2")`.
 
 The `valid` directory represents the root of an extracted archive. Placing its three files at the root of a
 ZIP container produces a representative valid archive. The sizes and SHA-256 digests in the manifest match the exact

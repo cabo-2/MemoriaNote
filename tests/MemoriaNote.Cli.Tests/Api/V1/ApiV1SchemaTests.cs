@@ -83,7 +83,7 @@ public sealed class ApiV1SchemaTests
                 Assert.That(text, Does.Contain($"`{operation}`"), operation);
             foreach (var code in ApiV1ErrorRegistry.Definitions.Keys)
                 Assert.That(text, Does.Contain($"`{code}`"), code);
-            Assert.That(text, Does.Contain("stable beginning with MemoriaNote `v0.7.0`"));
+            Assert.That(text, Does.Contain("API v1 is stable."));
         }
 
         var directory = Path.GetDirectoryName(path)!;

@@ -3,8 +3,6 @@
 - notebook format version: `2`
 - specification revision: `1`
 - maintenance contract revision: `1`
-- release baseline: Memoria Note `v0.3.0`
-- maintenance release baseline: Memoria Note `v0.4.0`
 - release source commit: `5f0f92a3a30acb8e44483e759ae6c3b5af7acb49`
 - canonical DDL SHA-256: `070a59ea2ce61f4cf128124014bc7cac9871bcf881833bce401bdb8ae120d97e`
 - last updated: 2026-12-07
@@ -22,9 +20,8 @@ persisted meaning may update this document without changing the notebook format.
 identity, DDL, required values, or their meaning requires an explicit format-version decision.
 
 Format `1` remains defined by the
-[schema v1 specification](../v1/schema.md). Memoria Note `v0.3.0` through `v0.9.0` do not open format
-`1` for ordinary commands; they accept it only as an explicit
-[migration source](../../migration/schema-v1-to-v2.md).
+[schema v1 specification](../v1/schema.md). Memoria Note accepts
+format `1` only as an explicit [migration source](../../migration/schema-v1-to-v2.md).
 
 ### 1.1 Format 1 and format 2 compatibility matrix
 
@@ -35,12 +32,12 @@ not a field-conversion table.
 | Capability or boundary | Notebook format `1` | Notebook format `2` |
 | --- | --- | --- |
 | Normative persisted contract | [Schema v1 specification](../v1/schema.md) | This specification |
-| Ordinary open, read, and write | Use an application release compatible with format `1`. Memoria Note `v0.3.0` through `v0.9.0` reject it for ordinary commands and provide migration guidance. | Memoria Note `v0.3.0` through `v0.9.0` use it for ordinary commands. A format-1-only application cannot open it. |
-| Create a live notebook | Memoria Note `v0.3.0` through `v0.9.0` do not create format `1`. | Memoria Note `v0.3.0` through `v0.9.0` create format `2`. |
+| Ordinary open, read, and write | Use an application release compatible with format `1`. Memoria Note rejects it for ordinary commands and provides migration guidance. | Memoria Note uses it for ordinary commands. A format-1-only application cannot open it. |
+| Create a live notebook | Memoria Note does not create format `1`. | Memoria Note creates format `2`. |
 | `notebooks migrate` | Accepted as a read-only live source. Migration creates a separate, completely validated format `2` output and never upgrades the source in place. | Rejected as a migration source. Use ordinary commands or `notebooks check` instead. |
-| `notebooks check` and `notebooks repair` | Not accepted. Inspect it with a compatible format `1` application or migrate it. | Memoria Note `v0.4.0` through `v0.9.0` accept it under maintenance contract revision `1`; repair creates a separate format `2` output. |
-| Archive v1 relationship | Content model 1 tuple `(archive 1, content model 1, source format "1")`. Memoria Note `v0.3.0` through `v0.9.0` accept CM1 only as an explicit migration source, not as native restore input. | Content model 2 tuple `(1, 2, "2")`. Memoria Note `v0.3.0` through `v0.9.0` use CM2 for native backup and restore. |
-| Application rollback and data rollback | Retain the original format `1` notebook or a CM1 backup until migration is accepted. It remains the rollback data for a format-1-compatible application. | `v0.9.0` can roll back to `v0.8.0` without rewriting data because both use format `2`. There is no in-place downgrade from format `2` to format `1`. |
+| `notebooks check` and `notebooks repair` | Not accepted. Inspect it with a compatible format `1` application or migrate it. | Memoria Note accepts it under maintenance contract revision `1`; repair creates a separate format `2` output. |
+| Archive v1 relationship | Content model 1 tuple `(archive 1, content model 1, source format "1")`. Memoria Note accepts CM1 only as an explicit migration source, not as native restore input. | Content model 2 tuple `(1, 2, "2")`. Memoria Note uses CM2 for native backup and restore. |
+| Application rollback and data rollback | Retain the original format `1` notebook or a CM1 backup until migration is accepted. It remains the rollback data for a format-1-compatible application. | Confirm the target application's format compatibility before rollback. There is no in-place downgrade from format `2` to format `1`. |
 
 Migration transforms the authoritative format `1` model according to the
 [schema v1 to v2 migration guide](../../migration/schema-v1-to-v2.md); it is not a compatibility
@@ -90,13 +87,13 @@ authoritative value, or derived-data mismatch prevents an ordinary open.
 
 Only `Metadata` and the logical values in `Pages` are portable notebook data.
 `PageTags` is required for a valid normal-open database but can be recreated
-from `Pages.Tags`. Body search in `v0.3.0` through `v0.9.0` scans authoritative `Pages.Text`; it
+from `Pages.Tags`. Body search scans authoritative `Pages.Text`; it
 does not introduce a derived FTS object.
 
 ## 4. Canonical DDL
 
-The following UTF-8 text, including its final LF, is the fixed DDL embedded in the `v0.3.0`
-release source and retained unchanged through `v0.9.0`. Its SHA-256 is recorded in the header.
+The following UTF-8 text, including its final LF, is the canonical DDL embedded in the
+release source commit recorded in the header, along with its SHA-256.
 
 ```sql
 PRAGMA application_id = 1782832723;
@@ -286,7 +283,7 @@ guard triggers reject direct changes to `InternalId` and `PageId`.
 
 The release contains no body-search index. `find` uses a bounded Scan workflow
 over `Pages.Text`. Search result order, limits, case behavior, and snippets are
-application contracts documented in the [user guide](../../user-guide.md), not
+application contracts documented in the [command reference](../../command/README.md#find), not
 additional persisted schema objects.
 
 ## 8. Portable and local boundaries
@@ -306,7 +303,7 @@ and only then publishes it. See the
 ## 9. Validation and maintenance contract
 
 Ordinary opening validates a format `2` notebook but never changes schema, repairs data, or rebuilds
-derived objects. Memoria Note `v0.4.0` additionally exposes the release validation boundary through
+derived objects. Memoria Note additionally exposes the release validation boundary through
 explicit read-only check and safe reconstruction operations:
 
 ```text
@@ -325,7 +322,8 @@ read completely and represented without transformation. It creates and validates
 notebook, rebuilds derived data, and publishes the requested output only after complete validation.
 
 Maintenance does not change the format identity, canonical DDL, authoritative-data contract, or
-schema specification revision. A repaired output remains format `2` and compatible with `v0.3.0`.
+schema specification revision. A repaired output remains format `2` and compatible with
+applications supporting this format.
 It never replaces the source, publishes a partial output, or registers the result in a workspace.
 
 The [Notebook check and repair guide](../../maintenance/notebook-check-and-repair.md) is the
@@ -346,6 +344,6 @@ squash commit is `5f0f92a3a30acb8e44483e759ae6c3b5af7acb49`. Supporting
 implementation resources and tests are not public format extensions; they
 provide traceability to this contract.
 
-Maintenance contract revision `1` was added for Memoria Note `v0.4.0` by ECLI-1185 and documented
-for release by ECLI-1195. It reuses the canonical DDL and authoritative-value contract above and
+Maintenance contract revision `1` was added by ECLI-1185 and documented for release by ECLI-1195.
+It reuses the canonical DDL and authoritative-value contract above and
 does not change the format identity, schema specification revision, or DDL hash.

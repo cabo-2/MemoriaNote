@@ -1,13 +1,13 @@
 # Notebook check and repair
 
-This guide documents the public notebook maintenance contract introduced in Memoria Note
-`v0.4.0` (maintenance contract revision `1`). It explains how to inspect a format `2` notebook,
-decide whether it can be repaired safely, interpret reports and exit status, and start using a
-repaired notebook.
+This guide documents the public notebook maintenance contract (revision `1`). It explains how to
+inspect a format `2` notebook, decide whether it can be repaired safely, interpret reports and exit
+status, and start using a repaired notebook.
 
-For concise command syntax and general CLI conventions, see the
-[user guide](../user-guide.md). For the format identity and authoritative/derived-data boundary,
-see the [notebook format 2 specification](../notebook/v2/schema.md).
+For command syntax, see the [command reference](../command/README.md#notebooks-check).
+For selecting a recovery operation, see
+[Data protection and recovery](../data-protection/README.md). For the format identity and
+authoritative/derived-data boundary, see the [notebook format 2 specification](../notebook/v2/schema.md).
 
 ## Choose the correct operation
 
@@ -137,10 +137,11 @@ documents the separate manual-maintenance procedure for a legacy migration sourc
 
 ## Reports, streams, and exit status
 
-Maintenance contract revision `1` provides human-readable reports only. It does not provide JSON
-or another versioned machine-readable report schema. Stable issue/refusal codes, exit-status
-classification, and stream placement are the automation contract; scripts must not parse report
-labels, prose, ordering, or whitespace.
+The human commands write human-readable reports. Stable issue/refusal codes, exit-status
+classification, and stream placement are the human maintenance contract; scripts must not parse
+report labels, prose, ordering, or whitespace. For structured reports, use `mn api v1 notebooks.check`
+or `mn api v1 notebooks.repair` as described in the
+[CLI API v1 reference](../cli-api/v1/README.md#maintenance-archive-migration-and-transfer).
 
 | Result | Exit status | Output |
 | --- | ---: | --- |
@@ -160,11 +161,11 @@ Maintenance never uses partial exit status `6`.
 | --- | --- |
 | Check passes | Continue using the source; keep normal backups |
 | Only rebuildable defects are reported | Preserve the source and sidecars, repair to a new path, then check the output |
-| Repair refuses an authoritative defect | Preserve the source and recover from an independent backup or CM2 archive |
+| Repair refuses an authoritative defect | Preserve the source and recover from an independent backup or [CM2 archive](../data-protection/README.md#restore) |
 | Source is format `1` | Follow the [migration guide](../migration/schema-v1-to-v2.md) |
 | Source is a future format | Use a compatible newer Memoria Note release |
 | Source is busy | Stop readers/writers that hold the snapshot, then retry |
-| Source is unreadable or corrupt | Preserve it and recover from an independent backup or CM2 archive |
+| Source is unreadable or corrupt | Preserve it and recover from an independent backup or [CM2 archive](../data-protection/README.md#restore) |
 
 Do not replace or delete the source until a repaired output has been checked, reviewed, and backed
 up independently.

@@ -5,7 +5,7 @@
 - content model version: `2`
 - source notebook format version: `2`
 - specification revision: `1`
-- specification status: released with Memoria Note `v0.3.0`
+- specification status: released
 - last updated: 2026-11-22
 
 ## 1. Purpose and compatibility promise
@@ -33,7 +33,7 @@ CM2 is independent from the published
 redefine the published tuple `(archive format 1, content model 1, source notebook format 1)`. That tuple remains
 governed by its published specification and compatibility promise.
 
-Memoria Note `v0.3.0` writes, reads, and restores the exact tuple
+Memoria Note writes, reads, and restores the exact tuple
 `(1, 2, "2")`. Earlier applications that support only CM1 reject it as an
 unsupported tuple.
 
@@ -306,7 +306,7 @@ Implementations stream page records and must not require the entire pages data s
 
 ## 9. Version compatibility matrix
 
-Memoria Note `v0.3.0` supports these archive tuples:
+Memoria Note supports these archive tuples:
 
 | Archive format | Content model | Source notebook format | Contract status | Released write | Released read | Intended operation or target |
 | ---: | ---: | --- | --- | --- | --- | --- |

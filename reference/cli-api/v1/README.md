@@ -1,13 +1,12 @@
 # MemoriaNote CLI API v1
 
-MemoriaNote CLI API v1 is the stable machine-readable process interface published with
-MemoriaNote `v0.7.0`. It lets an external application perform one notebook, page, tag,
-transfer, archive, migration, or maintenance operation per process invocation and receive a
-versioned JSON result with a stable error classification.
+MemoriaNote CLI API v1 is the stable machine-readable process interface. It lets an external
+application perform one notebook, page, tag, transfer, archive, migration, or maintenance operation
+per process invocation and receive a versioned JSON result with a stable error classification.
 
-The normative schemas are in [`schema/`](schema/), and conforming and rejected fixtures are in
-[`examples/`](examples/). Human-readable commands remain supported separately; their prose,
-tables, and diagnostics are not part of this API.
+See [Schema and examples](#schema-and-examples) for the normative schemas and fixtures. The
+[human CLI process contract](../../user-guide.md#automation-and-the-cli-process-contract)
+describes stable human-command behavior; use API v1 for typed results.
 
 ## Invocation and scope
 
@@ -40,14 +39,15 @@ Notebook operations resolve one target in this order:
 An explicit target never falls back to the saved selection. Only `notebooks.select` changes the
 selection.
 
-Page mutations require a complete lowercase UUID in `--id` and the current positive revision in
-`--expected-revision`. Reads accept a name or UUID prefix only where shown in the operation table.
+Existing-page mutations require a complete lowercase UUID in `--id` and the current positive
+revision in `--expected-revision`. Reads accept a name or UUID prefix only where shown in the
+operation table.
 Responses always return complete Page IDs.
 
 ### Page-body input
 
 `pages.create` and `pages.update` require `--body-stdin`. Standard input must be redirected or
-piped, contain strict UTF-8 without a byte-order mark, and contains exactly one complete page body.
+piped, contain strict UTF-8 without a byte-order mark, and contain exactly one complete page body.
 Empty input is valid. Decoded line endings and a final line feed are preserved. v1 has no alternate
 body argument and does not treat standard input as request JSON.
 
@@ -116,14 +116,14 @@ incomplete. Runtime termination or a broken pipe may prevent a terminal record.
   surrogate pair. `offsetUnit` is `utf16-code-unit`.
 - JSON integers are numeric values, not strings.
 - Known objects are closed by the schemas; unknown properties are rejected.
-- Tag arrays use canonical ordinal tag order. A nullable projected tag array distinguishes an
+- Tag arrays use canonical UTF-8 byte order. A nullable projected tag array distinguishes an
   unrequested projection from an empty tag set.
 
 ## Operations
 
 `[target]` below means optional `--workspace <directory>` and `--notebook <notebook>` options.
-Each operation has a single-result schema named after its token in
-[`schema/operations/`](schema/operations/).
+Each operation has a single-result schema named after its token in `schema/operations/`, for
+example [`pages.get.schema.json`](schema/operations/pages.get.schema.json).
 
 ### Workspace and notebooks
 
@@ -285,11 +285,15 @@ The package uses JSON Schema Draft 2020-12:
 
 - [`schema/common.schema.json`](schema/common.schema.json) defines envelopes, errors, values, and
   result objects.
-- [`schema/operations/`](schema/operations/) contains one single-document schema per operation.
-- [`schema/stream/`](schema/stream/) contains item and terminal schemas for `pages.list` and
-  `pages.find`.
-- [`examples/valid/`](examples/valid/) contains one document per operation and both NDJSON forms.
-- [`examples/invalid/`](examples/invalid/) contains a rejected counterpart for every schema form.
+- `schema/operations/` contains one single-document schema per operation, for example
+  [`pages.get.schema.json`](schema/operations/pages.get.schema.json).
+- `schema/stream/` contains item and terminal schemas for `pages.list`
+  ([item](schema/stream/pages.list.item.schema.json), [result](schema/stream/pages.list.result.schema.json))
+  and `pages.find` ([item](schema/stream/pages.find.item.schema.json), [result](schema/stream/pages.find.result.schema.json)).
+- `examples/valid/` contains one document per operation and both NDJSON forms, for example
+  [`pages.get.json`](examples/valid/pages.get.json) and [`pages.find.ndjson`](examples/valid/pages.find.ndjson).
+- `examples/invalid/` contains a rejected counterpart for every schema form, for example
+  [`pages.get.json`](examples/invalid/pages.get.json) and [`pages.find.ndjson`](examples/invalid/pages.find.ndjson).
 
 Schema `$id` values use the logical raw repository location. `$ref` values are relative so a
 checkout or tagged source archive can validate the complete package offline after registering
@@ -297,8 +301,7 @@ checkout or tagged source archive can validate the complete package offline afte
 
 ## Compatibility and support
 
-API v1 is stable beginning with MemoriaNote `v0.7.0`. Within v1, MemoriaNote will not make these
-breaking changes:
+API v1 is stable. Within v1, MemoriaNote will not make these breaking changes:
 
 - remove, rename, re-segment, or change the meaning of an existing operation token;
 - add a required argument or option to an existing operation;

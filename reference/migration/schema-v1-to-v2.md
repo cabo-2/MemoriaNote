@@ -1,10 +1,11 @@
 # Migrate notebook format 1 to format 2
 
-This guide applies to Memoria Note `v0.9.0`. Migration creates a new notebook.
+Migration creates a new notebook.
 It never changes authoritative source content or main-database bytes and never renames, deletes,
 or selects the source notebook or archive. A live SQLite source can acquire runtime sidecars as
 described below.
-Format `1` is not opened by ordinary `v0.9.0` commands.
+Ordinary Memoria Note commands require notebook format `2`. For choosing between migration,
+restore, or text transfer, see [Data protection and recovery](../data-protection/README.md).
 
 ## 1. Before migrating
 
@@ -101,9 +102,9 @@ The default is `warning`. A summary is always written. Routine conversions,
 such as dropping all legacy page indexes, are aggregated. Page bodies, legacy
 tag values, and unknown metadata values are not copied into diagnostics.
 
-The report is intended for people and is not a versioned JSON interface. Its
-issue codes and counts make review repeatable, but scripts must use exit status
-rather than parse formatting or prose.
+The human-command report is intended for people. Its issue codes and counts make review repeatable,
+but scripts must use exit status rather than parse formatting or prose. For structured results, see
+[`notebooks.migrate` in CLI API v1](../cli-api/v1/README.md#maintenance-archive-migration-and-transfer).
 
 ## 3. Metadata transformation
 
