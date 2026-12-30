@@ -3,7 +3,6 @@
 import argparse
 import os
 from pathlib import Path
-import sys
 import tempfile
 
 from sample_notebook import api, body_bytes, inspect_sample, isolated_environment, manifest
