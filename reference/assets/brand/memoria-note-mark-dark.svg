@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Memoria Note — Prompt Ledger mark</title>
+  <path d="M24 12 H104 Q112 12 112 20 V86 L90 110 H24 Q16 110 16 102 V20 Q16 12 24 12 Z" fill="#18212F" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M35 35 L49 49 L35 63" fill="none" stroke="#2CB7A3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M59 63 H81 Q89 63 89 71 Q89 79 81 79 H43 Q35 79 35 87 Q35 95 43 95 H73" fill="none" stroke="#2CB7A3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

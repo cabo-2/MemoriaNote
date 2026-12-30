@@ -1,0 +1,22 @@
+{
+  "notebook": "project-lantern.mnote",
+  "title": "Project Lantern",
+  "description": "A fictional project release plan.",
+  "pages": [
+    {
+      "name": "release-checklist",
+      "tags": ["active", "release", "task"],
+      "body": "release-checklist.md"
+    },
+    {
+      "name": "release-schedule",
+      "tags": ["active", "release", "schedule"],
+      "body": "release-schedule.md"
+    },
+    {
+      "name": "review-notes",
+      "tags": ["meeting", "review"],
+      "body": "review-notes.md"
+    }
+  ]
+}
