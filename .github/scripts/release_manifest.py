@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, ValidationError, validators
+from jsonschema import Draft202012Validator, SchemaError, ValidationError, validators
 
 
 SCHEMA_PATH = "reference/release/release-manifest-v1.schema.json"
@@ -65,7 +65,10 @@ def validate_schema(value, schema, purpose: str) -> None:
 
 def load_schema(root: Path) -> dict:
     schema = read_json(root / SCHEMA_PATH)
-    Draft202012Validator.check_schema(schema)
+    try:
+        Draft202012Validator.check_schema(schema)
+    except SchemaError as error:
+        raise ValueError(f"invalid release manifest schema: {error.message}") from error
     return schema
 
 

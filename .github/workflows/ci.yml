@@ -47,6 +47,11 @@ jobs:
             throw 'PowerShell 7.6 or later is required.'
           }
 
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
       - name: Install release tooling dependencies
         run: python -m pip install -r .github/scripts/release-requirements.txt
 
@@ -89,6 +94,7 @@ jobs:
         run: >-
           python .github/scripts/package-release.py
           --tag "${{ env.ARTIFACT_TEST_TAG }}"
+          --source-commit "${{ github.sha }}"
           --rid "${{ matrix.rid }}"
           --deployment-kind native-aot
 

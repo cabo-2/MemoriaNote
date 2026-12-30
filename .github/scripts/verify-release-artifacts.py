@@ -19,7 +19,17 @@ from pathlib import Path, PurePosixPath
 from typing import Callable, Sequence
 
 
-SCHEMA_VERSION = 2
+from release_documents import (
+    committed_documents, validate_document_bytes, validate_inventory,
+    validate_offline_links, validate_relative_path,
+)
+from release_manifest import (
+    COMMIT_PATTERN, MANIFEST_PATH, create_manifest, load_compatibility, load_schema,
+    read_json, validate_manifest,
+)
+
+
+SCHEMA_VERSION = 3
 SUPPORTED_RIDS = ("linux-x64", "win-x64")
 SUPPORTED_DEPLOYMENT_KINDS = ("self-contained", "native-aot")
 DEFAULT_TIMEOUT_SECONDS = 20.0
@@ -40,17 +50,22 @@ class CommandResult:
 
 
 @dataclass(frozen=True)
-class PackageArtifact:
+class DistributionArtifact:
     tag: str
     version: str
     rid: str
     deployment_kind: str
+    source_commit: str
+    archive: Path
+    archive_root: str
+
+
+@dataclass(frozen=True)
+class PackageArtifact(DistributionArtifact):
     publish_directory: Path
     executable: Path
     publish_log: Path
     warnings: tuple[str, ...]
-    archive: Path
-    archive_root: str
     checksum_file: Path
     sha256: str
 
@@ -159,6 +174,14 @@ def parse_arguments(arguments: Sequence[str]) -> argparse.Namespace:
             "recorded in package-results.json."
         ),
     )
+    package.add_argument("--repository-root", type=Path, default=Path(__file__).resolve().parents[2])
+    distribution = subparsers.add_parser(
+        "distribution", help="Verify both downloaded native release archives against their source commit.",
+    )
+    distribution.add_argument("--tag", required=True)
+    distribution.add_argument("--source-commit", required=True)
+    distribution.add_argument("--directory", required=True, type=Path)
+    distribution.add_argument("--repository-root", type=Path, default=Path(__file__).resolve().parents[2])
     return parser.parse_args(arguments)
 
 
@@ -2585,17 +2608,22 @@ def read_package_artifact(
     publish_executable: Path,
 ) -> PackageArtifact:
     try:
-        data = json.loads(package_results.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        data = read_json(package_results)
+    except (OSError, ValueError) as error:
         raise VerificationError(
             f"unable to read package results {package_results}: {error}"
         ) from error
+    if not isinstance(data, dict):
+        raise VerificationError("package results must be a JSON object")
     if data.get("schema_version") != SCHEMA_VERSION:
         raise VerificationError(
             f"unsupported package result schema: {data.get('schema_version')!r}"
         )
     version = data.get("version")
     tag = data.get("tag")
+    source_commit = data.get("source_commit")
+    if not isinstance(source_commit, str) or not COMMIT_PATTERN.fullmatch(source_commit):
+        raise VerificationError("package results require a full source commit")
     if version != expected_version or tag != f"v{expected_version}":
         raise VerificationError(
             f"package version/tag was {version!r}/{tag!r}; expected "
@@ -2606,9 +2634,10 @@ def read_package_artifact(
             f"package deployment kind was {data.get('deployment_kind')!r}; "
             f"expected {deployment_kind!r}"
         )
-    records = [
-        item for item in data.get("artifacts", []) if item.get("rid") == rid
-    ]
+    artifacts = data.get("artifacts")
+    if not isinstance(artifacts, list) or not all(isinstance(item, dict) for item in artifacts):
+        raise VerificationError("package results require an artifact inventory")
+    records = [item for item in artifacts if item.get("rid") == rid]
     if len(records) != 1:
         raise VerificationError(
             f"package results must contain exactly one {rid} artifact"
@@ -2619,6 +2648,7 @@ def read_package_artifact(
         artifact = PackageArtifact(
             tag=tag,
             version=version,
+            source_commit=source_commit,
             rid=rid,
             deployment_kind=deployment_kind,
             publish_directory=Path(record["publish_directory"]).resolve(),
@@ -2697,7 +2727,7 @@ def verify_checksum(artifact: PackageArtifact) -> None:
         )
 
 
-def expected_archive_name(artifact: PackageArtifact) -> str:
+def expected_archive_name(artifact: DistributionArtifact) -> str:
     extension = ".tar.gz" if artifact.rid == "linux-x64" else ".zip"
     return f"mn-{artifact.tag}-{artifact.rid}{extension}"
 
@@ -2715,12 +2745,18 @@ def validate_member_name(name: str, expected_root: str) -> str:
         raise VerificationError(
             f"archive entry is outside the expected root {expected_root!r}: {name!r}"
         )
+    try:
+        validate_relative_path(normalized)
+    except ValueError as error:
+        raise VerificationError(str(error)) from error
     return path.as_posix()
 
 
 def inspect_tar_archive(path: Path, expected_root: str) -> list[ArchiveMember]:
     members: list[ArchiveMember] = []
     try:
+        with path.open("rb") as compressed:
+            header = compressed.read(10)
         with tarfile.open(path, "r:gz") as archive:
             for member in archive.getmembers():
                 name = validate_member_name(member.name, expected_root)
@@ -2728,13 +2764,17 @@ def inspect_tar_archive(path: Path, expected_root: str) -> list[ArchiveMember]:
                     raise VerificationError(
                         f"archive contains a symbolic or hard link: {member.name!r}"
                     )
-                if not member.isdir() and not member.isfile():
+                if member.type not in (tarfile.DIRTYPE, tarfile.REGTYPE):
                     raise VerificationError(
                         f"archive contains unsupported entry: {member.name!r}"
                     )
+                if member.mtime != 0 or member.uid != 0 or member.gid != 0 or member.uname or member.gname:
+                    raise VerificationError(f"non-reproducible tar metadata: {name}")
                 members.append(
                     ArchiveMember(name, member.isdir(), stat.S_IMODE(member.mode))
                 )
+        if len(header) != 10 or header[4:8] != b"\0" * 4 or header[3] & 0x08:
+            raise VerificationError("non-reproducible gzip metadata")
     except (OSError, tarfile.TarError) as error:
         raise VerificationError(f"unable to inspect tar archive {path}: {error}") from error
     return members
@@ -2745,12 +2785,21 @@ def inspect_zip_archive(path: Path, expected_root: str) -> list[ArchiveMember]:
     try:
         with zipfile.ZipFile(path) as archive:
             for info in archive.infolist():
-                name = validate_member_name(info.filename, expected_root)
+                name = validate_member_name(info.orig_filename, expected_root)
+                if info.orig_filename != info.filename:
+                    raise VerificationError(f"unsafe ZIP entry name: {info.orig_filename!r}")
                 mode = (info.external_attr >> 16) & 0xFFFF
                 if stat.S_ISLNK(mode):
                     raise VerificationError(
                         f"archive contains a symbolic link: {info.filename!r}"
                     )
+                if info.flag_bits & 1:
+                    raise VerificationError(f"encrypted ZIP entry: {name}")
+                expected_type = stat.S_IFDIR if info.is_dir() else stat.S_IFREG
+                if stat.S_IFMT(mode) != expected_type:
+                    raise VerificationError(f"unsupported ZIP entry type: {name}")
+                if info.date_time != (1980, 1, 1, 0, 0, 0) or info.create_system != 3:
+                    raise VerificationError(f"non-reproducible ZIP metadata: {name}")
                 members.append(
                     ArchiveMember(name, info.is_dir(), stat.S_IMODE(mode))
                 )
@@ -2759,7 +2808,7 @@ def inspect_zip_archive(path: Path, expected_root: str) -> list[ArchiveMember]:
     return members
 
 
-def inspect_archive(artifact: PackageArtifact) -> list[ArchiveMember]:
+def inspect_archive(artifact: DistributionArtifact) -> list[ArchiveMember]:
     expected_name = expected_archive_name(artifact)
     expected_root = f"mn-{artifact.tag}-{artifact.rid}"
     if artifact.archive.name != expected_name:
@@ -2776,8 +2825,10 @@ def inspect_archive(artifact: PackageArtifact) -> list[ArchiveMember]:
         else inspect_zip_archive(artifact.archive, expected_root)
     )
     names = [member.name for member in members]
-    if len(names) != len(set(names)):
-        raise VerificationError("archive contains duplicate entry names")
+    try:
+        validate_inventory(names)
+    except ValueError as error:
+        raise VerificationError(str(error)) from error
     if names != sorted(names):
         raise VerificationError("archive entries are not sorted by path")
     member_by_name = {member.name: member for member in members}
@@ -2786,6 +2837,8 @@ def inspect_archive(artifact: PackageArtifact) -> list[ArchiveMember]:
         raise VerificationError("archive does not contain its single root directory")
     required = {
         f"{expected_root}/LICENSE",
+        f"{expected_root}/README.md",
+        f"{expected_root}/{MANIFEST_PATH}",
         *(
             f"{expected_root}/{name}"
             for name in required_publish_files(
@@ -2794,7 +2847,7 @@ def inspect_archive(artifact: PackageArtifact) -> list[ArchiveMember]:
             )
         ),
     }
-    missing = sorted(required - set(names))
+    missing = sorted(required - {member.name for member in members if not member.is_directory})
     if missing:
         raise VerificationError(
             "archive is missing required entries: " + ", ".join(missing)
@@ -2807,6 +2860,10 @@ def inspect_archive(artifact: PackageArtifact) -> list[ArchiveMember]:
         "mn" if artifact.rid == "linux-x64" else "mn.exe"
     )
     for member in members:
+        if member.name != expected_root:
+            parent = member_by_name.get(PurePosixPath(member.name).parent.as_posix())
+            if parent is None or not parent.is_directory:
+                raise VerificationError(f"archive entry has no directory parent: {member.name}")
         expected_mode = (
             0o755
             if member.is_directory or member.name == expected_executable
@@ -2817,11 +2874,14 @@ def inspect_archive(artifact: PackageArtifact) -> list[ArchiveMember]:
                 f"archive entry {member.name!r} has mode {member.mode:04o}; "
                 f"expected {expected_mode:04o}"
             )
+    reference = member_by_name.get(f"{expected_root}/reference")
+    if reference is None or not reference.is_directory:
+        raise VerificationError("archive is missing the public reference directory")
     return members
 
 
 def extract_archive(
-    artifact: PackageArtifact,
+    artifact: DistributionArtifact,
     members: Sequence[ArchiveMember],
     destination: Path,
 ) -> Path:
@@ -2853,7 +2913,7 @@ def extract_tar(
                 source = archive.extractfile(info)
                 if source is None:
                     raise VerificationError(f"unable to extract archive entry: {name}")
-                with source, target.open("wb") as output:
+                with source, target.open("xb") as output:
                     shutil.copyfileobj(source, output)
                 target.chmod(member.mode)
 
@@ -2872,9 +2932,67 @@ def extract_zip(
                 target.mkdir(parents=True, exist_ok=False)
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                with archive.open(info) as source, target.open("wb") as output:
+                with archive.open(info) as source, target.open("xb") as output:
                     shutil.copyfileobj(source, output)
                 target.chmod(member.mode)
+
+
+def verify_extracted_distribution(
+    artifact: DistributionArtifact, extracted_root: Path, members: Sequence[ArchiveMember],
+    documents: dict[str, bytes], compatibility: dict,
+) -> None:
+    files = {member.name.removeprefix(artifact.archive_root + "/")
+             for member in members if not member.is_directory}
+    expected = create_manifest(tag=artifact.tag, source_commit=artifact.source_commit,
+                               rid=artifact.rid, deployment_kind=artifact.deployment_kind,
+                               compatibility=compatibility)
+    validate_document_bytes(extracted_root, documents)
+    validate_manifest(extracted_root, expected, files)
+    validate_offline_links(extracted_root, files)
+    validate_published_layout(extracted_root / expected["artifact"]["executable"],
+                              artifact.rid, artifact.deployment_kind)
+
+
+def verify_distribution_pair(*, directory: Path, tag: str, source_commit: str,
+                             repository_root: Path, root: Path) -> None:
+    validate_expected_version(tag.removeprefix("v"))
+    if not tag.startswith("v"):
+        raise VerificationError("release tag must begin with v")
+    documents = committed_documents(repository_root, source_commit)
+    compatibility = load_compatibility(repository_root, load_schema(repository_root))
+    for rid in SUPPORTED_RIDS:
+        archive_root = f"mn-{tag}-{rid}"
+        suffix = ".tar.gz" if rid == "linux-x64" else ".zip"
+        artifact = DistributionArtifact(
+            tag=tag, version=tag[1:], source_commit=source_commit, rid=rid,
+            deployment_kind="native-aot", archive=directory / (archive_root + suffix),
+            archive_root=archive_root,
+        )
+        members = inspect_archive(artifact)
+        extracted_root = extract_archive(artifact, members, root / rid)
+        verify_extracted_distribution(artifact, extracted_root, members, documents, compatibility)
+
+
+def verify_manifest_independence(executable: Path, expected_version: str, root: Path,
+                                 timeout_seconds: float) -> None:
+    manifest_path = executable.parent / MANIFEST_PATH
+    original = manifest_path.read_bytes()
+    environment = isolated_environment(root)
+    try:
+        manifest_path.unlink()
+        for corrupt in (False, True):
+            if corrupt:
+                manifest_path.write_bytes(b"{invalid-json")
+            result = run_command(executable=executable, arguments=("--version",),
+                                 working_directory=root, environment=environment,
+                                 timeout_seconds=timeout_seconds)
+            require_exit_code(result, 0)
+            require_empty_stderr(result)
+            stdout = decode_utf8(result.standard_output, "stdout", result).replace("\r\n", "\n")
+            if stdout != f"mn {expected_version}\n":
+                raise VerificationError("missing or corrupt release manifest affected executable version")
+    finally:
+        manifest_path.write_bytes(original)
 
 
 def verify_package(
@@ -2887,6 +3005,7 @@ def verify_package(
     root: Path,
     timeout_seconds: float,
     smoke_runner: SmokeRunner = run_artifact_smoke,
+    repository_root: Path = Path(__file__).resolve().parents[2],
 ) -> None:
     artifact = read_package_artifact(
         package_results=package_results,
@@ -2897,18 +3016,15 @@ def verify_package(
     )
     verify_checksum(artifact)
     members = inspect_archive(artifact)
-    smoke_runner(
-        publish_executable,
-        rid,
-        deployment_kind,
-        expected_version,
-        root / "publish smoke",
-        timeout_seconds,
-    )
     extracted_root = extract_archive(
-        artifact,
-        members,
-        root / "archive extraction",
+        artifact, members, root / "archive extraction",
+    )
+    documents = committed_documents(repository_root, artifact.source_commit)
+    compatibility = load_compatibility(repository_root, load_schema(repository_root))
+    verify_extracted_distribution(artifact, extracted_root, members, documents, compatibility)
+    smoke_runner(
+        publish_executable, rid, deployment_kind, expected_version,
+        root / "publish smoke", timeout_seconds,
     )
     extracted_executable = extracted_root / (
         "mn" if rid == "linux-x64" else "mn.exe"
@@ -2921,11 +3037,20 @@ def verify_package(
         root / "archive smoke",
         timeout_seconds,
     )
+    verify_manifest_independence(extracted_executable, expected_version, root / "manifest smoke",
+                                 timeout_seconds)
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
     parsed = parse_arguments(sys.argv[1:] if arguments is None else arguments)
     try:
+        if parsed.mode == "distribution":
+            with tempfile.TemporaryDirectory(prefix="release-distribution-") as directory:
+                verify_distribution_pair(directory=parsed.directory, tag=parsed.tag,
+                                         source_commit=parsed.source_commit,
+                                         repository_root=parsed.repository_root.resolve(), root=Path(directory))
+            print("Both release distributions match the verified source commit.")
+            return 0
         validate_expected_version(parsed.expected_version)
         temporary_parent = resolve_temporary_root(parsed.temporary_root)
         if parsed.mode == "smoke":
@@ -2965,6 +3090,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
                     expected_version=parsed.expected_version,
                     root=root,
                     timeout_seconds=parsed.timeout_seconds,
+                    repository_root=parsed.repository_root.resolve(),
                 ),
             )
     except (OSError, VerificationError, ValueError) as error:

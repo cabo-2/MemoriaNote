@@ -27,7 +27,7 @@ def create_document_fixture(root: Path) -> str:
             shutil.copyfile(REPOSITORY / name, target)
         else:
             target.write_bytes(b"# Fixture\n")
-    (root / ".gitattributes").write_bytes(b"* -text\n")
+    (root / ".gitattributes").write_bytes(b"* text eol=lf\n")
     if not (root / ".git").exists():
         run_git(root, "init")
         run_git(root, "config", "user.name", "Release Test")
@@ -48,6 +48,8 @@ class PublicDocumentTests(unittest.TestCase):
             source = root / "source"
             commit = create_document_fixture(source)
             (source / "reference/untracked.md").write_bytes(b"private")
+            with self.assertRaisesRegex(ValueError, "does not match checkout HEAD"):
+                documents.committed_documents(source, "0" * 40)
             inventory = documents.committed_documents(source, commit)
             self.assertNotIn("reference/untracked.md", inventory)
             self.assertNotIn(manifest.DESCRIPTOR_PATH, inventory)

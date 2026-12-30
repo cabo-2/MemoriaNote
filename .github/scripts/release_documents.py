@@ -47,8 +47,8 @@ def validate_inventory(names: list[str]) -> None:
         raise ValueError("duplicate entry names")
 
 
-def git(repository: Path, *arguments: str) -> bytes:
-    result = subprocess.run(("git", *arguments), cwd=repository, capture_output=True)
+def git(repository: Path, *arguments: str, input_data: bytes | None = None) -> bytes:
+    result = subprocess.run(("git", *arguments), cwd=repository, input=input_data, capture_output=True)
     if result.returncode:
         raise ValueError(f"git {arguments[0]} failed: {result.stderr.decode('utf-8', errors='replace')}")
     return result.stdout
@@ -61,6 +61,10 @@ def validate_source_commit(repository: Path, source_commit: str) -> None:
         raise ValueError("source commit does not match checkout HEAD")
     if git(repository, "status", "--porcelain", "--untracked-files=no"):
         raise ValueError("release packaging requires a clean tracked working tree")
+    untracked = git(repository, "ls-files", "--others", "--exclude-standard", "-z", "--",
+                    "cli", "core", "*.props", "*.targets", "global.json", "NuGet.Config", "nuget.config")
+    if untracked:
+        raise ValueError("release packaging requires all non-ignored build inputs to be committed")
 
 
 def is_public_text(name: str) -> bool:
@@ -74,6 +78,20 @@ def validate_text(name: str, data: bytes) -> str:
         return data.decode("utf-8")
     except UnicodeDecodeError as error:
         raise ValueError(f"public text is not UTF-8: {name}") from error
+
+
+def validate_text_attributes(repository: Path, paths: list[str]) -> None:
+    text_paths = [name for name in paths if is_public_text(name)]
+    if not text_paths:
+        return
+    result = git(repository, "check-attr", "-z", "--stdin", "text", "eol",
+                 input_data=b"\0".join(name.encode("utf-8") for name in text_paths) + b"\0")
+    fields = result.rstrip(b"\0").split(b"\0")
+    if len(fields) != len(text_paths) * 6:
+        raise ValueError("incomplete Git attributes for public text")
+    for name, attr, value in zip(fields[::3], fields[1::3], fields[2::3]):
+        if (attr == b"text" and value != b"set") or (attr == b"eol" and value != b"lf"):
+            raise ValueError(f"public text requires text eol=lf Git attributes: {name.decode('utf-8')}")
 
 
 def safe_file(root: Path, name: str) -> Path:
@@ -116,6 +134,7 @@ def committed_documents(repository: Path, source_commit: str) -> dict[str, bytes
         if name != DESCRIPTOR_PATH:
             documents[name] = data
     validate_inventory(paths)
+    validate_text_attributes(repository, paths)
     if not {"README.md", "LICENSE", DESCRIPTOR_PATH}.issubset(paths) or not any(
         name.startswith("reference/") for name in documents
     ):
@@ -132,16 +151,25 @@ def copy_documents(root: Path, documents: dict[str, bytes]) -> None:
 
 def validate_document_bytes(root: Path, documents: dict[str, bytes]) -> None:
     reference = root / "reference"
+    if reference.is_symlink() or reference.is_junction() or not reference.is_dir():
+        raise ValueError("missing or linked public reference directory")
+    expected_directories = {parent.as_posix() for name in documents
+                            for parent in PurePosixPath(name).parents if parent.as_posix() != "."}
+    actual_directories = {"reference"}
     actual = {"README.md", "LICENSE"}
     for path in reference.rglob("*"):
         if path.is_symlink() or path.is_junction():
             raise ValueError(f"linked public entry: {path}")
-        if not path.is_dir():
+        if path.is_dir():
+            actual_directories.add(path.relative_to(root).as_posix())
+        else:
             actual.add(path.relative_to(root).as_posix())
     if actual != documents.keys():
         raise ValueError(f"public document inventory differs: missing={sorted(documents.keys() - actual)}, "
                          f"unexpected={sorted(actual - documents.keys())}")
-    validate_inventory(sorted(actual))
+    if actual_directories != expected_directories:
+        raise ValueError("public document directory inventory differs from source commit")
+    validate_inventory(sorted(actual | actual_directories))
     for name, data in documents.items():
         if safe_file(root, name).read_bytes() != data:
             raise ValueError(f"public document differs from source commit: {name}")

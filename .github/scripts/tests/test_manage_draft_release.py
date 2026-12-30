@@ -295,6 +295,9 @@ class AssetWorkflowTests(unittest.TestCase):
                     (download / linux_name).write_bytes(linux_bytes)
                     (download / windows_name).write_bytes(windows_bytes)
                     return completed(command)
+                if len(command) > 2 and command[2] == "distribution":
+                    self.assertIn("a" * 40, command)
+                    return completed(command)
                 if command[1:3] == ("release", "upload"):
                     return completed(command)
                 self.fail(f"unexpected command: {command}")
@@ -303,6 +306,7 @@ class AssetWorkflowTests(unittest.TestCase):
                 tag="v0.2.0",
                 repository="example/memoria",
                 download_directory=download,
+                source_commit="a" * 40,
                 runner=runner,
             )
 
@@ -313,9 +317,34 @@ class AssetWorkflowTests(unittest.TestCase):
             )
             self.assertEqual(checksum.read_text(encoding="utf-8"), expected)
             self.assertTrue(Path(result["checksum"]).samefile(checksum))
-            self.assertTrue(
-                any(command[1:3] == ("release", "download") for command in commands)
-            )
+            download_index = next(i for i, command in enumerate(commands) if command[1:3] == ("release", "download"))
+            verify_index = next(i for i, command in enumerate(commands) if len(command) > 2 and command[2] == "distribution")
+            upload_index = next(i for i, command in enumerate(commands) if command[1:3] == ("release", "upload"))
+            self.assertLess(download_index, verify_index)
+            self.assertLess(verify_index, upload_index)
+
+    def test_finalize_does_not_publish_checksum_when_distribution_verification_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            download = Path(directory)
+            names = ("mn-v0.2.0-linux-x64.tar.gz", "mn-v0.2.0-win-x64.zip")
+
+            def runner(command, _):
+                if command[1:3] == ("release", "view"):
+                    return completed(command, stdout=release_payload(assets=names))
+                if command[1:3] == ("release", "download"):
+                    for name in names:
+                        (download / name).write_bytes(b"invalid archive")
+                    return completed(command)
+                if len(command) > 2 and command[2] == "distribution":
+                    return completed(command, 1, stderr="manifest mismatch")
+                self.fail(f"unexpected command: {command}")
+
+            with self.assertRaisesRegex(RELEASE.ReleaseWorkflowError, "manifest mismatch"):
+                RELEASE.finalize_draft_release(
+                    tag="v0.2.0", repository="example/memoria", download_directory=download,
+                    source_commit="a" * 40, runner=runner,
+                )
+            self.assertFalse((download / "SHA256SUMS").exists())
 
     def test_finalize_refuses_partial_draft(self) -> None:
         def runner(command, working_directory):
@@ -333,6 +362,7 @@ class AssetWorkflowTests(unittest.TestCase):
                     tag="v0.2.0",
                     repository="example/memoria",
                     download_directory=Path(directory),
+                    source_commit="a" * 40,
                     runner=runner,
                 )
 
@@ -358,6 +388,7 @@ class AssetWorkflowTests(unittest.TestCase):
                     tag="v0.2.0",
                     repository="example/memoria",
                     download_directory=Path(directory),
+                    source_commit="a" * 40,
                     runner=runner,
                 )
 

@@ -74,6 +74,8 @@ def parse_arguments(arguments: Sequence[str]) -> argparse.Namespace:
     )
     add_remote_options(finalize)
     finalize.add_argument("--download-directory", required=True)
+    finalize.add_argument("--source-commit", required=True)
+    finalize.add_argument("--repository-root", type=Path, default=Path(__file__).resolve().parents[2])
     finalize.add_argument("--github-output")
 
     return parser.parse_args(arguments)
@@ -446,9 +448,13 @@ def finalize_draft_release(
     tag: str,
     repository: str,
     download_directory: Path,
+    source_commit: str,
+    repository_root: Path = Path(__file__).resolve().parents[2],
     runner: CommandRunner = default_command_runner,
 ) -> dict[str, str]:
     normalize_release_tag(tag)
+    if not re.fullmatch(r"[0-9a-f]{40}", source_commit):
+        raise ReleaseWorkflowError("finalize requires a full source commit")
     state = get_release_state(
         tag=tag, repository=repository, allow_missing=False, runner=runner
     )
@@ -504,6 +510,12 @@ def finalize_draft_release(
             "download produced unexpected entries: " + ", ".join(unexpected_downloads)
         )
 
+    run_checked(
+        (sys.executable, str(Path(__file__).with_name("verify-release-artifacts.py")),
+         "distribution", "--tag", tag, "--source-commit", source_commit,
+         "--directory", str(download_directory), "--repository-root", str(repository_root.resolve())),
+        runner=runner,
+    )
     checksum_path = download_directory / CHECKSUM_ASSET_NAME
     checksum_text = "".join(
         f"{sha256(path)}  {path.name}\n" for path in sorted(archives)
@@ -570,6 +582,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
                 tag=parsed.tag,
                 repository=parsed.repository,
                 download_directory=Path(parsed.download_directory),
+                source_commit=parsed.source_commit,
+                repository_root=parsed.repository_root,
             )
             if parsed.github_output:
                 write_github_outputs(Path(parsed.github_output), result)
