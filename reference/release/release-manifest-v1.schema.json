@@ -35,15 +35,15 @@
       "properties": {
         "version": {
           "type": "string",
-          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?![\\s\\S])"
         },
         "tag": {
           "type": "string",
-          "pattern": "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+          "pattern": "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?![\\s\\S])"
         },
         "sourceCommit": {
           "type": "string",
-          "pattern": "^[0-9a-f]{40}$"
+          "pattern": "^[0-9a-f]{40}(?![\\s\\S])"
         }
       }
     },
@@ -72,11 +72,11 @@
         },
         "archiveName": {
           "type": "string",
-          "pattern": "^mn-v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)-(linux-x64\\.tar\\.gz|win-x64\\.zip)$"
+          "pattern": "^mn-v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)-(linux-x64\\.tar\\.gz|win-x64\\.zip)(?![\\s\\S])"
         },
         "archiveRoot": {
           "type": "string",
-          "pattern": "^mn-v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)-(linux-x64|win-x64)$"
+          "pattern": "^mn-v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)-(linux-x64|win-x64)(?![\\s\\S])"
         },
         "executable": {
           "enum": [
@@ -140,13 +140,13 @@
           "properties": {
             "currentSchema": {
               "type": "string",
-              "pattern": "^[1-9][0-9]*$"
+              "pattern": "^[1-9][0-9]*(?![\\s\\S])"
             },
             "readableSchemas": {
               "type": "array",
               "items": {
                 "type": "string",
-                "pattern": "^[1-9][0-9]*$"
+                "pattern": "^[1-9][0-9]*(?![\\s\\S])"
               },
               "minItems": 1,
               "uniqueItems": true
@@ -155,7 +155,7 @@
               "type": "array",
               "items": {
                 "type": "string",
-                "pattern": "^[1-9][0-9]*$"
+                "pattern": "^[1-9][0-9]*(?![\\s\\S])"
               },
               "minItems": 1,
               "uniqueItems": true

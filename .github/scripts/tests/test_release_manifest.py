@@ -37,6 +37,8 @@ class ReleaseManifestTests(unittest.TestCase):
             lambda value: value["product"].update(host="local"),
             lambda value: value.update(manifestVersion=1.0),
             lambda value: value["product"].update(sourceCommit="abc"),
+            lambda value: value["product"].update(sourceCommit="a" * 40 + "\n"),
+            lambda value: value["product"].update(tag="v1.0.0\n"),
             lambda value: value["product"].update(tag="v01.0.0"),
             lambda value: value["artifact"].update(rid="osx-x64"),
             lambda value: value["compatibility"]["completion"].update(adapters=["zsh", "zsh"]),

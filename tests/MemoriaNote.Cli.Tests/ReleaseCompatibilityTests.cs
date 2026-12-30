@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MemoriaNote.Cli.Api.V1;
+using MemoriaNote.Cli.Commands;
 using MemoriaNote.Cli.Completion;
 using NUnit.Framework;
 
@@ -21,6 +22,10 @@ public sealed class ReleaseCompatibilityTests
             root!.FullName, ".github", "scripts", "release-compatibility.json")));
         var api = document.RootElement.GetProperty("cliApi");
         var completion = document.RootElement.GetProperty("completion");
+        var commandTree = CliCommandTreeFactory.Create(() => throw new InvalidOperationException(
+            "Release compatibility inspection must not create command handlers."));
+        var adapters = commandTree.RootCommand.Subcommands.Single(command => command.Name == "completion")
+            .Subcommands.Where(command => !command.Hidden).Select(command => command.Name);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(api.GetProperty("supportedVersions").EnumerateArray().Select(x => x.GetInt32()),
@@ -28,7 +33,7 @@ public sealed class ReleaseCompatibilityTests
             Assert.That(completion.GetProperty("providerProtocolRevision").GetInt32(),
                 Is.EqualTo(CompletionCandidateProtocol.Version));
             Assert.That(completion.GetProperty("adapters").EnumerateArray().Select(x => x.GetString()),
-                Is.EqualTo(new[] { "zsh", "powershell" }));
+                Is.EquivalentTo(adapters));
         }
     }
 }
