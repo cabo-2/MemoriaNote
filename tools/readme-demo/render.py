@@ -38,7 +38,7 @@ def main():
     parser.add_argument("--executable", type=Path, required=True)
     parser.add_argument("--sample", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--review-dir", type=Path, help="Save terminal events and four scene screenshots")
+    parser.add_argument("--review-dir", type=Path, help="Save terminal events and five scene screenshots")
     args = parser.parse_args()
     try:
         render(args.executable.resolve(strict=True), args.sample.absolute(), args.output.absolute(),

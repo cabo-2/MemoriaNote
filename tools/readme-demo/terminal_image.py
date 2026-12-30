@@ -31,7 +31,8 @@ PADDING = 22
 HEADER_HEIGHT = 52
 WIDTH = COLUMNS * CELL_WIDTH + 2 * PADDING
 HEIGHT = ROWS * LINE_HEIGHT + HEADER_HEIGHT + 2 * PADDING
-SCENE_LABELS = {name: title for name, title, _, _ in SCENES}
+SCENE_LABELS = {name: title for name, title, _ in SCENES}
+SCREENSHOT_ACTIONS = {name: action for name, _, action in SCENES}
 
 
 def terminal_color(name, default):
@@ -53,19 +54,19 @@ class TerminalImage:
         self.caption = ImageFont.truetype(str(FONT_DIR / "SourceCodePro-Regular.otf"), 16)
         self.title = ImageFont.truetype(str(FONT_DIR / "SourceCodePro-Bold.otf"), 17)
 
-    def render(self, screen, scene, tab=False):
+    def render(self, screen, scene, key=None):
         image = Image.new("RGB", (WIDTH, HEIGHT), FRAME_BACKGROUND)
         draw = ImageDraw.Draw(image)
         draw.rectangle((0, 0, WIDTH, HEADER_HEIGHT - 1), fill=HEADER)
         draw.rectangle((0, HEADER_HEIGHT - 2, WIDTH, HEADER_HEIGHT - 1), fill=TEAL)
         draw.text((PADDING, 15), "Memoria Note · zsh", font=self.title, fill=PAPER)
         label = SCENE_LABELS[scene]
-        right = WIDTH - PADDING - (68 if tab else 0)
+        right = WIDTH - PADDING - (88 if key else 0)
         draw.text((right, 15), label, font=self.caption, fill=MUTED, anchor="ra")
-        if tab:
-            draw.rounded_rectangle((WIDTH - 72, 11, WIDTH - PADDING, 40), radius=5,
+        if key:
+            draw.rounded_rectangle((WIDTH - 94, 11, WIDTH - PADDING, 40), radius=5,
                                    fill=INK, outline=TEAL, width=1)
-            draw.text((WIDTH - 47, 25), "Tab", font=self.caption, fill=TEAL, anchor="mm")
+            draw.text((WIDTH - 58, 25), key, font=self.caption, fill=TEAL, anchor="mm")
         top = HEADER_HEIGHT + PADDING
         for row in range(ROWS):
             line = screen.buffer[row]
@@ -118,15 +119,16 @@ def replay(recording):
         if stream is None:
             raise ValueError("Recording must start with a scene")
         stream.feed(base64.b64decode(event["data"], validate=True))
-        tab = event["action"] == "tab"
-        frame = renderer.render(screen, event["scene"], tab)
+        key = {"tab": "Tab", "enter": "Enter"}.get(event["action"])
+        frame = renderer.render(screen, event["scene"], key)
         next_ms = events[index + 1]["atMs"] if index + 1 < len(events) else recording["durationMs"]
         delay = next_ms - event["atMs"]
         if delay <= 0 or delay % 10:
             raise ValueError("Frame durations must be positive multiples of 10 ms")
-        if tab:
+        if event["action"] == SCREENSHOT_ACTIONS[event["scene"]]:
             screenshots[event["scene"]] = frame
-            # Keep the key hint visible briefly, then leave the candidates on screen.
+        if key:
+            # Keep the key hint visible briefly, then leave the terminal result on screen.
             hint_ms = min(800, delay)
             frames.append((frame, hint_ms))
             if delay > hint_ms:
@@ -134,12 +136,12 @@ def replay(recording):
         else:
             frames.append((frame, delay))
     if set(screenshots) != set(SCENE_LABELS):
-        raise ValueError("Recording does not contain all four completion scenes")
+        raise ValueError("Recording does not contain all five demo scenes")
     return frames, screenshots
 
 
 def write_gif(frames, screenshots, output):
-    # Build one reproducible shared palette from the four completed scene images.
+    # Build one reproducible shared palette from the five completed scene images.
     palette_source = Image.new("RGB", (WIDTH, HEIGHT * len(screenshots)))
     for index, frame in enumerate(screenshots.values()):
         palette_source.paste(frame, (0, HEIGHT * index))
@@ -160,5 +162,5 @@ def verify_animation(path, expected_duration):
             image.seek(index)
             duration += image.info.get("duration", 0)
             image.load()
-        if duration != expected_duration or not 12000 <= duration <= 18000:
+        if duration != expected_duration or not 12000 <= duration <= 20000:
             raise ValueError(f"Unexpected GIF playback duration: {duration} ms")

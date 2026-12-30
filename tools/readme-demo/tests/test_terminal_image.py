@@ -21,6 +21,25 @@ class TerminalImageTests(unittest.TestCase):
         self.assertFalse(completion_list_matches(menu + "unexpected", "mn ls --tag re", "tags",
                                                  ("release", "review")))
 
+    def test_input_accepts_a_retained_menu_but_rejects_other_output(self):
+        from record_terminal import input_line_matches
+
+        menu = ["tags", "release  review"]
+        self.assertTrue(input_line_matches("lantern % mn ls --tag rel   \ntags\nrelease  review  ",
+                                              "mn ls --tag rel", menu))
+        self.assertFalse(input_line_matches("lantern % mn ls --tag rel\nunexpected",
+                                               "mn ls --tag rel", menu))
+
+    def test_command_result_requires_body_and_returned_prompt(self):
+        from record_terminal import command_result_matches
+
+        command = "mn cat --tag release release-checklist"
+        body = "# Release checklist\n\n- [ ] Confirm the backup is readable.\n"
+        output = f"lantern % {command}    \n# Release checklist   \n   \n- [ ] Confirm the backup is readable.   \nlantern %  \n   "
+        self.assertTrue(command_result_matches(output, command, body))
+        self.assertFalse(command_result_matches(output.replace("lantern %  \n", ""), command, body))
+        self.assertFalse(command_result_matches(output.replace("readable", "verified"), command, body))
+
     def test_terminal_state_and_color_rendering(self):
         import pyte
         from terminal_image import COLUMNS, ROWS, WIDTH, HEIGHT, TerminalImage, terminal_color

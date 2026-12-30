@@ -48,28 +48,36 @@ artifacts/readme-demo/venv/bin/python tools/readme-demo/render.py \
 Use `dotnet build MemoriaNote.sln` before using the debug executable, or supply the path to an
 explicit published Linux `mn`. The recorder checks the tracked sample via CLI API v1, copies it
 into a temporary workspace, and generates `_mn` from that same executable. Actual `zsh -f -i`
-with the generated adapter and provider receives each character and Tab through a PTY. The
-notebook selection is executed between scenes; the remaining unfinished commands are canceled.
-User application data, shell configuration, and the source notebook are isolated from recording.
-The tool verifies that the original and temporary notebook bytes remain identical.
+with the generated adapter and provider receives each character, Tab, and Enter through a PTY.
+The recorder validates the dynamic menus, executes notebook selection, lists the pages tagged
+`release`, and reads the chosen page. Actual command output and the returned prompt are checked
+against the sample. User application data, shell configuration, and the source notebook are isolated
+from recording. The tool verifies that the original and temporary notebook bytes remain identical.
 
-Four real candidate scenes are required for successful output:
+The five scenes follow one continuous notebook workflow:
 
-| Scene | Key input | Expected dynamic result |
+| Scene | Key input | Expected result |
 | --- | --- | --- |
-| Notebook | `mn use pro<Tab>` | `project-lantern.mnote` |
-| Tags | `mn ls --tag re<Tab>` | `release`, `review` |
-| Pages matching a tag | `mn ls --tag release release-<Tab>` | `release-checklist`, `release-schedule` |
-| Page IDs | `mn cat --id <Tab>` | Three full Page IDs with the corresponding page names |
+| Notebook | `mn use pro<Tab><Enter>` | Completed notebook name and successful selection |
+| Tags | `mn ls --tag <Tab>` | All six sample tags |
+| Page list | `mn ls --tag rel<Tab><Enter>` | `release-checklist`, `release-schedule` |
+| Pages matching a tag | `mn cat --tag release <Tab>` | Two release pages; zsh inserts the shared `release-` prefix |
+| Read a page | `mn cat --tag release release-c<Tab><Enter>` | Complete `release-checklist` page body |
+
+In the list and read scenes, the remaining characters are typed into the existing command line;
+the actual Tab-completed value is executed with Enter. The short IDs shown beside page candidates
+are descriptions supplied by the generated adapter. The commands select pages by name.
 
 `recording.json` in the review directory contains base64-encoded terminal bytes, relative capture
-and playback timestamps, terminal geometry, and the source notebook SHA-256. The four PNG files
-show the completed candidate scenes. Review these along with the GIF after any visual change.
-The output GIF is published only after its size, frames, geometry, duration and loop are checked.
+and playback timestamps, terminal geometry, and the source notebook SHA-256. The five PNG files
+show the completion menus and command output. Review these along with the GIF after any visual
+change. The output GIF is published only after its size, frames, geometry, duration and loop are
+checked. To update the distributed animation, use `reference/assets/readme/dynamic-completion.gif`
+as the `--output` path.
 
 ### Rendering inputs
 
-- Terminal: 72 columns × 7 rows, `xterm-256color`, fixed `lantern %` prompt.
+- Terminal: 72 columns × 10 rows, `xterm-256color`, fixed `lantern %` prompt.
 - Font: Source Code Pro Regular and Bold, version 2.042, 19px terminal text, 26px line height;
   16–17px header text. SHA-256 of the regular and bold inputs respectively:
   `9f9664e2edf6f045c11e774f9bd0be6993971f2544a39061a5ce478b96b051f8` and
@@ -77,16 +85,19 @@ The output GIF is published only after its size, frames, geometry, duration and 
   The fonts and [SIL Open Font License](fonts/SourceCodePro-OFL.txt) are included locally.
 - Terminal state: pyte 0.8.2 with wcwidth 0.9.6, including cursor movement, erase/redraw,
   Unicode cell widths, ANSI 16/256-color and true-color attributes.
-- Image encoding: Pillow 12.3.0, 908 × 278 pixels, Ink/Teal/Paper theme, a shared 256-color palette
-  derived from the four completed scene images, no dithering, steady cursor, infinite loop.
-- Timing: 50 ms per character, 200 ms before Tab, 2.1–3 seconds per completed candidate scene,
-  1.3 seconds at the loop boundary. Playback is normalized independently of provider latency.
-  Total duration is 16.6 seconds and the size limit is 3 MiB.
+- Image encoding: Pillow 12.3.0, 908 × 356 pixels, Ink/Teal/Paper theme, a shared 256-color palette
+  derived from the five scene images, no dithering, steady cursor, infinite loop.
+- Timing: 50 ms per character, 200 ms before Tab, 1.1–2 seconds for the initial completion
+  menus, 450 ms for unique completions, 1 second for notebook selection, 2.1 seconds for the
+  page list, 3.8 seconds for the page body, and 1.3 seconds at the loop boundary. Playback is
+  normalized independently of provider latency. Total duration is 18.45 seconds (maximum
+  20 seconds); the size limit is 3 MiB.
 
-The tool starts each visible scene with a real cleared terminal. Candidate content is captured
-from zsh, and the screenshot/header rendering uses only the recorded screen state and scene label.
-The terminal font and palette are controlled inputs; visual reproduction does not require exact
-GIF bytes across different host rasterizers or zsh patch versions.
+The tool clears the real terminal between the notebook, list, and read commands. It preserves the
+command line and displayed menu while narrowing a candidate. Both completion candidates and
+command output are captured from zsh; the header reflects the actual Tab or Enter action. The
+terminal font and palette are controlled inputs; visual reproduction does not require exact GIF
+bytes across different host rasterizers or zsh patch versions.
 
 ## Verify the sample and assets
 
@@ -106,4 +117,5 @@ size. The standalone verifier checks all six canonical SVG files, their self-con
 and the 18 PNG signatures and dimensions. The sample is opened only through an isolated copy,
 checked against the tracked source manifest and bodies, and checked for sidecars and size.
 The ANSI rendering fixture also runs when the pinned Linux rendering dependencies are installed.
-Normal CI verifies the sample and brand assets using the built CLI and standard-library Python.
+Normal CI verifies the sample, brand assets, and distributed GIF using the built CLI and
+standard-library Python.

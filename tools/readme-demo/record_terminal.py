@@ -18,17 +18,18 @@ import time
 
 import pyte
 
-from sample_notebook import api, check_file, inspect_sample, isolated_environment, manifest
+from sample_notebook import api, body_bytes, check_file, inspect_sample, isolated_environment, manifest
 
 COLUMNS = 72
-ROWS = 7
+ROWS = 10
 PROMPT = "lantern % "
 SETUP = Path(__file__).resolve().with_name("zsh_setup.zsh")
 SCENES = (
-    ("01-notebook", "Notebook", "mn use pro", 2100),
-    ("02-tags", "Tags", "mn ls --tag re", 2400),
-    ("03-filtered-pages", "Pages matching a tag", "mn ls --tag release release-", 2600),
-    ("04-page-ids", "Page IDs", "mn cat --id ", 3000),
+    ("01-notebook", "Notebook", "tab"),
+    ("02-tags", "Tags", "tab"),
+    ("03-list", "Page list", "enter"),
+    ("04-filtered-pages", "Pages matching a tag", "tab"),
+    ("05-page-body", "Read a page", "enter"),
 )
 
 
@@ -161,12 +162,13 @@ class Recorder:
         self.collect(lambda text: text.strip() == PROMPT.strip(), "scene", quiet=0.12)
         self.time_ms += 300
 
-    def type_command(self, command):
-        for index, character in enumerate(command):
+    def type_command(self, characters, prefix=""):
+        previous_menu = visible_lines(self.text())[1:]
+        for index, character in enumerate(characters):
             self.shell.send(character.encode("utf-8"))
-            prefix = PROMPT + command[:index + 1]
-            self.collect(lambda text: text.rstrip() == prefix.rstrip() and self.screen.cursor.x == len(prefix),
-                         "type", quiet=0.025)
+            command = prefix + characters[:index + 1]
+            self.collect(lambda text: input_line_matches(text, command, previous_menu)
+                         and self.screen.cursor.x == len(PROMPT + command), "type", quiet=0.025)
             self.time_ms += 50
         self.time_ms += 200
 
@@ -175,9 +177,32 @@ class Recorder:
         self.collect(predicate, "tab", quiet=0.12)
         self.time_ms += hold_ms
 
-    def clear_command(self):
-        self.shell.send(b"\x03")
-        self.shell.drain(quiet=0.12)
+    def complete_unique(self, command, hold_ms):
+        previous_menu = visible_lines(self.text())[1:]
+        self.complete(lambda text: input_line_matches(text, command, previous_menu)
+                      and self.screen.cursor.x == len(PROMPT + command) + 1, hold_ms)
+
+    def execute(self, command, expected_output, hold_ms):
+        self.shell.send(b"\r")
+        self.collect(lambda text: command_result_matches(text, command, expected_output),
+                     "enter", quiet=0.12)
+        self.time_ms += hold_ms
+
+
+def visible_lines(text):
+    """Strip terminal cell padding while retaining blank lines inside command output."""
+    return "\n".join(line.rstrip() for line in text.splitlines()).rstrip("\n").splitlines()
+
+
+def input_line_matches(text, command, previous_menu):
+    lines = visible_lines(text)
+    return (bool(lines) and lines[0] == PROMPT + command.rstrip()
+            and lines[1:] in ([], previous_menu))
+
+
+def command_result_matches(text, command, expected_output):
+    expected = PROMPT + command.rstrip() + "\n" + expected_output + PROMPT.rstrip()
+    return visible_lines(text) == visible_lines(expected)
 
 
 def completion_list_matches(text, command, heading, candidates):
@@ -230,38 +255,44 @@ def capture(executable, sample):
                                  check=True, timeout=30).stdout
         (functions / "_mn").write_bytes(adapter)
 
-        filtered_pages = [f"{name} -- {ids[name][:8]}" for name in ("release-checklist", "release-schedule")]
-        page_ids = [f"{page_id} -- {name}" for name, page_id in ids.items()]
-        predicates = (
-            lambda text: text.rstrip() == PROMPT + "mn use project-lantern.mnote",
-            lambda text: completion_list_matches(text, SCENES[1][2], "tags", ("release", "review")),
-            lambda text: completion_list_matches(text, SCENES[2][2], "pages", filtered_pages),
-            lambda text: completion_list_matches(text, SCENES[3][2], "page IDs", page_ids),
-        )
+        pages = manifest()["pages"]
+        tags = sorted({tag for page in pages for tag in page["tags"]})
+        release_pages = sorted(page["name"] for page in pages if "release" in page["tags"])
+        filtered_pages = [f"{name} -- {ids[name][:8]}" for name in release_pages]
+        checklist = next(page for page in pages if page["name"] == "release-checklist")
         with ZshSession(zsh, workspace, environment) as shell:
             shell.start()
             recorder = Recorder(shell)
-            for index, (name, _, command, hold_ms) in enumerate(SCENES):
-                recorder.start_scene(name)
-                recorder.type_command(command)
-                recorder.complete(predicates[index], hold_ms)
-                if index == 0:
-                    # Execute the completed notebook selection before showing page/tag candidates.
-                    shell.send(b"\r")
-                    shell.drain(quiet=0.2)
-                    status = api(executable, workspace, environment, "workspace.status")
-                    deadline = time.monotonic() + 5
-                    while status["status"] == "root" and time.monotonic() < deadline:
-                        time.sleep(0.05)
-                        status = api(executable, workspace, environment, "workspace.status")
-                    if (status["status"] != "ready"
-                            or (status["selection"] or {}).get("name") != local_sample.name):
-                        raise RuntimeError(f"Notebook selection did not succeed: {status}")
-                    shell.drain(quiet=0.12)
-                else:
-                    recorder.clear_command()
+
+            recorder.start_scene("01-notebook")
+            recorder.type_command("mn use pro")
+            recorder.complete(lambda text: input_line_matches(text, "mn use project-lantern.mnote", []), 1100)
+            recorder.execute("mn use project-lantern.mnote", 'Selected notebook "project-lantern.mnote".\n', 1000)
+            status = api(executable, workspace, environment, "workspace.status")
+            if (status["status"] != "ready"
+                    or (status["selection"] or {}).get("name") != local_sample.name):
+                raise RuntimeError(f"Notebook selection did not succeed: {status}")
+
+            recorder.start_scene("02-tags")
+            recorder.type_command("mn ls --tag ")
+            recorder.complete(lambda text: completion_list_matches(text, "mn ls --tag", "tags", tags), 2000)
+            recorder.scene = "03-list"
+            recorder.type_command("rel", prefix="mn ls --tag ")
+            recorder.complete_unique("mn ls --tag release", 450)
+            recorder.execute("mn ls --tag release", "\n".join(release_pages) + "\n", 2100)
+
+            recorder.start_scene("04-filtered-pages")
+            recorder.type_command("mn cat --tag release ")
+            # zsh inserts the shared release- prefix and lists both matching pages.
+            recorder.complete(lambda text: completion_list_matches(
+                text, "mn cat --tag release release-", "pages", filtered_pages), 2000)
+            recorder.scene = "05-page-body"
+            recorder.type_command("c", prefix="mn cat --tag release release-")
+            recorder.complete_unique("mn cat --tag release release-checklist", 450)
+            recorder.execute("mn cat --tag release release-checklist", body_bytes(checklist).decode("utf-8"), 3800)
+
             # Return to the original real prompt for a calm loop boundary.
-            recorder.start_scene(SCENES[0][0])
+            recorder.start_scene("01-notebook")
             recorder.time_ms += 1000
         if local_sample.read_bytes() != original:
             raise ValueError("Recording modified the temporary sample")
