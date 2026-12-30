@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import stat
 import sys
 import tarfile
@@ -11,9 +12,12 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 
 SCRIPTS_DIRECTORY = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS_DIRECTORY))
+from test_release_documents import create_document_fixture, run_git
 
 
 def load_script(module_name: str, file_name: str):
@@ -50,8 +54,12 @@ class PackageFixture:
         root: Path,
         rid: str = "linux-x64",
         deployment_kind: str = "self-contained",
+        repository: Path | None = None,
     ) -> None:
         self.root = root
+        self.repository = repository or root / "repository"
+        self.source_commit = (run_git(repository, "rev-parse", "HEAD").strip()
+                              if repository else create_document_fixture(self.repository))
         self.rid = rid
         self.deployment_kind = deployment_kind
         self.tag = "v0.0.0"
@@ -72,16 +80,21 @@ class PackageFixture:
         self.license.write_text("license\n", encoding="utf-8")
         self.archive_root = f"mn-{self.tag}-{rid}"
         self.archive = self.release / PACKAGE.archive_name(self.tag, rid)
-        entries = PACKAGE.collect_archive_entries(
-            publish_directory=self.publish,
-            license_path=self.license,
-            archive_root=self.archive_root,
-            executable=self.executable,
+        documents = PACKAGE.committed_documents(self.repository, self.source_commit)
+        manifest = PACKAGE.create_manifest(
+            tag=self.tag, source_commit=self.source_commit, rid=rid, deployment_kind=deployment_kind,
+            compatibility=PACKAGE.load_compatibility(self.repository, PACKAGE.load_schema(self.repository)),
         )
-        if rid == "linux-x64":
-            PACKAGE.create_tar_gz(self.archive, entries)
-        else:
-            PACKAGE.create_zip(self.archive, entries)
+        with tempfile.TemporaryDirectory() as directory:
+            entries = PACKAGE.stage_archive(
+                publish_directory=self.publish, executable=self.executable,
+                archive_root=self.archive_root, staging=Path(directory), documents=documents,
+                manifest=manifest,
+            )
+            if rid == "linux-x64":
+                PACKAGE.create_tar_gz(self.archive, entries)
+            else:
+                PACKAGE.create_zip(self.archive, entries)
         self.digest = PACKAGE.sha256(self.archive)
         self.checksum_file = self.release / "SHA256SUMS"
         self.checksum_file.write_text(
@@ -109,7 +122,8 @@ class PackageFixture:
         }
         artifact.update(artifact_overrides)
         result = {
-            "schema_version": 2,
+            "schema_version": 3,
+            "source_commit": self.source_commit,
             "tag": self.tag,
             "version": self.version,
             "deployment_kind": self.deployment_kind,
@@ -503,16 +517,19 @@ class PackageContractTests(unittest.TestCase):
 
             verification_root = root / "verification"
             verification_root.mkdir()
-            VERIFY.verify_package(
-                package_results=fixture.result_file,
-                publish_executable=fixture.executable,
-                rid=fixture.rid,
-                deployment_kind=fixture.deployment_kind,
-                expected_version=fixture.version,
-                root=verification_root,
-                timeout_seconds=7,
-                smoke_runner=fake_smoke,
-            )
+            with mock.patch.object(VERIFY, "verify_manifest_independence") as independence:
+                VERIFY.verify_package(
+                    package_results=fixture.result_file,
+                    publish_executable=fixture.executable,
+                    rid=fixture.rid,
+                    deployment_kind=fixture.deployment_kind,
+                    expected_version=fixture.version,
+                    root=verification_root,
+                    timeout_seconds=7,
+                    smoke_runner=fake_smoke,
+                    repository_root=fixture.repository,
+                )
+            independence.assert_called_once()
 
             self.assertEqual(len(smoke_calls), 2)
             self.assertTrue(os.path.samefile(smoke_calls[0][0], fixture.executable))
@@ -649,6 +666,52 @@ class PackageContractTests(unittest.TestCase):
                     expected_version=fixture.version,
                     publish_executable=fixture.executable,
                 )
+
+    def test_downloaded_distribution_pair_matches_source_and_rejects_tampering(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            linux = PackageFixture(root / "linux", "linux-x64", "native-aot")
+            windows = PackageFixture(root / "windows", "win-x64", "native-aot", linux.repository)
+            download = root / "download"
+            download.mkdir()
+            for fixture in (linux, windows):
+                shutil.copyfile(fixture.archive, download / fixture.archive.name)
+            options = dict(directory=download, tag=linux.tag, source_commit=linux.source_commit,
+                           repository_root=linux.repository)
+            VERIFY.verify_distribution_pair(**options, root=root / "verified")
+            extracted = root / "verified/win-x64" / windows.archive_root
+            for name, content, diagnostic in (
+                ("README.md", b"changed documentation\n", "differs from source"),
+                ("release-manifest.json", b"{}\n", "manifest"),
+            ):
+                path = extracted / name
+                original = path.read_bytes()
+                path.write_bytes(content)
+                entries = PACKAGE.collect_archive_entries(
+                    publish_directory=extracted, license_path=None,
+                    archive_root=windows.archive_root, executable=extracted / "mn.exe",
+                )
+                PACKAGE.create_zip(download / windows.archive.name, entries)
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, diagnostic):
+                    VERIFY.verify_distribution_pair(**options, root=root / ("tampered-" + name))
+                path.write_bytes(original)
+
+    def test_archive_case_collision_is_rejected_before_extraction(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fixture = PackageFixture(root, rid="win-x64")
+            artifact = VERIFY.read_package_artifact(
+                package_results=fixture.result_file, rid=fixture.rid,
+                deployment_kind=fixture.deployment_kind, expected_version=fixture.version,
+                publish_executable=fixture.executable,
+            )
+            with zipfile.ZipFile(fixture.archive, "a") as archive:
+                info = zipfile.ZipInfo(f"{fixture.archive_root}/readme.md", PACKAGE.ZIP_TIMESTAMP)
+                info.create_system = 3
+                info.external_attr = (stat.S_IFREG | 0o644) << 16
+                archive.writestr(info, b"conflicting")
+            with self.assertRaisesRegex(VERIFY.VerificationError, "case collision"):
+                VERIFY.inspect_archive(artifact)
 
 
 class ArchiveSafetyTests(unittest.TestCase):

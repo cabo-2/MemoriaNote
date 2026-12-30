@@ -74,6 +74,14 @@ jobs:
             throw 'PowerShell 7.6 or later is required.'
           }
 
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install release tooling dependencies
+        run: python -m pip install -r .github/scripts/release-requirements.txt
+
       - name: Test repository scripts
         run: python -m unittest discover --start-directory .github/scripts/tests --pattern "test_*.py"
 
@@ -184,10 +192,19 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes zsh
 
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install release tooling dependencies
+        run: python -m pip install -r .github/scripts/release-requirements.txt
+
       - name: Package Native AOT release archive
         run: >-
           python .github/scripts/package-release.py
           --tag "${{ needs.validate.outputs.tag }}"
+          --source-commit "${{ needs.validate.outputs.commit }}"
           --rid "${{ matrix.rid }}"
           --deployment-kind native-aot
 
@@ -228,6 +245,14 @@ jobs:
         with:
           ref: ${{ needs.validate.outputs.commit }}
 
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install release tooling dependencies
+        run: python -m pip install -r .github/scripts/release-requirements.txt
+
       - name: Create empty download directory
         run: mkdir "${{ runner.temp }}/release-assets"
 
@@ -241,6 +266,7 @@ jobs:
           python .github/scripts/manage-draft-release.py finalize
           --tag "$RELEASE_TAG"
           --repository "$RELEASE_REPOSITORY"
+          --source-commit "${{ needs.validate.outputs.commit }}"
           --download-directory "${{ runner.temp }}/release-assets"
           --github-output "$GITHUB_OUTPUT"
 

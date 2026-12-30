@@ -172,6 +172,7 @@ documents exit statuses, standard streams, and automation conventions.
 | Automate workflows through JSON | [CLI API v1](reference/cli-api/v1/README.md) |
 | Understand the current notebook format | [Notebook schema v2](reference/notebook/v2/schema.md) |
 | Understand the backup archive format | [Archive v1 format](reference/archive/v1/README.md) |
+| Inspect release identity and compatibility | [Release manifest v1 schema](reference/release/release-manifest-v1.schema.json) |
 | Verify artifacts before a release | [Release artifact verification](reference/release/artifact-verification.md) |
 | Use the logo and icons | [Brand assets](reference/assets/brand/README.md) |
 

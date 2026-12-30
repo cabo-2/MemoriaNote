@@ -18,6 +18,9 @@ from unittest import mock
 
 
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "package-release.py"
+sys.path.insert(0, str(SCRIPT_PATH.parent))
+from test_release_documents import create_document_fixture
+
 SPEC = importlib.util.spec_from_file_location("package_release", SCRIPT_PATH)
 if SPEC is None or SPEC.loader is None:
     raise RuntimeError(f"Cannot load packaging script: {SCRIPT_PATH}")
@@ -300,7 +303,7 @@ class PackagingWorkflowTests(unittest.TestCase):
             (repository / "cli" / "mn.csproj").write_text(
                 "<Project />\n", encoding="utf-8"
             )
-            (repository / "LICENSE").write_text("license\n", encoding="utf-8")
+            source_commit = create_document_fixture(repository)
             output = root / "output"
             stale_directory = output / "v0.2.0"
             stale_directory.mkdir(parents=True)
@@ -328,6 +331,7 @@ class PackagingWorkflowTests(unittest.TestCase):
             ):
                 result = PACKAGE.package_release(
                     tag="v0.2.0",
+                    source_commit=source_commit,
                     rids=("linux-x64",),
                     deployment_kind="self-contained",
                     output_directory=output,
@@ -339,7 +343,8 @@ class PackagingWorkflowTests(unittest.TestCase):
             release_directory = output / "v0.2.0"
             result_file = release_directory / "package-results.json"
             self.assertFalse((release_directory / "stale.txt").exists())
-            self.assertEqual(result["schema_version"], 2)
+            self.assertEqual(result["schema_version"], 3)
+            self.assertEqual(result["source_commit"], source_commit)
             self.assertEqual(result["version"], "0.2.0")
             self.assertEqual(result["deployment_kind"], "self-contained")
             self.assertEqual(result["result_file"], str(result_file.resolve()))
@@ -355,6 +360,13 @@ class PackagingWorkflowTests(unittest.TestCase):
             self.assertTrue(Path(artifact["executable"]).is_file())
             self.assertTrue(Path(artifact["archive"]).is_file())
             self.assertTrue(Path(result["checksum_file"]).is_file())
+            with tarfile.open(artifact["archive"], "r:gz") as archive:
+                root_name = artifact["archive_root"]
+                self.assertIn(f"{root_name}/README.md", archive.getnames())
+                self.assertIn(f"{root_name}/reference/user-guide.md", archive.getnames())
+                manifest = json.load(archive.extractfile(f"{root_name}/release-manifest.json"))
+                self.assertEqual(manifest["product"]["sourceCommit"], source_commit)
+            self.assertFalse((Path(artifact["publish_directory"]) / "README.md").exists())
 
     def test_native_aot_package_records_clean_warning_inventory(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -364,7 +376,7 @@ class PackagingWorkflowTests(unittest.TestCase):
             (repository / "cli" / "mn.csproj").write_text(
                 "<Project />\n", encoding="utf-8"
             )
-            (repository / "LICENSE").write_text("license\n", encoding="utf-8")
+            source_commit = create_document_fixture(repository)
 
             def fake_runner(command, _working_directory):
                 if command[1] == "publish":
@@ -386,6 +398,7 @@ class PackagingWorkflowTests(unittest.TestCase):
             ):
                 result = PACKAGE.package_release(
                     tag="v0.2.0",
+                    source_commit=source_commit,
                     rids=("linux-x64",),
                     deployment_kind="native-aot",
                     output_directory=root / "output",
@@ -410,7 +423,7 @@ class PackagingWorkflowTests(unittest.TestCase):
             (repository / "cli" / "mn.csproj").write_text(
                 "<Project />\n", encoding="utf-8"
             )
-            (repository / "LICENSE").write_text("license\n", encoding="utf-8")
+            source_commit = create_document_fixture(repository)
             output = root / "output"
 
             def fake_runner(command, _working_directory):
@@ -429,6 +442,7 @@ class PackagingWorkflowTests(unittest.TestCase):
             ):
                 PACKAGE.package_release(
                     tag="v0.2.0",
+                    source_commit=source_commit,
                     rids=("linux-x64",),
                     deployment_kind="native-aot",
                     output_directory=output,

@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/cabo-2/MemoriaNote/main/reference/release/release-manifest-v1.schema.json",
+  "title": "Memoria Note release manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "manifestVersion",
+    "schema",
+    "product",
+    "artifact",
+    "compatibility",
+    "documentation"
+  ],
+  "properties": {
+    "format": {
+      "const": "memorianote.release-manifest"
+    },
+    "manifestVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "schema": {
+      "const": "reference/release/release-manifest-v1.schema.json"
+    },
+    "product": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "tag",
+        "sourceCommit"
+      ],
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?![\\s\\S])"
+        },
+        "tag": {
+          "type": "string",
+          "pattern": "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?![\\s\\S])"
+        },
+        "sourceCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?![\\s\\S])"
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rid",
+        "deploymentKind",
+        "archiveName",
+        "archiveRoot",
+        "executable"
+      ],
+      "properties": {
+        "rid": {
+          "enum": [
+            "linux-x64",
+            "win-x64"
+          ]
+        },
+        "deploymentKind": {
+          "enum": [
+            "native-aot",
+            "self-contained"
+          ]
+        },
+        "archiveName": {
+          "type": "string",
+          "pattern": "^mn-v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)-(linux-x64\\.tar\\.gz|win-x64\\.zip)(?![\\s\\S])"
+        },
+        "archiveRoot": {
+          "type": "string",
+          "pattern": "^mn-v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)-(linux-x64|win-x64)(?![\\s\\S])"
+        },
+        "executable": {
+          "enum": [
+            "mn",
+            "mn.exe"
+          ]
+        }
+      }
+    },
+    "compatibility": {
+      "$ref": "#/$defs/compatibility"
+    },
+    "documentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "readme",
+        "userGuide",
+        "api",
+        "completion",
+        "dataAndRecovery"
+      ],
+      "properties": {
+        "readme": {
+          "const": "README.md"
+        },
+        "userGuide": {
+          "const": "reference/user-guide.md"
+        },
+        "api": {
+          "const": "reference/cli-api/v1/README.md"
+        },
+        "completion": {
+          "const": "reference/completion/README.md"
+        },
+        "dataAndRecovery": {
+          "const": "reference/data-protection/README.md"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "notebook",
+        "archive",
+        "cliApi",
+        "completion"
+      ],
+      "properties": {
+        "notebook": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "currentSchema",
+            "readableSchemas",
+            "migrationInputSchemas"
+          ],
+          "properties": {
+            "currentSchema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(?![\\s\\S])"
+            },
+            "readableSchemas": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*(?![\\s\\S])"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "migrationInputSchemas": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*(?![\\s\\S])"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          }
+        },
+        "archive": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "formatVersion",
+            "restoreContentModels",
+            "migrationInputContentModels",
+            "writeContentModel"
+          ],
+          "properties": {
+            "formatVersion": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "restoreContentModels": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "migrationInputContentModels": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "writeContentModel": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "cliApi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "supportedVersions",
+            "reference"
+          ],
+          "properties": {
+            "supportedVersions": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "reference": {
+              "const": "reference/cli-api/v1/README.md"
+            }
+          }
+        },
+        "completion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "providerProtocolRevision",
+            "stability",
+            "adapters"
+          ],
+          "properties": {
+            "providerProtocolRevision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "stability": {
+              "const": "release-coupled-internal"
+            },
+            "adapters": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "zsh",
+                  "powershell"
+                ]
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

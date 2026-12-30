@@ -15,7 +15,8 @@ the Windows package supports x64 Windows versions supported by .NET 10.
 The common runner is `.github/scripts/verify-release-artifacts.py`. Its
 `smoke` mode requires an explicit executable path and never falls back to a
 build output. Its `package` mode consumes the package result contract,
-validates and cleanly extracts the archive, and runs the same smoke scenarios
+validates and cleanly extracts the archive, checks its manifest and public documentation against the source commit,
+and runs the same smoke scenarios
 against both the publish directory and the extracted archive.
 
 The smoke scenarios cover:
@@ -39,7 +40,10 @@ The smoke scenarios cover:
 - Linux cross-shell conformance of provider kind, value, display, description, and order after
   applying only the documented zsh and PowerShell presentation rules;
 - Native AOT executable format, absence of managed runtime files, and RID-specific SQLite native
-  dependencies.
+  dependencies;
+- source commit, manifest schema and identity, exact public documentation bytes, relative links
+  and anchors, deterministic archive metadata, and safe extraction;
+- executable startup with a missing or corrupt release manifest.
 
 Every scenario redirects application data, temporary files, workspace state,
 and .NET CLI state beneath a unique temporary root. Successful runs remove the
@@ -70,8 +74,8 @@ After native release builds and the full test suite succeed on Ubuntu and
 Windows, the workflow creates or reuses a draft GitHub Release. Each native job
 packages its RID, verifies the publish directory and clean archive extraction,
 and uploads only the verified archive. The final job downloads both archives
-from the draft, regenerates `SHA256SUMS` from those downloaded bytes, and
-uploads it. No Actions artifact is used for transfer or storage.
+from the draft, verifies both distributions against the same validated source commit, regenerates
+`SHA256SUMS` from those downloaded bytes, and uploads it. No Actions artifact is used for transfer or storage.
 
 A rerun reuses an existing draft and replaces same-named platform assets only
 after local verification succeeds. Preparing or finalizing a rerun removes an
@@ -79,18 +83,52 @@ old `SHA256SUMS` before assets can change, so a partial failure cannot leave a
 stale checksum presented as current. The workflow refuses to modify a
 published Release and never publishes a draft automatically.
 
+### Local tooling environment
+
+Use Python 3.12 or later and Git in addition to the .NET SDK, Native AOT build tools and supported
+shells. Create a virtual environment from the repository root and install the pinned release-tooling
+requirements. These dependencies are used by the build and verification scripts only.
+
+On Linux:
+
+```bash
+python3 -m venv artifacts/release/.venv
+source artifacts/release/.venv/bin/activate
+python -m pip install -r .github/scripts/release-requirements.txt
+```
+
+On Windows, from PowerShell:
+
+```powershell
+python -m venv artifacts/release/.venv
+.\artifacts\release\.venv\Scripts\Activate.ps1
+python -m pip install -r .github/scripts/release-requirements.txt
+```
+
+Activate the existing environment in each new shell before running the release scripts. Run
+`deactivate` when finished. The environment is under the ignored release output directory.
+After dependencies are installed, the package and documentation validation itself uses only local files.
+The Native AOT publish step may still need to restore NuGet dependencies.
+
+Commit changes to the working branch before generating a local package. The packager requires the
+full source commit to match checkout `HEAD`, verifies committed public file bytes, and rejects tracked
+changes or uncommitted build inputs. Untracked files in `reference/` are excluded.
+Use the synthetic tag `v0.0.0` and version `0.0.0` for local regression checks without creating a Git tag
+or publishing a release. A genuine release uses the validated release tag and its source commit.
+
 ### Local Linux verification
 
-From the repository root, substitute the intended tag and version when
-verifying a release candidate:
+From the repository root with the virtual environment active, substitute the intended tag and version
+when verifying a release candidate:
 
 ```console
-python3 .github/scripts/package-release.py \
+python .github/scripts/package-release.py \
   --tag '<tag>' \
+  --source-commit "$(git rev-parse HEAD)" \
   --rid linux-x64 \
   --deployment-kind native-aot
 
-python3 .github/scripts/verify-release-artifacts.py package \
+python .github/scripts/verify-release-artifacts.py package \
   --package-results 'artifacts/release/<tag>/package-results.json' \
   --publish-executable 'artifacts/release/<tag>/publish/linux-x64/mn' \
   --rid linux-x64 \
@@ -98,17 +136,17 @@ python3 .github/scripts/verify-release-artifacts.py package \
   --expected-version '<version>'
 ```
 
-The local Linux run is authoritative only for `linux-x64`. A Linux host may
-cross-publish and inspect the layout of `win-x64`, but it cannot replace the
-native Windows artifact smoke run.
+The local Linux Native AOT run covers `linux-x64`. Native Windows packaging and execution
+verification require a Windows x64 host.
 
 ### Native Windows verification
 
-Run the following from PowerShell at the repository root:
+Run the following from PowerShell at the repository root with the virtual environment active:
 
 ```powershell
 python .github/scripts/package-release.py `
   --tag '<tag>' `
+  --source-commit (git rev-parse HEAD) `
   --rid win-x64 `
   --deployment-kind native-aot
 
@@ -123,6 +161,51 @@ python .github/scripts/verify-release-artifacts.py package `
 GitHub Actions provides the routine native Windows result. Before the initial
 release is published, and after a material packaging change, repeat the manual
 checks below on a real Windows installation.
+
+## Release manifest v1
+
+Each distribution has a `release-manifest.json` at its archive root. It describes the product
+version, release tag, full source commit, RID and deployment kind, archive and executable names,
+notebook and archive compatibility, CLI API versions, completion provider revision, and public
+documentation entry points.
+
+The [release manifest v1 schema](release-manifest-v1.schema.json) uses JSON Schema Draft 2020-12.
+See the [valid example](examples/valid/release-manifest.json) for its shape. Consumers must first
+check `format` (`memorianote.release-manifest`) and `manifestVersion` (`1`) and validate the closed
+schema. Unknown contract versions and unknown fields are rejected. A structural or semantic change
+to the manifest contract requires a new manifest version.
+
+`compatibility.notebook` distinguishes the current and readable formats from migration-only input.
+`compatibility.archive` identifies the format and the restore, migration and write content models.
+The CLI API version is separate from the internal release-coupled completion provider revision.
+The listed completion adapters are generated by the installed executable using `mn completion`.
+
+The checked-in release compatibility descriptor supplies shared capability values and contract tests
+check them against the implementation. The packager adds source and RID identity. The manifest uses
+UTF-8 without BOM, LF, two-space indentation and deterministic property order. The internal
+`package-results.json` records local paths, logs and hashes for release tooling and is kept outside
+archives. External `SHA256SUMS` provides archive integrity; the manifest contains no archive checksum
+or build-environment metadata. Neither source commit nor checksum constitutes publisher authentication.
+The manifest is descriptive metadata and the executable can run independently of it.
+
+## Verify both distributions together
+
+After both native packages have been produced and verified from the same source revision, place the
+Linux archive and Windows archive together in a directory. Verify both from the matching checkout
+with the virtual environment active:
+
+```bash
+python .github/scripts/verify-release-artifacts.py distribution \
+  --tag '<tag>' \
+  --source-commit "$(git rev-parse HEAD)" \
+  --directory '<archive-directory>'
+```
+
+The distribution check requires both manifests to agree with the source and shared compatibility and
+documentation values. It checks each RID's artifact identity, safely extracts both archives, and
+verifies the exact public tree and local links. Native executable smoke tests are performed separately
+on their respective target systems. The draft release finalization job performs this distribution
+check on the downloaded archives before uploading their checksum file.
 
 ## Archive integrity checklist
 
@@ -139,6 +222,12 @@ Complete these checks for both release archives:
 - [ ] Each archive contains one `mn-v<version>-<rid>` root directory.
 - [ ] Each root contains `LICENSE`, the application executable, and the RID-specific SQLite native
       library: `libe_sqlite3.so` on Linux or `e_sqlite3.dll` on Windows.
+- [ ] Each root contains `README.md`, the complete committed `reference/` tree (including schemas,
+      examples, sample notebook and image assets), and `release-manifest.json`.
+- [ ] The README and public reference files match the same source commit byte for byte, and their
+      relative links, images and anchors resolve offline with exact path casing.
+- [ ] Both manifests validate against the bundled v1 schema, identify their respective RID and artifact,
+      and agree on source commit, format and protocol compatibility, and documentation entry points.
 - [ ] Each root contains the separate Native AOT debug symbol generated by publish: `mn.dbg` on
       Linux or `mn.pdb` on Windows.
 - [ ] No `.dll`, `.deps.json`, `.runtimeconfig.json`, hostfxr, hostpolicy, or CoreCLR managed-runtime
@@ -174,8 +263,8 @@ remove operating-system native library requirements.
 
 ## Install, update, and uninstall rehearsal
 
-Keep the complete extracted directory together. Copying only `mn` or `mn.exe`
-loses the required SQLite native dependency.
+Keep the complete extracted directory together, including the native SQLite library, documentation,
+manifest and license. Install, update and rollback use the entire versioned directory.
 
 The user-facing procedure is maintained in the
 [installation, update, and uninstall guide](../user-guide.md#installation-update-and-uninstall).
@@ -302,6 +391,9 @@ committed to the repository.
 Tag and commit:
 Draft Release URL:
 Archive names:
+Manifest version and source commit (both RIDs):
+Offline document/link verification:
+Distribution pair verification:
 SHA256SUMS checked by:
 
 Linux distribution and version:

@@ -15,13 +15,23 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
 
 
-SCHEMA_VERSION = 2
+from release_documents import (
+    committed_documents, copy_documents, validate_document_bytes, validate_inventory,
+    validate_offline_links, validate_source_commit,
+)
+from release_manifest import (
+    MANIFEST_PATH, create_manifest, json_bytes, load_compatibility, load_schema, validate_manifest,
+)
+
+
+SCHEMA_VERSION = 3
 SUPPORTED_RIDS = ("linux-x64", "win-x64")
 SUPPORTED_DEPLOYMENT_KINDS = ("self-contained", "native-aot")
 RELEASE_TAG_PATTERN = re.compile(
@@ -69,6 +79,10 @@ def parse_arguments(arguments: Sequence[str]) -> argparse.Namespace:
         "--tag",
         required=True,
         help="Release tag in strict v<major>.<minor>.<patch> form.",
+    )
+    parser.add_argument(
+        "--source-commit", required=True,
+        help="Full source commit matching the clean checkout HEAD.",
     )
     parser.add_argument(
         "--rid",
@@ -348,13 +362,13 @@ def write_publish_log(
 def collect_archive_entries(
     *,
     publish_directory: Path,
-    license_path: Path,
+    license_path: Path | None,
     archive_root: str,
     executable: Path,
 ) -> list[ArchiveEntry]:
     entries = [ArchiveEntry(None, archive_root, True, DIRECTORY_MODE)]
     for source in sorted(publish_directory.rglob("*"), key=lambda path: path.as_posix()):
-        if source.is_symlink():
+        if source.is_symlink() or source.is_junction():
             raise ValueError(f"publish output contains a symbolic link: {source}")
         relative = source.relative_to(publish_directory).as_posix()
         archive_path = f"{archive_root}/{relative}"
@@ -367,15 +381,44 @@ def collect_archive_entries(
             entries.append(ArchiveEntry(source, archive_path, False, mode))
         else:
             raise ValueError(f"publish output contains an unsupported entry: {source}")
-    entries.append(
-        ArchiveEntry(
-            license_path,
-            f"{archive_root}/LICENSE",
-            False,
-            FILE_MODE,
-        )
-    )
+    if license_path is not None:
+        entries.append(ArchiveEntry(license_path, f"{archive_root}/LICENSE", False, FILE_MODE))
+    validate_inventory([entry.archive_path for entry in entries])
     return sorted(entries, key=lambda entry: entry.archive_path)
+
+
+def stage_archive(
+    *, publish_directory: Path, executable: Path, archive_root: str,
+    staging: Path, documents: dict[str, bytes], manifest: dict,
+) -> list[ArchiveEntry]:
+    publish_entries = collect_archive_entries(
+        publish_directory=publish_directory, license_path=None,
+        archive_root=archive_root, executable=executable,
+    )
+    reserved = {"license", "readme.md", "reference", MANIFEST_PATH.casefold()}
+    for entry in publish_entries[1:]:
+        relative = entry.archive_path.removeprefix(archive_root + "/")
+        if relative.split("/", 1)[0].casefold() in reserved:
+            raise ValueError(f"publish output conflicts with public package file: {relative}")
+        target = staging / relative
+        if entry.is_directory:
+            target.mkdir(parents=True, exist_ok=True)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(entry.source, target)
+    copy_documents(staging, documents)
+    (staging / MANIFEST_PATH).write_bytes(json_bytes(manifest))
+    entries = collect_archive_entries(
+        publish_directory=staging, license_path=None,
+        archive_root=archive_root, executable=staging / executable.name,
+    )
+    files = {entry.archive_path.removeprefix(archive_root + "/")
+             for entry in entries if not entry.is_directory}
+    validate_document_bytes(staging, documents)
+    validate_manifest(staging, manifest, files)
+    validate_offline_links(staging, files)
+    return entries
+
 
 
 def create_tar_gz(path: Path, entries: Iterable[ArchiveEntry]) -> None:
@@ -462,6 +505,7 @@ def serialize_release_artifact(artifact: ReleaseArtifact) -> dict[str, object]:
 def package_release(
     *,
     tag: str,
+    source_commit: str,
     rids: Sequence[str],
     deployment_kind: str,
     output_directory: Path,
@@ -488,7 +532,11 @@ def package_release(
             )
 
     repository_root = repository_root.resolve()
-    project, license_path = validate_repository(repository_root)
+    project, _ = validate_repository(repository_root)
+    documents = committed_documents(repository_root, source_commit)
+    schema = load_schema(repository_root)
+    compatibility = load_compatibility(repository_root, schema)
+    validate_offline_links(repository_root, set(documents))
     release_directory = output_directory.resolve() / tag
     clean_directory(release_directory)
 
@@ -538,16 +586,19 @@ def package_release(
 
         root_name = archive_root_name(tag, rid)
         archive_path = release_directory / archive_name(tag, rid)
-        entries = collect_archive_entries(
-            publish_directory=publish_directory,
-            license_path=license_path,
-            archive_root=root_name,
-            executable=executable,
-        )
-        if rid == "linux-x64":
-            create_tar_gz(archive_path, entries)
-        else:
-            create_zip(archive_path, entries)
+        validate_source_commit(repository_root, source_commit)
+        manifest = create_manifest(tag=tag, source_commit=source_commit, rid=rid,
+                                   deployment_kind=deployment_kind, compatibility=compatibility)
+        with tempfile.TemporaryDirectory(prefix="staging-", dir=release_directory) as directory:
+            entries = stage_archive(
+                publish_directory=publish_directory, executable=executable,
+                archive_root=root_name, staging=Path(directory), documents=documents,
+                manifest=manifest,
+            )
+            if rid == "linux-x64":
+                create_tar_gz(archive_path, entries)
+            else:
+                create_zip(archive_path, entries)
 
         artifacts.append(
             ReleaseArtifact(
@@ -571,6 +622,7 @@ def package_release(
         "schema_version": SCHEMA_VERSION,
         "tag": tag,
         "version": version,
+        "source_commit": source_commit,
         "deployment_kind": deployment_kind,
         "output_directory": str(release_directory.resolve()),
         "checksum_file": str(checksum_file.resolve()),
@@ -596,6 +648,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         )
         package_release(
             tag=parsed.tag,
+            source_commit=parsed.source_commit,
             rids=parsed.rids or SUPPORTED_RIDS,
             deployment_kind=parsed.deployment_kind,
             output_directory=output_directory,
