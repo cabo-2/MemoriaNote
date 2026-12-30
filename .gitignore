@@ -42,6 +42,9 @@ packages/
 # Local test measurements
 /artifacts/test-measurements/
 
+# Local README demo and brand previews
+/artifacts/readme-demo/
+
 # Local release packaging
 /artifacts/release/
 
