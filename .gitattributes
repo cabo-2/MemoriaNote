@@ -1,12 +1,22 @@
-reference/archive/v1/content-models/*/examples/** text eol=lf
 .github/scripts/*.py text eol=lf
 .github/scripts/tests/*.py text eol=lf
 performance/datasets/**/*.ndjson text eol=lf
 core/Persistence/SchemaV2/**/*.sql text eol=lf
 core/Persistence/SchemaV2/**/*.json text eol=lf
-reference/cli-api/v1/** text eol=lf
 LICENSE text eol=lf
 
 # README sample source and notebook
 tools/readme-demo/sample/** text eol=lf
 reference/samples/*.mnote binary
+
+# Public release documentation and assets (exact bytes on every checkout)
+README.md text eol=lf
+reference/**/*.md text eol=lf
+reference/**/*.json text eol=lf
+reference/**/*.ndjson text eol=lf
+reference/**/*.svg text eol=lf
+reference/**/*.txt text eol=lf
+reference/**/*.png binary
+reference/**/*.gif binary
+.github/scripts/release-*.json text eol=lf
+.github/scripts/release-requirements.txt text eol=lf

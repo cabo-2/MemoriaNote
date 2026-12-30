@@ -59,7 +59,9 @@ The release provides two Native AOT archives:
 Download the appropriate archive and `SHA256SUMS` from
 [GitHub Releases](https://github.com/cabo-2/MemoriaNote/releases). A separate .NET runtime is not
 required. The archive root contains the native executable, its platform-native SQLite library, and
-`LICENSE`; keep the directory intact.
+`LICENSE`, `README.md`, the public `reference/` tree, and `release-manifest.json`; keep the
+directory intact. The [release manifest schema](release/release-manifest-v1.schema.json) describes
+the artifact identity and supported contract versions.
 
 macOS, Arm, framework-dependent, managed self-contained, ReadyToRun, installer, and package-manager
 distributions are not provided. The Linux Native AOT binary is built on Ubuntu 24.04; compatibility
