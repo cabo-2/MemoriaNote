@@ -6,8 +6,6 @@ Memoria Note is a lightweight, database-backed command-line notepad. Keep pages 
 local SQLite notebook files, find the information you need from the terminal, and write in your
 preferred external editor.
 
-![Memoria Note Prompt Ledger logo](reference/assets/brand/memoria-note-mark-dark.svg)
-
 ![Terminal demo selecting Project Lantern, completing a tag and page name, and showing the page list and body](reference/assets/readme/dynamic-completion.gif)
 
 *Dynamic completion in zsh, demonstrated with the [Project Lantern sample notebook](reference/samples/project-lantern.mnote).
