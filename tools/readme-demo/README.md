@@ -85,7 +85,7 @@ as the `--output` path.
   The fonts and [SIL Open Font License](fonts/SourceCodePro-OFL.txt) are included locally.
 - Terminal state: pyte 0.8.2 with wcwidth 0.9.6, including cursor movement, erase/redraw,
   Unicode cell widths, ANSI 16/256-color and true-color attributes.
-- Image encoding: Pillow 12.3.0, 908 × 356 pixels, Ink/Teal/Paper theme, a shared 256-color palette
+- Image encoding: Pillow 13.0.0, 908 × 356 pixels, Ink/Teal/Paper theme, a shared 256-color palette
   derived from the five scene images, no dithering, steady cursor, infinite loop.
 - Timing: 50 ms per character, 200 ms before Tab, 1.1–2 seconds for the initial completion
   menus, 450 ms for unique completions, 1 second for notebook selection, 2.1 seconds for the
