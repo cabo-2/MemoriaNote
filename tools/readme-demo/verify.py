@@ -1,8 +1,10 @@
 """Verify sample content and published image assets without rendering dependencies."""
 
 import argparse
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
 import struct
+from urllib.parse import unquote, urlsplit
 import xml.etree.ElementTree as ET
 
 from export_brand import BRAND, SIZES, VARIANTS
@@ -12,6 +14,8 @@ MAX_GIF_BYTES = 3 * 1024 * 1024
 SVG_NS = "{http://www.w3.org/2000/svg}"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_END = b"\x00\x00\x00\x00IEND\xaeB`\x82"
+REPOSITORY = BRAND.parents[2]
+INLINE_LINK = re.compile(r"(!?)\[[^\]\n]+\]\(([^)\s]+)\)")
 
 
 def verify_svg(path, square):
@@ -64,6 +68,61 @@ def verify_gif(path):
             raise ValueError(f"Invalid GIF signature, dimensions, or trailer: {path}")
 
 
+def markdown_lines(path):
+    """Read the prose lines used by the landing page and its linked headings."""
+    fenced = False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif not fenced:
+            yield line
+
+
+def heading_fragments(path):
+    fragments = set()
+    for line in markdown_lines(path):
+        heading = re.match(r"^#{1,6}\s+(.+?)\s*$", line)
+        if heading:
+            slug = re.sub(r"[^\w\s-]", "", heading.group(1).lower()).replace(" ", "-")
+            fragments.add(slug)
+        fragments.update(re.findall(r'<a\s+(?:name|id)="([^"]+)"', line))
+    return fragments
+
+
+def resolve_readme_target(root, destination):
+    """Check the exact spelling of every component, including on Windows."""
+    path = PurePosixPath(destination or "README.md")
+    if (not path.parts or path.is_absolute() or ".." in path.parts or "\\" in destination
+            or path.parts[0] not in ("README.md", "LICENSE", "reference")):
+        raise ValueError(f"README link must resolve inside the published layout: {destination}")
+    target = root
+    for part in path.parts:
+        if not target.is_dir():
+            raise ValueError(f"README link is missing or has incorrect case: {destination}")
+        child = next((entry for entry in target.iterdir() if entry.name == part), None)
+        if child is None or child.is_symlink():
+            raise ValueError(f"README link is missing or has incorrect case: {destination}")
+        target = child
+    if not target.is_file():
+        raise ValueError(f"README link must target a file: {destination}")
+    return target
+
+
+def verify_readme_links(root=REPOSITORY):
+    """Verify the inline links and images used by the product landing page."""
+    for line in markdown_lines(root / "README.md"):
+        for image, destination in INLINE_LINK.findall(line):
+            parsed = urlsplit(destination)
+            if parsed.scheme in ("http", "https") and not image:
+                continue
+            if parsed.scheme or parsed.netloc or parsed.query:
+                raise ValueError(f"Expected a local README link or image: {destination}")
+            target = resolve_readme_target(root, unquote(parsed.path))
+            if parsed.fragment and (target.suffix != ".md"
+                                    or unquote(parsed.fragment) not in heading_fragments(target)):
+                raise ValueError(f"README link fragment is missing: {destination}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", type=Path, required=True)
@@ -73,11 +132,12 @@ def main():
     try:
         ids = verify_sample(args.executable.resolve(strict=True), args.sample.absolute())
         verify_brand()
+        verify_readme_links()
         if args.demo:
             verify_gif(args.demo)
     except (OSError, ValueError, RuntimeError, ET.ParseError) as error:
         parser.exit(1, f"Error: {error}\n")
-    print(f"Verified sample ({args.sample.stat().st_size:,} bytes), {len(ids)} pages, and brand assets.")
+    print(f"Verified sample ({args.sample.stat().st_size:,} bytes), {len(ids)} pages, brand assets, and README links.")
     if args.demo:
         print(f"Verified GIF ({args.demo.stat().st_size:,} bytes).")
 

@@ -1,76 +1,99 @@
 # Memoria Note
 
-Memoria Note is a lightweight, database-backed command-line notepad. It stores pages in SQLite
-notebook files inside a workspace and uses your preferred external editor to create and edit page
-content.
+**Your notes, at home in the terminal.**
 
-The release provides Native AOT archives for 64-bit Linux and Windows. A separate .NET runtime is
-not required.
+Memoria Note is a lightweight, database-backed command-line notepad. Keep pages and tags in
+local SQLite notebook files, find the information you need from the terminal, and write in your
+preferred external editor.
 
-## Install
+![Memoria Note Prompt Ledger logo](reference/assets/brand/memoria-note-mark-dark.svg)
+
+![Terminal demo selecting Project Lantern, completing a tag and page name, and showing the page list and body](reference/assets/readme/dynamic-completion.gif)
+
+*Dynamic completion in zsh, demonstrated with the [Project Lantern sample notebook](reference/samples/project-lantern.mnote).
+PowerShell also supports the same dynamic candidate types. See the [shell completion guide](reference/completion/README.md).*
+
+Follow the [sample guide](reference/samples/README.md) to copy the notebook into a workspace. Run
+the same commands shown in the demo from that workspace.
+
+```console
+mn use project-lantern.mnote
+mn ls --tag release
+mn cat --tag release release-checklist
+```
+
+The shell can suggest the notebook, the `release` tag, and matching page names as you type.
+
+## Why Memoria Note
+
+- **Local ownership.** Keep your notebooks as `.mnote` SQLite files in directories you control.
+- **Organize and find.** Classify pages with tags, filter by name and tag, and search page bodies.
+- **Your editor, your workflow.** Create and edit plain-text pages using your preferred external editor.
+- **Data protection.** Create validated backups, restore to new notebooks, and check or repair notebook data.
+- **Terminal-friendly automation.** Use shell completion, predictable exit statuses, and the versioned JSON CLI API.
+
+## Get started
 
 Download the archive for your platform and `SHA256SUMS` from the
-[latest GitHub Release](https://github.com/cabo-2/MemoriaNote/releases/latest):
+[latest GitHub Release](https://github.com/cabo-2/MemoriaNote/releases/latest).
 
-- Linux x64: `mn-v<version>-linux-x64.tar.gz`
-- Windows x64: `mn-v<version>-win-x64.zip`
+| Platform | Archive |
+| --- | --- |
+| Linux x64 | `mn-v<version>-linux-x64.tar.gz` |
+| Windows x64 | `mn-v<version>-win-x64.zip` |
 
-Verify the archive against `SHA256SUMS` before extracting it. Keep the complete extracted directory
-together; `mn` depends on the platform-native SQLite library beside it.
+The archives contain the Native AOT executable and its platform-native SQLite library. Keep the
+complete extracted directory together. A separate .NET runtime is unnecessary.
+
+Replace `<version>` below with the version number of your download. Verify its checksum before
+extracting it. See the [installation guide](reference/user-guide.md#installation-update-and-uninstall)
+for detailed installation, update, rollback, and uninstall instructions.
 
 ### Linux
 
-Extract the archive into a versioned application directory and link the executable from a directory
-on `PATH`. For release `v0.9.0`:
+Verify the checksum with the downloaded archive and `SHA256SUMS` in the same directory.
 
 ```bash
-tar -xzf mn-v0.9.0-linux-x64.tar.gz
+sha256sum --ignore-missing --check SHA256SUMS
+```
+
+Confirm that the downloaded archive reports `OK`. For a first installation, extract it and add
+a link to the executable in your local binary directory.
+
+```bash
+version='<version>'
+tar -xzf "mn-v${version}-linux-x64.tar.gz"
 mkdir -p "$HOME/.local/lib/memoria-note" "$HOME/.local/bin"
-mv mn-v0.9.0-linux-x64 "$HOME/.local/lib/memoria-note/0.9.0"
-ln -s "$HOME/.local/lib/memoria-note/0.9.0/mn" "$HOME/.local/bin/mn"
+mv "mn-v${version}-linux-x64" "$HOME/.local/lib/memoria-note/$version"
+ln -s "$HOME/.local/lib/memoria-note/$version/mn" "$HOME/.local/bin/mn"
 mn --version
 ```
 
-Ensure `$HOME/.local/bin` is on `PATH` before running `mn`.
+Ensure `$HOME/.local/bin` is on `PATH`.
 
 ### Windows
 
-Extract `mn-v0.9.0-win-x64.zip` into a versioned directory such as
-`%LOCALAPPDATA%\Programs\MemoriaNote\0.9.0`, add that complete directory to the user `PATH`, open a
-new terminal, and run:
+In PowerShell, calculate the archive checksum and compare it with the matching entry in `SHA256SUMS`.
+
+```powershell
+$version = '<version>'
+Get-FileHash ".\mn-v${version}-win-x64.zip" -Algorithm SHA256
+Select-String -SimpleMatch "mn-v${version}-win-x64.zip" .\SHA256SUMS
+```
+
+Confirm that the hexadecimal digests match, ignoring letter case. Extract the complete archive
+to a versioned directory, such as `%LOCALAPPDATA%\Programs\MemoriaNote\<version>`. Add that directory
+to your user `PATH` and open a new terminal to verify the installation.
 
 ```powershell
 mn.exe --version
 ```
 
-See the [user guide](reference/user-guide.md#installation-update-and-uninstall) for checksum,
-update, rollback, and uninstall instructions.
+### Your first notebook
 
-## Migrating format 1 notebooks
+Create a workspace and a notebook, select the notebook, and configure your editor.
 
-Memoria Note `v0.3.0` introduced notebook format `2`, which remains the current format in `v0.9.0`.
-Existing format `1` notebooks must be migrated to format `2` before use. See
-[Schema v1 to v2 migration](reference/migration/schema-v1-to-v2.md) for details.
-
-## Check and repair notebooks
-
-Memoria Note `v0.9.0` can check a format `2` notebook without changing it and can rebuild safely
-readable authoritative data into a separate, fully validated notebook:
-
-```bash
-mn notebooks check work.mnote
-mn notebooks repair work.mnote --output work-repaired.mnote
-```
-
-Repair never replaces the source or an existing output. See the
-[notebook check and repair guide](reference/maintenance/notebook-check-and-repair.md) for issue reports,
-exit status, recovery choices, and workspace selection.
-
-## Quick start
-
-Create a workspace and notebook, select the notebook, and configure an editor:
-
-```bash
+```console
 mkdir notes
 cd notes
 mn create work
@@ -78,117 +101,104 @@ mn use work
 mn config editor setup
 ```
 
-Create, classify, find, read, and edit a page:
+Choose your installed editor during setup, then create your first page.
 
-```bash
+```console
 mn new meeting-notes --tag project --tag active
-mn ls --tag project --show-tags
-mn find meeting --tag active
+```
+
+When the editor opens, write a few lines, such as `Review the release checklist.`, then save and
+close the editor. Use `mn cat` to read the saved page.
+
+```console
 mn cat meeting-notes
-mn edit meeting-notes
+```
+
+Run `mn status` to inspect your current workspace and notebook. See the
+[user guide quick start](reference/user-guide.md#quick-start) for more operations, or start with the
+[Project Lantern sample](reference/samples/README.md) to explore an existing notebook.
+
+## Core workflows
+
+With the `work` notebook selected and the `meeting-notes` page created in the quick start, these
+commands organize, search, edit, and back up your notes. Run them one at a time.
+
+```console
 mn tags add meeting-notes --tag review
+mn ls --tag project --show-tags
+mn find release --tag active
+mn edit meeting-notes
+mn notebooks backup work-backup.zip --notebook work
 ```
 
-`mn create work` creates `work.mnote`; it does not select it automatically. The selection made by
-`mn use work` is stored in the workspace's `mn-workspace.toml`. Run `mn status` at any time to see
-the current workspace and notebook state.
+Choose a new archive filename for each backup and keep verified backups independently of the live
+notebook. The [data protection guide](reference/data-protection/README.md) covers backup, restore,
+text transfer, and recovery. The [command reference](reference/command/README.md) covers command
+syntax and options.
 
-Transfer one strict-UTF-8 text file without replacing an existing page or file:
+## Automation and completion
 
-```bash
-mn put README.md --tag imported
-mn get README.md exported-README.md
-```
-
-## CLI API v1
-
-The stable, versioned JSON process API introduced in `v0.7.0` remains available in `v0.9.0`.
-Each invocation performs one operation and returns a typed JSON result with a stable error code and
-exit status:
-
-```bash
-mn api v1 workspace.status --workspace ./notes
-printf 'API-created body\n' | mn api v1 pages.create api-note --body-stdin \
-  --workspace ./notes --notebook work
-mn api v1 pages.list --stream --workspace ./notes --notebook work
-```
-
-Only `pages.list` and `pages.find` support NDJSON streaming. See the
-[CLI API v1 reference](reference/cli-api/v1/README.md) for all 26 operations, schemas, fixtures,
-error codes, framing, and compatibility rules.
-
-## Text import and export compatibility
-
-`v0.6.0` introduced preservation of selected file extensions in imported page names and portable
-page extensions on export. This changes the default flat-directory naming used by `v0.5.0`. Use
-`--strip-extension` when importing or `--append-txt` when exporting to request the old mapping. See
-the [data protection guide](reference/data-protection/README.md#text-transfer) for examples and
-compatibility details.
-
-## Shell completion
-
-Memoria Note generates completion adapters for zsh 5.9 or later and PowerShell 7.6 or later:
+Shell completion combines static command metadata, native path completion, and dynamic notebook,
+page, Page ID, and tag candidates. Generate the adapter from the `mn` executable you use.
 
 ```console
 mn completion zsh
 mn completion powershell
 ```
 
-Both adapters combine static command metadata, shell-native path completion, and bounded read-only
-notebook, page, Page ID, and tag candidates. See [Shell completion](reference/completion/README.md)
-for installation, deadline tuning, update, rollback, removal, failure fallback, and troubleshooting.
-PowerShell completion is new in `v0.9.0`; the zsh adapter introduced in `v0.8.0` retains the same
-candidate semantics and installation model.
+Follow the [shell-specific installation instructions](reference/completion/README.md) to activate
+the appropriate adapter. Regenerate installed adapters when switching releases.
+
+For scripts and external applications, the [CLI API v1](reference/cli-api/v1/README.md) provides a
+stable JSON process interface. From the `notes` workspace, inspect its selection and stream the page list.
+
+```console
+mn api v1 workspace.status
+mn api v1 pages.list --notebook work --stream
+```
+
+The [CLI process contract](reference/user-guide.md#automation-and-the-cli-process-contract)
+documents exit statuses, standard streams, and automation conventions.
 
 ## Documentation
 
-- [User guide](reference/user-guide.md): installation, concepts, everyday workflows, and the CLI
-  process contract
-- [Command reference](reference/command/README.md): command syntax, options, and behavior
-- [Data protection and recovery](reference/data-protection/README.md): backup, restore,
-  text transfer, and recovery
-- [Shell completion](reference/completion/README.md): zsh and PowerShell installation, update,
-  removal, support, fallback, and troubleshooting
-- [CLI API v1](reference/cli-api/v1/README.md): versioned JSON operations, schemas, fixtures, errors,
-  and compatibility policy
-- [Notebook check and repair](reference/maintenance/notebook-check-and-repair.md): maintenance
-  reports, safety rules, recovery choices, and exit status
-- [Notebook schema v2](reference/notebook/v2/schema.md): format identity, DDL, values, validation,
-  and the maintenance boundary
-- [Archive v1 format](reference/archive/v1/README.md): common container and CM1/CM2 compatibility
-- [Schema v1 to v2 migration](reference/migration/schema-v1-to-v2.md): upgrade, loss review, and rollback
-- [Release artifact verification](reference/release/artifact-verification.md): maintainer release
-  checklist
+| I want to... | Read |
+| --- | --- |
+| Install, configure, and use Memoria Note | [User guide](reference/user-guide.md) |
+| Learn command syntax and options | [Command reference](reference/command/README.md) |
+| Try an existing notebook | [Project Lantern sample](reference/samples/README.md) |
+| Set up zsh or PowerShell completion | [Shell completion](reference/completion/README.md) |
+| Back up, restore, or transfer text | [Data protection and recovery](reference/data-protection/README.md) |
+| Check or repair a problematic notebook | [Notebook check and repair](reference/maintenance/notebook-check-and-repair.md) |
+| Open an older format 1 notebook | [Migrate notebook format 1 to format 2](reference/migration/schema-v1-to-v2.md) |
+| Automate workflows through JSON | [CLI API v1](reference/cli-api/v1/README.md) |
+| Understand the current notebook format | [Notebook schema v2](reference/notebook/v2/schema.md) |
+| Understand the backup archive format | [Archive v1 format](reference/archive/v1/README.md) |
+| Verify artifacts before a release | [Release artifact verification](reference/release/artifact-verification.md) |
+| Use the logo and icons | [Brand assets](reference/assets/brand/README.md) |
 
-Memoria Note has stable exit-status and stream conventions for shell automation. Human-readable
-diagnostic text is not a machine-readable interface; external applications should use CLI API v1.
-See
-[Automation and the CLI process contract](reference/user-guide.md#automation-and-the-cli-process-contract).
+## Supported environments
+
+| Release artifact | Supported operating system |
+| --- | --- |
+| `linux-x64` | Ubuntu 24.04 or later on x64 |
+| `win-x64` | x64 Windows versions supported by .NET 10 |
+
+Shell completion supports zsh 5.9 or later and PowerShell 7.6 or later (`pwsh`). The release
+distribution consists of the two Native AOT archives above. Keep notebooks on a local filesystem
+for reliable SQLite behavior. See the [supported release artifacts](reference/user-guide.md#supported-release-artifacts)
+and [limitations](reference/user-guide.md#limitations) for the full support boundary.
 
 ## Build from source
 
-Building requires the .NET 10 SDK. From the repository root:
+Building requires the .NET 10 SDK. Run the build and test commands from the
+[source repository](https://github.com/cabo-2/MemoriaNote) root.
 
 ```bash
 dotnet build MemoriaNote.sln
 dotnet test MemoriaNote.sln --no-build
 ```
 
-Repository builds are development builds and display a version such as
-`0.9.0-dev+1a2b3c4`. Release archives display the corresponding release version without the
-development suffix.
-
-## Release limits
-
-- Supported release artifacts are `linux-x64` and `win-x64` Native AOT archives.
-- The Linux archive is built and verified on Ubuntu 24.04 and supports Ubuntu 24.04 or later on
-  x64. The Windows archive supports x64 Windows versions supported by .NET 10.
-- macOS, Arm, framework-dependent, managed self-contained, and ReadyToRun distributions are not
-  provided.
-- Installers and package-manager packages are not provided.
-- Static and bounded dynamic completion are provided for zsh 5.9 or later and PowerShell 7.6 or
-  later. Bash, fish, Windows PowerShell 5.1, and PowerShell 7.5 or earlier are not supported.
-- Notebook files should be kept on a local filesystem. SQLite behavior on network or synchronized
-  storage depends on that filesystem.
+## License
 
 Memoria Note is licensed under the [MIT License](LICENSE).

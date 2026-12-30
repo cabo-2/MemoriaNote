@@ -114,7 +114,9 @@ python -m unittest discover --start-directory tools/readme-demo/tests
 
 The optional `--demo` argument checks the specified GIF's signature, dimensions, trailer and
 size. The standalone verifier checks all six canonical SVG files, their self-contained resources,
-and the 18 PNG signatures and dimensions. The sample is opened only through an isolated copy,
+the 18 PNG signatures and dimensions, and the root README’s inline links and image paths.
+The lightweight tests also resolve the README links against a clean layout containing only
+`README.md`, `LICENSE`, and the public `reference/` tree, including exact path case and fragments. The sample is opened only through an isolated copy,
 checked against the tracked source manifest and bodies, and checked for sidecars and size.
 The ANSI rendering fixture also runs when the pinned Linux rendering dependencies are installed.
 Normal CI verifies the sample, brand assets, and distributed GIF using the built CLI and
