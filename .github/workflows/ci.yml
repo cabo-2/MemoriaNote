@@ -47,6 +47,9 @@ jobs:
             throw 'PowerShell 7.6 or later is required.'
           }
 
+      - name: Install release tooling dependencies
+        run: python -m pip install -r .github/scripts/release-requirements.txt
+
       - name: Test repository scripts
         run: python -m unittest discover --start-directory .github/scripts/tests --pattern "test_*.py"
 

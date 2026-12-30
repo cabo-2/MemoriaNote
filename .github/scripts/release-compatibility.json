@@ -1,0 +1,35 @@
+{
+  "notebook": {
+    "currentSchema": "2",
+    "readableSchemas": [
+      "2"
+    ],
+    "migrationInputSchemas": [
+      "1"
+    ]
+  },
+  "archive": {
+    "formatVersion": 1,
+    "restoreContentModels": [
+      2
+    ],
+    "migrationInputContentModels": [
+      1
+    ],
+    "writeContentModel": 2
+  },
+  "cliApi": {
+    "supportedVersions": [
+      1
+    ],
+    "reference": "reference/cli-api/v1/README.md"
+  },
+  "completion": {
+    "providerProtocolRevision": 1,
+    "stability": "release-coupled-internal",
+    "adapters": [
+      "zsh",
+      "powershell"
+    ]
+  }
+}

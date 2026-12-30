@@ -1,0 +1,59 @@
+{
+  "format": "memorianote.release-manifest",
+  "manifestVersion": 2,
+  "schema": "reference/release/release-manifest-v1.schema.json",
+  "product": {
+    "version": "1.0.0",
+    "tag": "v1.0.0",
+    "sourceCommit": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "artifact": {
+    "rid": "linux-x64",
+    "deploymentKind": "native-aot",
+    "archiveName": "mn-v1.0.0-linux-x64.tar.gz",
+    "archiveRoot": "mn-v1.0.0-linux-x64",
+    "executable": "mn"
+  },
+  "compatibility": {
+    "notebook": {
+      "currentSchema": "2",
+      "readableSchemas": [
+        "2"
+      ],
+      "migrationInputSchemas": [
+        "1"
+      ]
+    },
+    "archive": {
+      "formatVersion": 1,
+      "restoreContentModels": [
+        2
+      ],
+      "migrationInputContentModels": [
+        1
+      ],
+      "writeContentModel": 2
+    },
+    "cliApi": {
+      "supportedVersions": [
+        1
+      ],
+      "reference": "reference/cli-api/v1/README.md"
+    },
+    "completion": {
+      "providerProtocolRevision": 1,
+      "stability": "release-coupled-internal",
+      "adapters": [
+        "zsh",
+        "powershell"
+      ]
+    }
+  },
+  "documentation": {
+    "readme": "README.md",
+    "userGuide": "reference/user-guide.md",
+    "api": "reference/cli-api/v1/README.md",
+    "completion": "reference/completion/README.md",
+    "dataAndRecovery": "reference/data-protection/README.md"
+  }
+}
