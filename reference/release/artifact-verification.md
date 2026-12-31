@@ -71,7 +71,9 @@ the tagged commit, or whose commit is not contained in `main`. Lightweight and
 annotated tags are both resolved to their commit before these checks.
 
 After native release builds and the full test suite succeed on Ubuntu and
-Windows, the workflow creates or reuses a draft GitHub Release. Each native job
+Windows, the workflow creates or reuses a draft GitHub Release. When the tagged source includes
+`.github/release-notes/<tag>.md`, the draft starts with those release-specific notes, followed by
+the release evidence checklist and GitHub-generated change summary. Each native job
 packages its RID, verifies the publish directory and clean archive extraction,
 and uploads only the verified archive. The final job downloads both archives
 from the draft, verifies both distributions against the same validated source commit, regenerates
@@ -249,6 +251,9 @@ runtime:
 - [ ] Extract the archive into a new directory.
 - [ ] Run `mn --version` or `mn.exe --version` and verify the release version.
 - [ ] Run `--help` and the representative workspace workflow.
+- [ ] Open the bundled `README.md` and follow its local links to the user guide, command reference,
+      data protection, CLI API, completion, maintenance and migration documentation. Open the
+      archive specification and manifest schema from the extracted documentation tree while offline.
 - [ ] Run representative CLI API v1 read, write, stream, and maintenance operations and verify JSON
       or NDJSON with the published schemas.
 - [ ] Check a format `2` notebook, repair it to a new output, check the output, and verify one
@@ -270,6 +275,15 @@ The user-facing procedure is maintained in the
 [installation, update, and uninstall guide](../user-guide.md#installation-update-and-uninstall).
 Shell completion installation and removal are maintained separately in the
 [shell completion guide](../completion/README.md).
+
+Use a disposable copy of a notebook and configuration from the previous compatible release for the
+update and rollback rehearsals. Check the release notes and both releases' supported data contracts
+before opening data. Retain the original installation and a verified backup, and confirm that
+representative page bodies, tags, workspace selection and user configuration are readable after
+the update and rollback. For compatible native archive formats, also back up using the new
+release and restore to a separate notebook with the previous release. Record the tested previous
+version and any compatibility differences. For format-changing releases, follow the documented
+data recovery procedure using retained compatible data.
 
 ### Linux
 
@@ -390,6 +404,7 @@ committed to the repository.
 ```text
 Tag and commit:
 Draft Release URL:
+Release workflow run URL:
 Archive names:
 Manifest version and source commit (both RIDs):
 Offline document/link verification:
@@ -415,6 +430,8 @@ Windows default-deadline provider repetitions:
 Windows PowerShell TabExpansion2/PSReadLine result:
 
 Install/update/uninstall result:
+Previous release version and data compatibility/rollback result:
+Offline documentation navigation result:
 zsh regression result:
 PowerShell failure fallback and removal result:
 Default 200 ms decision:

@@ -313,11 +313,15 @@ def require_mutable_draft(state: ReleaseState) -> None:
 
 
 def release_body(tag: str, repository: str) -> str:
+    notes_path = Path(__file__).resolve().parents[1] / "release-notes" / f"{tag}.md"
+    notes = ""
+    if notes_path.is_file():
+        notes = notes_path.read_text(encoding="utf-8").rstrip() + "\n\n"
     checklist_url = (
         f"https://github.com/{repository}/blob/{tag}/"
         "reference/release/artifact-verification.md"
     )
-    return (
+    return notes + (
         "This draft was created by the Memoria Note tag release workflow.\n\n"
         f"Do not publish it until the [release artifact verification checklist]"
         f"({checklist_url}) is complete.\n\n"
@@ -326,13 +330,17 @@ def release_body(tag: str, repository: str) -> str:
         "- [ ] CLI API v1 schema, fixture, and artifact smoke checks succeeded.\n"
         "- [ ] Page-tag and text-transfer artifact smoke checks succeeded.\n"
         "- [ ] Schema v2 and archive v1/CM2 compatibility checks succeeded.\n"
-        "- [ ] The v0.5 text-transfer compatibility mappings were checked.\n"
+        "- [ ] Legacy text-transfer compatibility mappings were checked.\n"
+        "- [ ] Both manifests, the complete public documentation tree, offline links, "
+        "and distribution pair verification succeeded.\n"
         "- [ ] `SHA256SUMS` was checked against both archives.\n"
         "- [ ] Runtime-free Linux and Windows checks succeeded.\n"
         "- [ ] zsh and PowerShell semantic candidate conformance succeeded.\n"
         "- [ ] Linux and Windows actual `pwsh` completion checks succeeded.\n"
         "- [ ] PSReadLine real-key completion and failure fallback were checked.\n"
+        "- [ ] Notebook benchmark results and the default completion deadline decision were recorded.\n"
         "- [ ] Install, update, rollback, uninstall, and normal CLI checks succeeded.\n"
+        "- [ ] Previous-release data compatibility and rollback were checked.\n"
         "- [ ] Target OS, shell versions, deviations, reviewer, and date are recorded."
     )
 

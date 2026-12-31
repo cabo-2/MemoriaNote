@@ -190,14 +190,31 @@ class DraftPreparationTests(unittest.TestCase):
         self.assertIn("--verify-tag", create)
         self.assertIn("--generate-notes", create)
         notes = create[create.index("--notes") + 1]
+        self.assertTrue(notes.startswith("This draft was created by the Memoria Note tag release workflow."))
         self.assertIn("CLI API v1 schema, fixture, and artifact smoke", notes)
         self.assertIn("Page-tag and text-transfer artifact smoke", notes)
         self.assertIn("Schema v2 and archive v1/CM2 compatibility", notes)
-        self.assertIn("v0.5 text-transfer compatibility mappings", notes)
+        self.assertIn("Legacy text-transfer compatibility mappings", notes)
+        self.assertIn("offline links", notes)
+        self.assertIn("distribution pair verification", notes)
+        self.assertIn("Notebook benchmark results", notes)
+        self.assertIn("Previous-release data compatibility and rollback", notes)
         self.assertIn("zsh and PowerShell semantic candidate conformance", notes)
         self.assertIn("Linux and Windows actual `pwsh`", notes)
         self.assertIn("PSReadLine real-key completion", notes)
         self.assertFalse(result["reused"])
+
+    def test_v1_release_body_includes_versioned_release_notes_and_evidence(self) -> None:
+        notes = RELEASE.release_body("v1.0.0", "example/memoria")
+
+        self.assertTrue(notes.startswith("Memoria Note 1.0.0 is the first stable release"))
+        self.assertIn("## Changes since v0.9.0", notes)
+        self.assertIn("## Compatibility and rollback", notes)
+        self.assertIn("mn-v1.0.0-linux-x64.tar.gz", notes)
+        self.assertIn("mn-v1.0.0-win-x64.zip", notes)
+        self.assertIn("## Release evidence", notes)
+        self.assertIn("distribution pair verification", notes)
+        self.assertIn("/blob/v1.0.0/reference/release/artifact-verification.md", notes)
 
     def test_prepare_reuses_draft_preserves_body_and_removes_old_checksum(self) -> None:
         commands = []
