@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1",
+  "artifactId": "v0.9.0-linux-x64-native-aot",
+  "productVersion": "0.9.0",
+  "sourceCommit": "d29e9c17eacc141180884444de98e53141eb7ccd",
+  "hostOs": "linux",
+  "rid": "linux-x64",
+  "configuration": "Release",
+  "deploymentKind": "native-aot",
+  "artifactInputKind": "extracted-archive",
+  "scenarioSupportLevel": "phase-17",
+  "executableRelativePath": "mn",
+  "expectedVersionOutput": "mn 0.9.0",
+  "archive": {
+    "format": "tar.gz",
+    "fileName": "mn-v0.9.0-linux-x64.tar.gz",
+    "url": "https://github.com/cabo-2/MemoriaNote/releases/download/v0.9.0/mn-v0.9.0-linux-x64.tar.gz",
+    "sha256": "4c04b18e8184a8f950c999789736fb35a3be66c6185de44259714f187ed018bf",
+    "rootDirectory": "mn-v0.9.0-linux-x64"
+  }
+}
