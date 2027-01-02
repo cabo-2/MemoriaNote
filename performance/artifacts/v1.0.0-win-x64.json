@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1",
+  "artifactId": "v1.0.0-win-x64-native-aot",
+  "productVersion": "1.0.0",
+  "sourceCommit": "095c7249076b6eb47251a9f123913210225269d6",
+  "hostOs": "windows",
+  "rid": "win-x64",
+  "configuration": "Release",
+  "deploymentKind": "native-aot",
+  "artifactInputKind": "extracted-archive",
+  "scenarioSupportLevel": "phase-17",
+  "executableRelativePath": "mn.exe",
+  "expectedVersionOutput": "mn 1.0.0",
+  "archive": {
+    "format": "zip",
+    "fileName": "mn-v1.0.0-win-x64.zip",
+    "url": "https://github.com/cabo-2/MemoriaNote/releases/download/v1.0.0/mn-v1.0.0-win-x64.zip",
+    "sha256": "864d3812173280bb011772f394040be8c2f54f94207e9e58f5dc039da60e8dd8",
+    "rootDirectory": "mn-v1.0.0-win-x64"
+  }
+}

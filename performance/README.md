@@ -42,6 +42,14 @@ the profile matching the host:
 | `v0.7.0` | Windows x64 | `performance/artifacts/v0.7.0-win-x64.json` |
 | `v0.8.0` | Linux x64 | `performance/artifacts/v0.8.0-linux-x64.json` |
 | `v0.8.0` | Windows x64 | `performance/artifacts/v0.8.0-win-x64.json` |
+| `v0.9.0` | Linux x64 | `performance/artifacts/v0.9.0-linux-x64.json` |
+| `v0.9.0` | Windows x64 | `performance/artifacts/v0.9.0-win-x64.json` |
+| `v1.0.0` | Linux x64 | `performance/artifacts/v1.0.0-linux-x64.json` |
+| `v1.0.0` | Windows x64 | `performance/artifacts/v1.0.0-win-x64.json` |
+
+The v0.9.0 and v1.0.0 profiles register the published Native AOT artifacts for future
+comparisons. Both releases use the existing `phase-17` scenario support level. No performance
+checkpoint was run for either release as part of XCLI-1940.
 
 ## Generate release artifact profiles
 
@@ -49,18 +57,18 @@ After a release is published and its final assets are available, generate both h
 the repository root:
 
 ```console
-bash performance/scripts/generate-release-artifact-profiles.sh v0.8.0 phase-17 native-aot
+bash performance/scripts/generate-release-artifact-profiles.sh v1.0.0 phase-17 native-aot
 ```
 
 The script rejects drafts and prereleases, validates the remote tag commit and tagged product
 version, downloads the two archives and `SHA256SUMS`, and verifies both archive checksums. Downloads
-are stored under `performance/.cache/artifacts/v0.8.0/download/`; the generated profiles are stored
+are stored under `performance/.cache/artifacts/v1.0.0/download/`; the generated profiles are stored
 under `performance/artifacts/`.
 
 The second argument is the explicit scenario support level recorded in both generated profiles.
 It must match the `availability` value of scenarios supported by that release.
 The optional third argument records the deployment kind and defaults to `self-contained`; pass
-`native-aot` for Native AOT releases such as `v0.8.0`.
+`native-aot` for Native AOT releases such as `v1.0.0`.
 
 A matching cache or profile is reused without modification. Existing content that differs from the
 published release is an error and is never overwritten. The script supports later stable release
